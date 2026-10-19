@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Contracts between modules (ADR-002 amendment): interfaces and DTOs only, no dependencies. -->
+</Project>

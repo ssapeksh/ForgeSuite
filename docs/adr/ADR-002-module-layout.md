@@ -28,3 +28,14 @@ The scope targets four modules, and each needs Domain, Application, Infrastructu
 
 - **Four projects per module (16+):** gives the strongest compile-time guarantees, but too much ceremony at this stage.
 - **A single project with folders per module:** fewest files, but nothing stops one module from touching another's internals.
+
+## Amendment 1 (2026-10-19): `ForgeSuite.Contracts`
+
+Modules sometimes need information owned by another module (FlowForge needs the reporting chain owned by Core, ADR-009; FlowForge → StockPilot reservations come in Phase 5). Reading another module's tables or namespaces stays forbidden. Instead:
+
+- **`ForgeSuite.Contracts`** (`backend/src/Contracts`) holds the **interfaces and DTOs** that modules offer each other, e.g. `IOrganizationDirectory`. The owning module implements and registers them; consumers depend only on the interface.
+- Contracts **depends on nothing**: no module, no BuildingBlocks, no EF Core, no ASP.NET Core. An architecture test (`Contracts_DependOnNothingButTheBaseLibrary`) enforces this, so the project can't become a back door.
+- The existing rule still holds: a module never references another module's namespace.
+- BuildingBlocks stays for small *technical* utilities (pagination, correlation IDs, `ICurrentUser`, domain exceptions); business contracts don't go there.
+
+When a module is extracted into a service, its contract becomes the API or message contract, and the in-process implementation is replaced by an HTTP or messaging client.

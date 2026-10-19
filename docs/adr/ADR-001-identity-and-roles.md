@@ -55,3 +55,10 @@ Constraints and inputs:
 - **External OIDC provider now (Keycloak/Entra):** the most production-like, but it pulls Docker and provider setup forward into Phase 1 before any business feature exists. Deferred to Phase 7; this decision keeps that path config-only.
 - **Roles stored in `core.UserRole` instead of the token:** lets ForgeSuite manage roles itself, but creates two sources of truth once a provider is added. Deferred (YAGNI).
 - **Fake authentication handler in integration tests:** simpler to set up, but it skips the token validation that production relies on.
+
+## Amendment 1 (2026-10-19): organisation structure, ADR-009
+
+- **Departments now exist,** together with positions and assignments, owned by the Core module and managed in ForgeSuite (ADR-009). The "`Department` arrives when a feature needs it" deferral is over.
+- **Approval rights come from the organisation hierarchy, not from the `Approver` role.** FlowForge will route each approval step to a *position* (one level up from the creator's position for now; configurable flows in ADR-010), and any current holder of that position may decide. The `Approver` role stays defined for possible non-hierarchical uses, but FlowForge doesn't check it.
+- **Roles still come from the token** and mean *global capabilities*: `Requester` (raise requests), `Admin` (manage the organisation and, later, approval flows), `InventoryOperator`, `SupportAgent`. `core.UserRole` remains unbuilt.
+- **Self-approval is checked per person** (`AppUser`), so a user holding several positions can't approve their own request from another position.

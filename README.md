@@ -18,7 +18,7 @@ ForgeSuite/
 
 | Module | Purpose | Status |
 |---|---|---|
-| **Core** | User profiles (`core.AppUsers`) and the current user for other modules (ADR-001) | JWT authentication, just-in-time user provisioning |
+| **Core** | Users, departments (tree), positions (reporting lines) and assignments; the current user and organisation directory for other modules (ADR-001, ADR-009) | JWT authentication, user provisioning, org structure with admin endpoints and demo seeder |
 | **FlowForge** | Workflow and approval lifecycle | Create / get / list; create requires the `Requester` role |
 | **StockPilot** | Inventory, reservations, and stock movements | Placeholder |
 | **IncidentHub** | Incidents, SLA tracking, and escalation | Placeholder |

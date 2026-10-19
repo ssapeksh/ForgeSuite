@@ -42,7 +42,8 @@ Managed by admins through the UI or API, seeded with deterministic IDs, and deac
 
 | # | Master | Schema | Purpose | Seed examples |
 |---|---|---|---|---|
-| M1 | `Departments` | core | Organisational unit of a user; used to filter and report | IT, Operations, Finance, Warehouse |
+| M1 | `Departments` | core | Organisational unit, a tree via `ParentDepartmentId` (ADR-009) | IT → Infrastructure, Finance |
+| M1b | `Positions` | core | Seats in a department's hierarchy, reporting to other positions | Infra Engineer → Infra Team Lead → IT Manager → Head of IT |
 | M2 | `Roles` | core | Authorization roles | Requester, Approver, InventoryOperator, SupportAgent, Admin |
 | M3 | `AppUsers` | core | Local profile of an authenticated user | Demo users, one per role |
 | M4 | `RequestTypes` | flowforge | Kind of business request; `RequiresStock` triggers the cross-module flow | General, Purchase, StockRequest (RequiresStock = true), Access |
@@ -122,40 +123,47 @@ These are written once in BuildingBlocks and created inside each module's schema
 
 ```mermaid
 erDiagram
-    Department ||--o{ AppUser : "has members"
-    AppUser ||--o{ UserRole : "holds"
-    Role ||--o{ UserRole : "granted via"
+    Department ||--o{ Department : "parent of"
+    Department ||--o{ Position : "contains"
+    Position ||--o{ Position : "manages (ReportsTo)"
+    Position ||--o{ PositionAssignment : "held via"
+    AppUser ||--o{ PositionAssignment : "holds"
 
     Department {
         int Id PK
         string Code UK
         string Name
+        int ParentDepartmentId FK "nullable, self"
         bool IsActive
+    }
+    Position {
+        int Id PK
+        int DepartmentId FK
+        string Title
+        int Rank "seniority, higher = more senior"
+        int ReportsToPositionId FK "nullable, self"
+        bool IsActive
+    }
+    PositionAssignment {
+        int Id PK
+        guid UserId FK
+        int PositionId FK
+        bool IsPrimary "one active primary per user"
+        datetimeoffset StartsOnUtc
+        datetimeoffset EndsOnUtc "nullable = active"
     }
     AppUser {
         guid Id PK
         string ExternalSubjectId UK "sub claim from identity provider"
         string DisplayName
-        string Email UK
-        int DepartmentId FK "nullable"
+        string Email UK "nullable, filtered unique"
         bool IsActive
-        datetime CreatedAtUtc
-        datetime LastSeenAtUtc "nullable"
-    }
-    Role {
-        int Id PK
-        string Name UK
-        string Description
-    }
-    UserRole {
-        guid UserId PK, FK
-        int RoleId PK, FK
-        datetime AssignedAtUtc
-        guid AssignedBy
+        datetimeoffset CreatedAtUtc
+        datetimeoffset LastSeenAtUtc "nullable"
     }
 ```
 
-> **Decided in [ADR-001](adr/ADR-001-identity-and-roles.md):** JWT tokens from an external provider (`dotnet user-jwts` in development). The `Core` module owns this schema. `AppUser` is created just in time on a user's first request, keyed by `ExternalSubjectId` (the token's `sub`). **Roles come from the token's `role` claim, so `Role` and `UserRole` are not built yet**; add them only if ForgeSuite ever has to manage roles itself. `Department` arrives when a feature needs it.
+> **Decided in [ADR-001](adr/ADR-001-identity-and-roles.md):** JWT tokens from an external provider (`dotnet user-jwts` in development). The `Core` module owns this schema. `AppUser` is created just in time on a user's first request, keyed by `ExternalSubjectId` (the token's `sub`). **Roles come from the token's `role` claim, so `Role` and `UserRole` are not built yet**; add them only if ForgeSuite ever has to manage roles itself. **Organisation ([ADR-009](adr/ADR-009-organization-model.md)):** departments form a tree; positions form the reporting hierarchy; users hold positions through assignments (several allowed, exactly one active primary, enforced by filtered unique indexes). A user's department comes from their assignment's position, so `AppUser` has no `DepartmentId`.
 
 ---
 
@@ -823,7 +831,7 @@ dotnet ef database update --context CoreDbContext --project src/Modules/Core --s
 
 | Phase | Schema | Tables |
 |---|---|---|
-| 0–1 | core | AppUsers (Departments, Roles and UserRoles deferred, see ADR-001) |
+| 0–1 | core | AppUsers, Departments, Positions, PositionAssignments (Roles and UserRoles deferred, see ADR-001) |
 | 1 | flowforge | RequestTypes, BusinessRequests (extend the starter entity), RequestHistory |
 | 2 | stockpilot | UnitsOfMeasure, ProductCategories, Products, Warehouses, AdjustmentReasons, InventoryBalances, StockMovements, StockTransfers, StockReservations, IdempotencyRecords |
 | 3 | incidenthub | IncidentCategories, SlaPolicies, EscalationLevels, Incidents, IncidentStatusHistory, IncidentAssignmentHistory, IncidentComments, EscalationRecords |

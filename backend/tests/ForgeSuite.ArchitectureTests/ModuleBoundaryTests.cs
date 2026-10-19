@@ -1,5 +1,6 @@
 using System.Reflection;
 using ForgeSuite.BuildingBlocks.Pagination;
+using ForgeSuite.Contracts.Organization;
 using ForgeSuite.Modules.Core;
 using ForgeSuite.Modules.DevGate;
 using ForgeSuite.Modules.FlowForge;
@@ -76,6 +77,24 @@ public sealed class ModuleBoundaryTests
     {
         var result = Types.InAssembly(typeof(PagedResult<>).Assembly)
             .ShouldNot().HaveDependencyOn("ForgeSuite.Modules")
+            .GetResult();
+
+        AssertSuccessful(result);
+    }
+
+    /// <summary>
+    /// ADR-002 amendment: Contracts is the only bridge between modules, so it must stay a plain set of
+    /// interfaces and DTOs. If it referenced a module or a framework, it would become a back door.
+    /// </summary>
+    [Fact]
+    public void Contracts_DependOnNothingButTheBaseLibrary()
+    {
+        var result = Types.InAssembly(typeof(IOrganizationDirectory).Assembly)
+            .ShouldNot().HaveDependencyOnAny(
+                "ForgeSuite.Modules",
+                "ForgeSuite.BuildingBlocks",
+                "Microsoft.EntityFrameworkCore",
+                "Microsoft.AspNetCore")
             .GetResult();
 
         AssertSuccessful(result);

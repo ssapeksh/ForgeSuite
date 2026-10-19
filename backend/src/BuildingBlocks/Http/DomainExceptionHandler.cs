@@ -1,0 +1,40 @@
+using ForgeSuite.BuildingBlocks.Domain;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ForgeSuite.BuildingBlocks.Http;
+
+/// <summary>
+/// Turns domain rule failures into ProblemDetails with the right status (409, 403, 404) and an
+/// extra "code" field. Any other exception is left to the default handler, which returns 500.
+/// </summary>
+public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        if (exception is not DomainException domain)
+            return false;
+
+        var (status, title) = domain switch
+        {
+            DomainForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
+            DomainNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
+            _ => (StatusCodes.Status409Conflict, "Conflict"),
+        };
+
+        httpContext.Response.StatusCode = status;
+        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = new ProblemDetails
+            {
+                Status = status,
+                Title = title,
+                Detail = domain.Message,
+                Extensions = { ["code"] = domain.Code },
+            },
+        });
+    }
+}

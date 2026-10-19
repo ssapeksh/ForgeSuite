@@ -158,7 +158,9 @@ Rules:
 - Approved and rejected requests are terminal in the first version.
 - Enforce transitions in domain/application logic, not only in the UI.
 - Record actor and timestamp for decisions.
-- Future features may include multi-step approval, delegation, resubmission, cancellation, and configurable workflows.
+- **Approvals follow the organisation hierarchy** (scope change 2026-10-19, [ADR-009](adr/ADR-009-organization-model.md)): departments form a tree, positions report to positions, and people hold positions through assignments (one login, possibly several assignments, one primary). For now a request is approved **one level up** from the position it was raised under; a vacant position is skipped; nobody may approve their own request.
+- **Configurable approval flows** (ADR-010, planned): which flow applies depends on department, request type, amount and priority; a flow is an ordered list of steps (e.g. manager, then Head of Finance above a threshold).
+- Future features may include delegation, resubmission, cancellation, and re-routing when an approver's position becomes vacant.
 
 ### API endpoints
 

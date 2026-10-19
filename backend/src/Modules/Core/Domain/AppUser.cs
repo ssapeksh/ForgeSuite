@@ -26,6 +26,17 @@ public sealed class AppUser
         LastSeenAtUtc = CreatedAtUtc;
     }
 
+    /// <summary>
+    /// Creates a user before their first login (ADR-009), so an admin can assign positions in advance.
+    /// LastSeenAtUtc stays null until they actually sign in.
+    /// </summary>
+    public static AppUser PreProvision(string externalSubjectId, string displayName, string? email, TimeProvider clock)
+    {
+        var user = new AppUser(externalSubjectId, displayName, email, clock);
+        user.LastSeenAtUtc = null;
+        return user;
+    }
+
     public Guid Id { get; private set; }
 
     /// <summary>The token's "sub" claim: unique per identity provider.</summary>

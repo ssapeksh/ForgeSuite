@@ -1,0 +1,33 @@
+namespace ForgeSuite.Contracts.Organization;
+
+/// <summary>
+/// Read-only view of the organisation (ADR-009), implemented by the Core module.
+/// Other modules use this instead of reading the core schema.
+/// </summary>
+public interface IOrganizationDirectory
+{
+    /// <summary>The user's current (not ended) assignments; exactly one is primary when any exist.</summary>
+    Task<IReadOnlyList<AssignmentInfo>> GetActiveAssignmentsAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>One assignment, ended or not; null if it doesn't exist.</summary>
+    Task<AssignmentInfo?> GetAssignmentAsync(int assignmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The positions above <paramref name="positionId"/>, nearest first, following ReportsTo.
+    /// Includes vacant positions (no holders), so callers can decide to skip them.
+    /// </summary>
+    Task<IReadOnlyList<PositionInChain>> GetReportingChainAsync(int positionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Users who currently hold the position.</summary>
+    Task<IReadOnlyList<Guid>> GetActiveHoldersAsync(int positionId, CancellationToken cancellationToken = default);
+
+    /// <summary>The department followed by its ancestors, nearest first.</summary>
+    Task<IReadOnlyList<int>> GetDepartmentAncestryAsync(int departmentId, CancellationToken cancellationToken = default);
+}
+
+public sealed record AssignmentInfo(int AssignmentId, Guid UserId, int PositionId, int DepartmentId, bool IsPrimary, bool IsActive);
+
+public sealed record PositionInChain(int PositionId, string Title, int Rank, int DepartmentId, IReadOnlyList<Guid> HolderUserIds)
+{
+    public bool IsVacant => HolderUserIds.Count == 0;
+}

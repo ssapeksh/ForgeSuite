@@ -8,6 +8,9 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbC
     public const string Schema = "core";
 
     public DbSet<AppUser> AppUsers => Set<AppUser>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<Position> Positions => Set<Position>();
+    public DbSet<PositionAssignment> PositionAssignments => Set<PositionAssignment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

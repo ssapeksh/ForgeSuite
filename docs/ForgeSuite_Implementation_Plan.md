@@ -32,7 +32,10 @@ flowchart TD
         F2 --> F3["PUT update draft"]
         F3 --> F4["Submit / Approve / Reject<br/>domain state machine"]
         F4 --> F5["Auth policies<br/>remove dev actor placeholder"]
-        F5 --> F6["RequestHistory audit records"]
+        F5 --> FO["Org structure ADR-009<br/>departments, positions, assignments"]
+        FO --> FA["Approval engine<br/>1 level up now, configurable flows ADR-010"]
+        FA --> F6
+        F6["RequestHistory audit records"]
         F6 --> F7["Integration tests<br/>201, 404, 400, 409, 403"]
         F7 --> F8["OpenAPI examples + README"]
     end
@@ -314,7 +317,8 @@ gantt
 | Gap from the analysis | Resolved in | Artifact |
 |---|---|---|
 | No identity provider or roles model | Phase 0 | ADR-001 |
-| Self-approval rule not stated | Phase 0 → 1 | ADR-001, FlowForge policy |
+| Self-approval rule not stated | Phase 0 → 1 | ADR-001, FlowForge domain (per person, ADR-009) |
+| Department hierarchy and multi-step approvals (scope change 2026-10-19) | Phase 1 | ADR-009, ADR-010; about +2 weeks |
 | Starter vs. target project structure | Phase 0 → 1 | ADR-002, refactor step F1 |
 | DbContext / migrations strategy | Phase 0 | ADR-003 |
 | LocalDB vs. CI / Docker | Phase 0 | ADR-007, Testcontainers |

@@ -1,0 +1,74 @@
+using ForgeSuite.Contracts.Organization;
+using ForgeSuite.Modules.Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
+
+/// <summary>
+/// Core's implementation of the cross-module organisation contract (ADR-009). Read-only, no tracking.
+/// The walk-up loops issue one small query per level; fine for org charts a few levels deep.
+/// </summary>
+internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDirectory
+{
+    public async Task<IReadOnlyList<AssignmentInfo>> GetActiveAssignmentsAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await AssignmentInfos()
+            .Where(x => x.UserId == userId && x.IsActive)
+            .OrderByDescending(x => x.IsPrimary).ThenBy(x => x.AssignmentId)
+            .ToListAsync(cancellationToken);
+
+    public Task<AssignmentInfo?> GetAssignmentAsync(int assignmentId, CancellationToken cancellationToken = default) =>
+        AssignmentInfos().SingleOrDefaultAsync(x => x.AssignmentId == assignmentId, cancellationToken);
+
+    public async Task<IReadOnlyList<PositionInChain>> GetReportingChainAsync(int positionId, CancellationToken cancellationToken = default)
+    {
+        var chain = new List<PositionInChain>();
+        var managerId = await db.Positions.AsNoTracking()
+            .Where(x => x.Id == positionId).Select(x => x.ReportsToPositionId).SingleOrDefaultAsync(cancellationToken);
+
+        while (managerId is { } currentId && chain.Count < OrganizationStore.MaxDepth)
+        {
+            var manager = await db.Positions.AsNoTracking()
+                .Where(x => x.Id == currentId)
+                .Select(x => new { x.Id, x.Title, x.Rank, x.DepartmentId, x.IsActive, x.ReportsToPositionId })
+                .SingleAsync(cancellationToken);
+
+            // An inactive position can't approve anything; treat it as vacant so callers skip past it.
+            var holders = manager.IsActive ? await GetActiveHoldersAsync(manager.Id, cancellationToken) : [];
+            chain.Add(new PositionInChain(manager.Id, manager.Title, manager.Rank, manager.DepartmentId, holders));
+            managerId = manager.ReportsToPositionId;
+        }
+
+        return chain;
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetActiveHoldersAsync(int positionId, CancellationToken cancellationToken = default) =>
+        await db.PositionAssignments.AsNoTracking()
+            .Where(x => x.PositionId == positionId && x.EndsOnUtc == null)
+            .OrderBy(x => x.Id)
+            .Select(x => x.UserId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<int>> GetDepartmentAncestryAsync(int departmentId, CancellationToken cancellationToken = default)
+    {
+        var ancestry = new List<int>();
+        int? currentId = departmentId;
+        while (currentId is { } id && ancestry.Count < OrganizationStore.MaxDepth)
+        {
+            var exists = await db.Departments.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new { x.ParentDepartmentId }).SingleOrDefaultAsync(cancellationToken);
+            if (exists is null)
+                break;
+
+            ancestry.Add(id);
+            currentId = exists.ParentDepartmentId;
+        }
+
+        return ancestry;
+    }
+
+    private IQueryable<AssignmentInfo> AssignmentInfos() =>
+        from assignment in db.PositionAssignments.AsNoTracking()
+        join position in db.Positions.AsNoTracking() on assignment.PositionId equals position.Id
+        select new AssignmentInfo(assignment.Id, assignment.UserId, assignment.PositionId, position.DepartmentId,
+            assignment.IsPrimary, assignment.EndsOnUtc == null);
+}
