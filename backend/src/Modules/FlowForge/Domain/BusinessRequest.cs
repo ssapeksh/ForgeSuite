@@ -8,14 +8,15 @@ public sealed class BusinessRequest
         Description = string.Empty;
     }
 
-    public BusinessRequest(string title, string description, Guid createdBy)
+    // Time comes from a TimeProvider, never DateTimeOffset.UtcNow, so tests can control the clock.
+    public BusinessRequest(string title, string description, Guid createdBy, TimeProvider clock)
     {
         Id = Guid.NewGuid();
         Title = title.Trim();
         Description = description.Trim();
         CreatedBy = createdBy;
         Status = RequestStatus.Draft;
-        CreatedAtUtc = DateTimeOffset.UtcNow;
+        CreatedAtUtc = clock.GetUtcNow();
         UpdatedAtUtc = CreatedAtUtc;
     }
 
@@ -27,40 +28,40 @@ public sealed class BusinessRequest
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
-    public void UpdateDraft(string title, string description)
+    public void UpdateDraft(string title, string description, TimeProvider clock)
     {
         if (Status != RequestStatus.Draft)
             throw new InvalidOperationException("Only draft requests can be edited.");
 
         Title = title.Trim();
         Description = description.Trim();
-        UpdatedAtUtc = DateTimeOffset.UtcNow;
+        UpdatedAtUtc = clock.GetUtcNow();
     }
 
-    public void Submit()
+    public void Submit(TimeProvider clock)
     {
         if (Status != RequestStatus.Draft)
             throw new InvalidOperationException("Only draft requests can be submitted.");
 
         Status = RequestStatus.PendingApproval;
-        UpdatedAtUtc = DateTimeOffset.UtcNow;
+        UpdatedAtUtc = clock.GetUtcNow();
     }
 
-    public void Approve()
+    public void Approve(TimeProvider clock)
     {
         if (Status != RequestStatus.PendingApproval)
             throw new InvalidOperationException("Only pending requests can be approved.");
 
         Status = RequestStatus.Approved;
-        UpdatedAtUtc = DateTimeOffset.UtcNow;
+        UpdatedAtUtc = clock.GetUtcNow();
     }
 
-    public void Reject()
+    public void Reject(TimeProvider clock)
     {
         if (Status != RequestStatus.PendingApproval)
             throw new InvalidOperationException("Only pending requests can be rejected.");
 
         Status = RequestStatus.Rejected;
-        UpdatedAtUtc = DateTimeOffset.UtcNow;
+        UpdatedAtUtc = clock.GetUtcNow();
     }
 }
