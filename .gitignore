@@ -22,3 +22,6 @@ appsettings.*.local.json
 .DS_Store
 Thumbs.db
 .idea/
+
+# Study material (local only, never committed)
+learning/
