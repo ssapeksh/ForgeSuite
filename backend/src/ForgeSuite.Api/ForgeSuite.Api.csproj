@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BuildingBlocks\ForgeSuite.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Modules\FlowForge\ForgeSuite.Modules.FlowForge.csproj" />
+    <ProjectReference Include="..\Modules\StockPilot\ForgeSuite.Modules.StockPilot.csproj" />
+    <ProjectReference Include="..\Modules\IncidentHub\ForgeSuite.Modules.IncidentHub.csproj" />
+    <ProjectReference Include="..\Modules\DevGate\ForgeSuite.Modules.DevGate.csproj" />
+  </ItemGroup>
+</Project>

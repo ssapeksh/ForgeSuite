@@ -2,7 +2,7 @@
 
 *For developers building ForgeSuite: goals, stack, structure, conventions, scope by module, and known limitations.*
 
-See also: [Implementation Plan & Diagrams](../ForgeSuite_Implementation_Plan.md)
+See also: [Implementation Plan & Diagrams](ForgeSuite_Implementation_Plan.md) · [Backend README](../backend/README.md) · [ADRs](adr/README.md)
 
 ---
 
@@ -38,27 +38,29 @@ See also: [Implementation Plan & Diagrams](../ForgeSuite_Implementation_Plan.md)
 
 ---
 
-## 3. Solution structure (target)
+## 3. Solution structure
 
 ```text
 ForgeSuite/
-├── global.json
-├── ForgeSuite.sln
-├── src/
-│   ├── ForgeSuite.Api/                  # Composition root, middleware, auth, module registration
-│   ├── Modules/
-│   │   ├── FlowForge/                   # Domain/ Application/ Infrastructure/ Api/ (folders first)
-│   │   ├── StockPilot/
-│   │   ├── IncidentHub/
-│   │   └── DevGate/
-│   └── BuildingBlocks/                  # ProblemDetails, PagedResult, Idempotency, Clock, Correlation
-├── tests/
-│   ├── FlowForge.UnitTests/ ... DevGate.UnitTests/
-│   ├── ForgeSuite.IntegrationTests/     # Testcontainers SQL Server
-│   └── ForgeSuite.ArchitectureTests/
-├── frontend/forgesuite-web/
-├── deploy/{docker,gateway}/
-└── docs/adr/
+├── backend/
+│   ├── ForgeSuite.sln
+│   ├── global.json, Directory.Build.props, Directory.Packages.props
+│   ├── src/
+│   │   ├── ForgeSuite.Api/              # Composition root, middleware, auth, module registration
+│   │   ├── BuildingBlocks/              # PagedResult, Paging, CorrelationId, AddModuleDbContext
+│   │   └── Modules/
+│   │       ├── FlowForge/               # One project per module; Domain/ Application/ Infrastructure/ Api/ folders
+│   │       ├── StockPilot/
+│   │       ├── IncidentHub/
+│   │       └── DevGate/
+│   └── tests/
+│       ├── FlowForge.UnitTests/ (more per module later)
+│       ├── ForgeSuite.IntegrationTests/ # Real SQL Server: LocalDB locally, service container in CI (ADR-007)
+│       └── ForgeSuite.ArchitectureTests/
+├── frontend/                            # forgesuite-web (Phase 6)
+├── deploy/{docker,gateway}/             # Phase 7
+├── docs/ (+ docs/adr/)
+└── .github/workflows/ci.yml
 ```
 
 **Dependency rule:** `Api → Application → Domain` and `Infrastructure → Application → Domain`. The Domain layer has no references to EF Core or ASP.NET. A module never references another module's Domain or Infrastructure, only its published contracts.
@@ -140,20 +142,20 @@ ForgeSuite/
 
 ---
 
-## 6. Getting started (current starter)
+## 6. Getting started
 
-```bash
-dotnet --info
+Run these from `backend/`. Full details are in the [backend README](../backend/README.md).
+
+```powershell
 dotnet restore ForgeSuite.sln
 dotnet build ForgeSuite.sln
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
+dotnet run --project src/ForgeSuite.Api
 dotnet test ForgeSuite.sln
-dotnet tool update --global dotnet-ef
-dotnet ef migrations add InitialCreate --project src/FlowForge.Api --startup-project src/FlowForge.Api
-dotnet ef database update --project src/FlowForge.Api --startup-project src/FlowForge.Api
-dotnet run --project src/FlowForge.Api
 ```
 
-Prerequisites: .NET 10 SDK, SQL Server LocalDB (Windows), and Docker Desktop (needed for Testcontainers and Compose).
+Prerequisites: .NET 10 SDK, SQL Server LocalDB (Windows), and `dotnet-ef` 10.x. Docker Desktop is needed only later, for Compose.
 
 ---
 

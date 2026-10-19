@@ -1,0 +1,17 @@
+using ForgeSuite.Modules.FlowForge.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
+
+public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> options) : DbContext(options)
+{
+    public const string Schema = "flowforge";
+
+    public DbSet<BusinessRequest> BusinessRequests => Set<BusinessRequest>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(FlowForgeDbContext).Assembly);
+    }
+}

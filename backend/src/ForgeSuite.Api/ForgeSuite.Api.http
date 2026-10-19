@@ -1,0 +1,26 @@
+@host = http://localhost:5181
+
+### Liveness
+GET {{host}}/health/live
+
+### Readiness (checks the database)
+GET {{host}}/health/ready
+
+### Create a draft request
+# @name create
+POST {{host}}/api/requests
+Content-Type: application/json
+
+{
+  "title": "Request materials for prototype",
+  "description": "Request the materials needed for the prototype build."
+}
+
+### Get the created request
+GET {{host}}/api/requests/{{create.response.body.$.id}}
+
+### List requests (paged)
+GET {{host}}/api/requests?page=1&pageSize=10
+
+### OpenAPI document (Development only)
+GET {{host}}/openapi/v1.json

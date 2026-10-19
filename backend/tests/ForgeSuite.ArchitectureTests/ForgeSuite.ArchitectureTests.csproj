@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\ForgeSuite.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FlowForge\ForgeSuite.Modules.FlowForge.csproj" />
+    <ProjectReference Include="..\..\src\Modules\StockPilot\ForgeSuite.Modules.StockPilot.csproj" />
+    <ProjectReference Include="..\..\src\Modules\IncidentHub\ForgeSuite.Modules.IncidentHub.csproj" />
+    <ProjectReference Include="..\..\src\Modules\DevGate\ForgeSuite.Modules.DevGate.csproj" />
+  </ItemGroup>
+</Project>

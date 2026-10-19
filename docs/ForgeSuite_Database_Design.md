@@ -2,7 +2,7 @@
 
 *For the development team: what to build in SQL Server and EF Core. It covers master data, module tables, shared cross-functional tables, ER diagrams, constraints, indexes, and EF Core configuration patterns.*
 
-Related: [Engineering Guide](ForgeSuite_Overview_TechnicalTeam.md) · [Implementation Plan](../ForgeSuite_Implementation_Plan.md)
+Related: [Engineering Guide](ForgeSuite_Overview_TechnicalTeam.md) · [Implementation Plan](ForgeSuite_Implementation_Plan.md) · [ADR-003](adr/ADR-003-schema-per-module.md)
 
 ---
 
@@ -802,17 +802,18 @@ A `SaveChangesInterceptor` in BuildingBlocks sets `CreatedAtUtc`/`CreatedBy` on 
 
 ## 13. Migrations per module
 
-```bash
-dotnet ef migrations add InitialCreate --context CoreDbContext        --output-dir Modules/Core/Infrastructure/Migrations        --project src/ForgeSuite.Api
-dotnet ef migrations add InitialCreate --context FlowForgeDbContext   --output-dir Modules/FlowForge/Infrastructure/Migrations   --project src/ForgeSuite.Api
-dotnet ef migrations add InitialCreate --context StockPilotDbContext  --output-dir Modules/StockPilot/Infrastructure/Migrations  --project src/ForgeSuite.Api
-dotnet ef migrations add InitialCreate --context IncidentHubDbContext --output-dir Modules/IncidentHub/Infrastructure/Migrations --project src/ForgeSuite.Api
-dotnet ef migrations add InitialCreate --context DevGateDbContext     --output-dir Modules/DevGate/Infrastructure/Migrations     --project src/ForgeSuite.Api
+Each module is its own project (ADR-002), so migrations live in the module and the API is the startup project. Run from `backend/` with `$env:ASPNETCORE_ENVIRONMENT = "Development"`:
 
-dotnet ef database update --context <ModuleDbContext> --project src/ForgeSuite.Api
+```powershell
+# Pattern
+dotnet ef migrations add <Name> --context <Module>DbContext --project src/Modules/<Module> --startup-project src/ForgeSuite.Api --output-dir Infrastructure/Persistence/Migrations
+dotnet ef database update      --context <Module>DbContext --project src/Modules/<Module> --startup-project src/ForgeSuite.Api
+
+# Already generated: FlowForge InitialCreate (flowforge.BusinessRequests, from the starter model)
+dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
 ```
 
-(Paths assume the folders-first layout from ADR-002. Adjust `--project` if modules become separate projects.)
+The `core` schema (users, roles, departments) doesn't have a project yet. Decide in ADR-001 whether it becomes a `Core` module or uses ASP.NET Core Identity tables.
 
 ## 14. Build order (aligned with the implementation plan)
 
