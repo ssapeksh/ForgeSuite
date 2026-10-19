@@ -82,5 +82,37 @@ Content-Type: application/json
 GET {{host}}/api/users
 Authorization: Bearer {{adminToken}}
 
+# ---------------------------------------------------------------------------------------------
+# Approval lifecycle with the demo organisation (Seed:DemoOrganization=true). From backend/src/ForgeSuite.Api:
+#   dotnet user-jwts create --name alice --role Requester   (Infra Engineer)
+#   dotnet user-jwts create --name bob   --role Requester   (Infra Team Lead, alice's manager)
+# ---------------------------------------------------------------------------------------------
+@aliceToken = paste-alice-token-here
+@bobToken = paste-bob-token-here
+
+### 1. alice creates a purchase request
+# @name purchase
+POST {{host}}/api/requests
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "title": "Rack server", "description": "1U server for the lab", "requestTypeCode": "PURCHASE", "amount": 245000, "priority": "High" }
+
+### 2. alice submits it: routed one level up (Infra Team Lead)
+POST {{host}}/api/requests/{{purchase.response.body.$.id}}/submit
+Authorization: Bearer {{aliceToken}}
+
+### 3. bob sees it waiting for him
+GET {{host}}/api/requests/awaiting-my-approval
+Authorization: Bearer {{bobToken}}
+
+### 4. alice tries to approve her own request: 403 request.self_approval
+POST {{host}}/api/requests/{{purchase.response.body.$.id}}/approve
+Authorization: Bearer {{aliceToken}}
+
+### 5. bob approves: Approved
+POST {{host}}/api/requests/{{purchase.response.body.$.id}}/approve
+Authorization: Bearer {{bobToken}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

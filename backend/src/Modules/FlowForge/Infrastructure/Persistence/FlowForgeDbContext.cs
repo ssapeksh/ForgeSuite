@@ -8,6 +8,8 @@ public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> opti
     public const string Schema = "flowforge";
 
     public DbSet<BusinessRequest> BusinessRequests => Set<BusinessRequest>();
+    public DbSet<RequestApprovalStep> RequestApprovalSteps => Set<RequestApprovalStep>();
+    public DbSet<RequestType> RequestTypes => Set<RequestType>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

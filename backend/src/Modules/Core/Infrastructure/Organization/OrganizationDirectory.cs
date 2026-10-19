@@ -10,14 +10,16 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
 /// </summary>
 internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDirectory
 {
+    // Filter and sort on entity columns BEFORE projecting: EF Core can't translate members of a record
+    // that are set through its constructor (AssignmentInfo.IsActive, .IsPrimary) back into SQL (ISSUE-017).
     public async Task<IReadOnlyList<AssignmentInfo>> GetActiveAssignmentsAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        await AssignmentInfos()
-            .Where(x => x.UserId == userId && x.IsActive)
-            .OrderByDescending(x => x.IsPrimary).ThenBy(x => x.AssignmentId)
+        await AssignmentInfos(db.PositionAssignments
+                .Where(x => x.UserId == userId && x.EndsOnUtc == null)
+                .OrderByDescending(x => x.IsPrimary).ThenBy(x => x.Id))
             .ToListAsync(cancellationToken);
 
     public Task<AssignmentInfo?> GetAssignmentAsync(int assignmentId, CancellationToken cancellationToken = default) =>
-        AssignmentInfos().SingleOrDefaultAsync(x => x.AssignmentId == assignmentId, cancellationToken);
+        AssignmentInfos(db.PositionAssignments.Where(x => x.Id == assignmentId)).SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<PositionInChain>> GetReportingChainAsync(int positionId, CancellationToken cancellationToken = default)
     {
@@ -66,8 +68,8 @@ internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDir
         return ancestry;
     }
 
-    private IQueryable<AssignmentInfo> AssignmentInfos() =>
-        from assignment in db.PositionAssignments.AsNoTracking()
+    private IQueryable<AssignmentInfo> AssignmentInfos(IQueryable<Domain.PositionAssignment> assignments) =>
+        from assignment in assignments.AsNoTracking()
         join position in db.Positions.AsNoTracking() on assignment.PositionId equals position.Id
         select new AssignmentInfo(assignment.Id, assignment.UserId, assignment.PositionId, position.DepartmentId,
             assignment.IsPrimary, assignment.EndsOnUtc == null);

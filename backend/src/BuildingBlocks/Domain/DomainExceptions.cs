@@ -16,5 +16,8 @@ public sealed class DomainRuleViolationException(string code, string message) : 
 /// <summary>The caller is authenticated but this rule forbids them from doing it (HTTP 403).</summary>
 public sealed class DomainForbiddenException(string code, string message) : DomainException(code, message);
 
+/// <summary>The input refers to something invalid, e.g. an unknown code in the request body (HTTP 400).</summary>
+public sealed class DomainValidationException(string code, string message) : DomainException(code, message);
+
 /// <summary>The thing being acted on doesn't exist (HTTP 404).</summary>
 public sealed class DomainNotFoundException(string code, string message) : DomainException(code, message);

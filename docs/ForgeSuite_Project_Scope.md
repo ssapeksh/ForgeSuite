@@ -169,10 +169,11 @@ Rules:
 | POST | `/api/requests` | Create draft request | In starter |
 | GET | `/api/requests/{id}` | Get request | In starter |
 | GET | `/api/requests?page=1&pageSize=10` | Paginated list | In starter |
-| PUT | `/api/requests/{id}` | Update a draft | Planned |
-| POST | `/api/requests/{id}/submit` | Submit for approval | Planned |
-| POST | `/api/requests/{id}/approve` | Approve pending request | Planned |
-| POST | `/api/requests/{id}/reject` | Reject pending request | Planned |
+| PUT | `/api/requests/{id}` | Update a draft (creator only) | Done (Phase 1, B1) |
+| POST | `/api/requests/{id}/submit` | Submit for approval; routed one level up the hierarchy | Done (Phase 1, B1) |
+| POST | `/api/requests/{id}/approve` | Approve the current step (holder of its position, not the creator) | Done (Phase 1, B1) |
+| POST | `/api/requests/{id}/reject` | Reject pending request | Done (Phase 1, B1) |
+| GET | `/api/requests/awaiting-my-approval` | Requests waiting for a position you hold | Done (Phase 1, B1) |
 
 ### FlowForge milestones
 
