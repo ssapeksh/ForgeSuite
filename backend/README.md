@@ -51,8 +51,9 @@ Run these from the `backend/` folder:
 dotnet restore ForgeSuite.sln
 dotnet build ForgeSuite.sln
 
-# Apply the FlowForge migration to the LocalDB database "ForgeSuite"
+# Apply each module's migrations to the "ForgeSuite" database
 $env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update --context CoreDbContext --project src/Modules/Core --startup-project src/ForgeSuite.Api
 dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
 
 dotnet run --project src/ForgeSuite.Api
@@ -63,11 +64,29 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | Endpoint | Purpose |
 |---|---|
 | `GET /health/live` | Process is up (no dependencies checked) |
-| `GET /health/ready` | Database reachable |
+| `GET /health/ready` | Databases reachable (anonymous) |
 | `GET /openapi/v1.json` | OpenAPI document (Development only) |
-| `POST /api/requests` | Create a draft request |
+| `POST /api/requests` | Create a draft request (`Requester` role) |
 | `GET /api/requests/{id}` | Get a request |
 | `GET /api/requests?page=1&pageSize=10` | Paged list: `{ items, page, pageSize, totalCount, totalPages }` |
+
+## Authentication (ADR-001)
+
+Every `/api` endpoint needs a JWT bearer token; health checks and the OpenAPI document don't. Without a token the API returns `401`; with a token but the wrong role, `403`.
+
+In development, create tokens with `dotnet user-jwts`. The first run stores a signing key in your User Secrets; the issuer and audiences are already in `appsettings.Development.json`:
+
+```powershell
+cd backend/src/ForgeSuite.Api
+dotnet user-jwts create --name alice --role Requester
+dotnet user-jwts create --name bob --role Approver
+dotnet user-jwts list                 # existing tokens
+dotnet user-jwts print <id>           # show one again
+```
+
+Send it as `Authorization: Bearer <token>` (see the `@token` variable in `ForgeSuite.Api.http`). On a user's first authenticated request, the Core module creates their `core.AppUsers` row from the token's `sub` claim; `CreatedBy` and other user columns store that row's `Id`.
+
+Roles: `Requester`, `Approver`, `InventoryOperator`, `SupportAgent`, `Admin` (see `BuildingBlocks/Identity/Roles.cs`).
 
 ## Tests
 
@@ -75,7 +94,7 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 dotnet test ForgeSuite.sln
 ```
 
-The integration tests create a uniquely named database (`ForgeSuite_Tests_<guid>`), apply the migrations, and drop the database afterwards. By default they use LocalDB. To use a different server, set `FORGESUITE_TEST_SQLSERVER` to a server-level connection string with no `Database=`. CI does this with a SQL Server service container.
+The integration tests create a uniquely named database (`ForgeSuite_Tests_<guid>`), apply the migrations, and drop the database afterwards. They sign real JWTs with a random per-run key (`TestTokens`), so they go through the same token validation as production. By default they use LocalDB. To use a different server, set `FORGESUITE_TEST_SQLSERVER` to a server-level connection string with no `Database=`. CI does this with a SQL Server service container.
 
 ## Adding a migration
 

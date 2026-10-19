@@ -1,14 +1,20 @@
 @host = http://localhost:5181
 
-### Liveness
+# Paste a dev token here (ADR-001). From backend/src/ForgeSuite.Api:
+#   dotnet user-jwts create --name alice --role Requester
+#   dotnet user-jwts list            (existing tokens; `dotnet user-jwts print <id>` shows one again)
+@token = paste-token-here
+
+### Liveness (anonymous)
 GET {{host}}/health/live
 
-### Readiness (checks the database)
+### Readiness: checks the databases (anonymous)
 GET {{host}}/health/ready
 
-### Create a draft request
+### Create a draft request (needs the Requester role)
 # @name create
 POST {{host}}/api/requests
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -18,9 +24,14 @@ Content-Type: application/json
 
 ### Get the created request
 GET {{host}}/api/requests/{{create.response.body.$.id}}
+Authorization: Bearer {{token}}
 
 ### List requests (paged)
 GET {{host}}/api/requests?page=1&pageSize=10
+Authorization: Bearer {{token}}
 
-### OpenAPI document (Development only)
+### Without a token: 401
+GET {{host}}/api/requests
+
+### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

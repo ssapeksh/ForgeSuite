@@ -4,6 +4,7 @@
     <UserSecretsId>4a8e1cb7-2801-455a-9253-d4e147770d17</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
@@ -12,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\ForgeSuite.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Modules\Core\ForgeSuite.Modules.Core.csproj" />
     <ProjectReference Include="..\Modules\FlowForge\ForgeSuite.Modules.FlowForge.csproj" />
     <ProjectReference Include="..\Modules\StockPilot\ForgeSuite.Modules.StockPilot.csproj" />
     <ProjectReference Include="..\Modules\IncidentHub\ForgeSuite.Modules.IncidentHub.csproj" />
