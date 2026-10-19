@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace ForgeSuite.BuildingBlocks.Http;
 
 /// <summary>
-/// Turns domain rule failures into ProblemDetails with the right status (409, 403, 404) and an
+/// Turns domain rule failures into ProblemDetails with the right status (409, 403, 404, 400) and an
 /// extra "code" field. Any other exception is left to the default handler, which returns 500.
 /// </summary>
 public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
@@ -20,6 +20,7 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails
         {
             DomainForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
             DomainNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
+            DomainValidationException => (StatusCodes.Status400BadRequest, "Bad Request"),
             _ => (StatusCodes.Status409Conflict, "Conflict"),
         };
 

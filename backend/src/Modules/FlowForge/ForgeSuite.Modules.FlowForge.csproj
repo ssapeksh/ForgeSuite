@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\ForgeSuite.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Contracts\ForgeSuite.Contracts.csproj" />
   </ItemGroup>
 </Project>

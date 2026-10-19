@@ -75,7 +75,7 @@ Infrastructure ──┼──► Application ──► Domain
 | Layer | Responsibility | Current state |
 |---|---|---|
 | Domain | Entities, invariants, state machine. No EF Core or ASP.NET | ✅ `BusinessRequest`, `RequestStatus` |
-| Application | Use cases, validation, ports (interfaces) | ⚠️ **Empty.** The controller talks directly to the DbContext |
+| Application | Use cases, validation, ports (interfaces) | ✅ One class per use case + store ports (`IOrganizationStore`, `IBusinessRequestStore`); approval routing as a Strategy (Core in O1, FlowForge in B1) |
 | Infrastructure | EF Core DbContext, configurations, migrations | ✅ `FlowForgeDbContext`, `BusinessRequestConfiguration`, `InitialCreate` |
 | Api | Controllers, DTOs, HTTP status codes | ✅ `RequestsController`, `CreateRequestDto`, `RequestResponseDto` |
 
@@ -118,19 +118,19 @@ Infrastructure ──┼──► Application ──► Domain
 
 | Principle | Assessment | Status |
 |---|---|---|
-| **S** (Single Responsibility) | Entities and configurations are focused. **`RequestsController` validates, persists and maps**, so it has too many responsibilities | ⚠️ Partial |
+| **S** (Single Responsibility) | Entities and configurations are focused. Controllers only translate HTTP; use cases orchestrate; the domain decides (fixed in B1) | ✅ Followed |
 | **O** (Open/Closed) | New modules plug in through `Add<Module>Module()` without changing existing modules | ✅ Followed |
 | **L** (Liskov Substitution) | No inheritance hierarchies yet; nothing to violate | ➖ Not applicable yet |
 | **I** (Interface Segregation) | No interfaces defined yet | ➖ Not applicable yet |
-| **D** (Dependency Inversion) | **The controller depends on the concrete `FlowForgeDbContext`.** There's no application-level abstraction, so the high-level policy depends on a low-level detail | ⚠️ Partial |
+| **D** (Dependency Inversion) | Use cases depend on ports (`IBusinessRequestStore`, `IOrganizationDirectory`, `ICurrentUser`), implemented in Infrastructure or another module. Read-only queries still use the DbContext directly, by choice (CQRS-lite) | ✅ Followed |
 
 ### 3.3 Principles we are missing or only partly following
 
 | # | Principle / practice | Gap in the current code | Risk | Fix (phase) |
 |---|---|---|---|---|
 | 1 | **Authentication and authorization** | No auth at all; a hard-coded development actor ID is used | Anyone can call any endpoint; `CreatedBy` is meaningless | ADR-001 → JWT + policies (Phase 1) |
-| 2 | **Clean Architecture: Application layer** | Controller → DbContext directly; no use-case classes | Business orchestration leaks into HTTP code | Add use-case handlers with submit/approve (Phase 1) |
-| 3 | **Explicit domain errors** | Domain throws `InvalidOperationException`, which the global handler would turn into **500**, not **409** | Invalid transitions would look like server crashes | Domain exception or result type mapped to 409 ProblemDetails (Phase 1) |
+| 2 | **Clean Architecture: Application layer** | ✅ **Fixed** (Phase 1 O1/B1): use-case classes and store ports | — | — |
+| 3 | **Explicit domain errors** | ✅ **Fixed** (Phase 1 O1/B1): `DomainRuleViolation/Forbidden/NotFound/ValidationException` → 409/403/404/400 ProblemDetails with a `code` | — | — |
 | 4 | **Testable time** | Domain calls `DateTimeOffset.UtcNow` directly | Time-based logic (SLA, expiry) can't be tested deterministically | Inject `TimeProvider` (Phase 1, required before IncidentHub) |
 | 5 | **Optimistic concurrency** | No `RowVersion` on `BusinessRequest` | Two approvers can overwrite each other | RowVersion + `If-Match` → 409 (Phase 1, ADR-004) |
 | 6 | **Auditability** | No history table; no `DecisionBy` / `DecisionAtUtc` | Can't answer "who approved this and when" | `RequestHistory` + decision fields (Phase 1) |
@@ -265,9 +265,9 @@ Infrastructure ──┼──► Application ──► Domain
 Fix these before or during Phase 1. They affect correctness or security, not just polish.
 
 1. **Write ADR-001 and add authentication.** Remove the hard-coded actor ID and add Creator/Approver policies.
-2. **Map domain rule violations to 409.** Today an invalid transition would surface as a 500.
+2. ~~**Map domain rule violations to 409.**~~ Done in Phase 1 (O1/B1).
 3. **Add `RowVersion` to `BusinessRequest`.** This prevents lost updates when two approvers act at once.
-4. **Introduce the Application layer** with the submit/approve/reject use cases, so the controller stays thin. This restores the S and D in SOLID.
+4. ~~**Introduce the Application layer**~~ Done in Phase 1 (O1/B1).
 5. **Inject `TimeProvider`** before any time-based logic (needed for IncidentHub SLA).
 6. **Run the test suite and the migration locally**, then let CI keep them green.
 7. **Quick wins for the pipeline:** Dependabot, CodeQL, an analyzer level, and a `dotnet format` check.

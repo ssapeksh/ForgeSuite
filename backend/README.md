@@ -69,8 +69,12 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `GET /health/live` | Process is up (no dependencies checked) |
 | `GET /health/ready` | Databases reachable (anonymous) |
 | `GET /openapi/v1.json` | OpenAPI document (Development only) |
-| `POST /api/requests` | Create a draft request (`Requester` role) |
-| `GET /api/requests/{id}` | Get a request |
+| `POST /api/requests` | Create a draft (`Requester` role). Optional: `requestTypeCode` (GENERAL, PURCHASE, STOCK, ACCESS), `amount`, `priority` (Low/Normal/High/Urgent), `assignmentId` (default: your primary) |
+| `PUT /api/requests/{id}` | Edit a draft (creator only) |
+| `POST /api/requests/{id}/submit` | Submit: routed **one level up** from the position it was raised under; vacant positions are skipped |
+| `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator |
+| `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold |
+| `GET /api/requests/{id}` | Get a request, including its `approvalSteps` |
 | `GET /api/requests?page=1&pageSize=10` | Paged list: `{ items, page, pageSize, totalCount, totalPages }` |
 | `GET /api/users/me` | Your profile, roles and active assignments (primary first) |
 | `GET /api/org/departments` | Department tree (nested) |
@@ -81,6 +85,9 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `GET/POST /api/users` | List users / pre-provision one by `sub` before their first login (`Admin`) |
 
 Rule violations return ProblemDetails with a machine-readable `code`, e.g. `409 department.cycle`, `409 assignment.primary_required`, `404 position.not_found`.
+Request examples: `403 request.self_approval`, `403 request.not_approver`, `409 request.not_pending`, `409 request.no_approver`, `400 request_type.unknown`.
+
+Amounts are in one company currency, set by `FlowForge:Currency` (default `INR`) and returned as `currency` on every request.
 
 ## Authentication (ADR-001)
 

@@ -1,0 +1,125 @@
+using ForgeSuite.BuildingBlocks.Domain;
+using ForgeSuite.BuildingBlocks.Identity;
+using ForgeSuite.Contracts.Organization;
+using ForgeSuite.Modules.FlowForge.Application.Approvals;
+using ForgeSuite.Modules.FlowForge.Domain;
+
+namespace ForgeSuite.Modules.FlowForge.Application;
+
+public sealed record RequestInput(string Title, string Description, string? RequestTypeCode, decimal? Amount, RequestPriority? Priority);
+
+public sealed record CreateRequestCommand(RequestInput Input, int? AssignmentId);
+
+public sealed class CreateRequest(IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, TimeProvider clock)
+{
+    public async Task<BusinessRequest> HandleAsync(CreateRequestCommand command, CancellationToken cancellationToken)
+    {
+        var me = await currentUser.GetUserIdAsync(cancellationToken);
+        var details = await store.ToDetailsAsync(command.Input, cancellationToken);
+
+        // Raised under the chosen assignment, or the creator's primary one. Without any, the draft can
+        // still be created; submitting it will need an assignment (request.no_assignment).
+        AssignmentInfo? raisedFrom = command.AssignmentId is { } assignmentId
+            ? await directory.RequireOwnActiveAssignmentAsync(assignmentId, me, cancellationToken)
+            : (await directory.GetActiveAssignmentsAsync(me, cancellationToken)).SingleOrDefault(a => a.IsPrimary);
+
+        var request = new BusinessRequest(command.Input.Title, command.Input.Description, me, details,
+            raisedFrom is null ? null : new RaisedFrom(raisedFrom.AssignmentId, raisedFrom.DepartmentId), clock);
+        store.Add(request);
+        await store.SaveChangesAsync(cancellationToken);
+        return request;
+    }
+}
+
+public sealed class UpdateDraft(IBusinessRequestStore store, ICurrentUser currentUser, TimeProvider clock)
+{
+    public async Task<BusinessRequest> HandleAsync(Guid id, RequestInput input, CancellationToken cancellationToken)
+    {
+        var request = await store.RequireAsync(id, cancellationToken);
+        var me = await currentUser.GetUserIdAsync(cancellationToken);
+
+        request.UpdateDraft(me, input.Title, input.Description, await store.ToDetailsAsync(input, cancellationToken), clock);
+        await store.SaveChangesAsync(cancellationToken);
+        return request;
+    }
+}
+
+public sealed class SubmitRequest(
+    IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, ApprovalRouter router, TimeProvider clock)
+{
+    public async Task<BusinessRequest> HandleAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var request = await store.RequireAsync(id, cancellationToken);
+        var me = await currentUser.GetUserIdAsync(cancellationToken);
+        request.EnsureSubmittableBy(me);
+
+        AssignmentInfo raisedFrom;
+        if (request.RaisedFromAssignmentId is { } assignmentId)
+        {
+            // The position may have changed since the draft was created; it must still be theirs.
+            raisedFrom = await directory.GetAssignmentAsync(assignmentId, cancellationToken) is { IsActive: true } current && current.UserId == me
+                ? current
+                : throw new DomainRuleViolationException("request.assignment_inactive",
+                    "The position this request was raised under is no longer yours; edit the request or ask an admin.");
+        }
+        else
+        {
+            raisedFrom = (await directory.GetActiveAssignmentsAsync(me, cancellationToken)).SingleOrDefault(a => a.IsPrimary)
+                ?? throw new DomainRuleViolationException("request.no_assignment",
+                    "You don't hold a position yet, so there is no one to route the approval to. Ask an admin to assign you.");
+            request.RaiseFrom(new RaisedFrom(raisedFrom.AssignmentId, raisedFrom.DepartmentId));
+        }
+
+        var flow = ApprovalFlows.Default; // B2: chosen by rules (department, type, amount, priority)
+        var steps = await router.RouteAsync(flow, new RoutingContext(me, raisedFrom), cancellationToken);
+
+        request.Submit(me, flow.Key, steps, clock);
+        await store.SaveChangesAsync(cancellationToken);
+        return request;
+    }
+}
+
+public sealed class DecideRequest(IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, TimeProvider clock)
+{
+    public Task<BusinessRequest> ApproveAsync(Guid id, CancellationToken cancellationToken) =>
+        DecideAsync(id, (request, me, positions) => request.Approve(me, positions, clock), cancellationToken);
+
+    public Task<BusinessRequest> RejectAsync(Guid id, CancellationToken cancellationToken) =>
+        DecideAsync(id, (request, me, positions) => request.Reject(me, positions, clock), cancellationToken);
+
+    private async Task<BusinessRequest> DecideAsync(
+        Guid id, Action<BusinessRequest, Guid, IReadOnlyCollection<int>> decide, CancellationToken cancellationToken)
+    {
+        var request = await store.RequireAsync(id, cancellationToken);
+        var me = await currentUser.GetUserIdAsync(cancellationToken);
+
+        // Holders are checked now, not at submit, so a manager who started after submit can decide.
+        var myPositions = (await directory.GetActiveAssignmentsAsync(me, cancellationToken)).Select(a => a.PositionId).ToHashSet();
+
+        decide(request, me, myPositions);
+        await store.SaveChangesAsync(cancellationToken);
+        return request;
+    }
+}
+
+internal static class RequestUseCaseExtensions
+{
+    public static async Task<BusinessRequest> RequireAsync(this IBusinessRequestStore store, Guid id, CancellationToken cancellationToken) =>
+        await store.FindAsync(id, cancellationToken)
+        ?? throw new DomainNotFoundException("request.not_found", $"Request {id} doesn't exist.");
+
+    public static async Task<RequestDetails> ToDetailsAsync(this IBusinessRequestStore store, RequestInput input, CancellationToken cancellationToken)
+    {
+        var code = string.IsNullOrWhiteSpace(input.RequestTypeCode) ? RequestType.GeneralCode : input.RequestTypeCode.Trim().ToUpperInvariant();
+        var type = await store.FindActiveRequestTypeAsync(code, cancellationToken)
+            ?? throw new DomainValidationException("request_type.unknown", $"Request type '{code}' doesn't exist.");
+        return new RequestDetails(type.Id, input.Amount, input.Priority ?? RequestPriority.Normal);
+    }
+
+    public static async Task<AssignmentInfo> RequireOwnActiveAssignmentAsync(
+        this IOrganizationDirectory directory, int assignmentId, Guid userId, CancellationToken cancellationToken) =>
+        await directory.GetAssignmentAsync(assignmentId, cancellationToken) is { IsActive: true } assignment && assignment.UserId == userId
+            ? assignment
+            // Same answer whether it doesn't exist or belongs to someone else: don't reveal other people's assignments.
+            : throw new DomainForbiddenException("request.assignment_not_yours", "You can only raise requests from your own active positions.");
+}

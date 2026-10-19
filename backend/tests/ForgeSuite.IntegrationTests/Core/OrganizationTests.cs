@@ -173,6 +173,35 @@ public sealed class OrganizationTests(ForgeSuiteApiFactory factory)
             p => { Assert.Equal(head.Id, p.PositionId); Assert.Equal([headHolder.Id], p.HolderUserIds); });
     }
 
+    /// <summary>Covers every IOrganizationDirectory method against real SQL (ISSUE-017: an untested one failed to translate).</summary>
+    [Fact]
+    public async Task Directory_AssignmentsHoldersAndAncestry_TranslateAndReturnTheRightData()
+    {
+        var parent = await CreateDepartmentAsync(Unique("DAP"), null);
+        var child = await CreateDepartmentAsync(Unique("DAC"), parent.Id);
+        var lead = await CreatePositionAsync(child.Id, "Lead", 20, null);
+        var mentor = await CreatePositionAsync(child.Id, "Mentor", 15, null);
+        var user = await PreProvisionAsync(Unique("dir").ToLowerInvariant());
+        var primary = await AssignAsync(user.Id, lead.Id, false);
+        var secondary = await AssignAsync(user.Id, mentor.Id, false);
+        await _admin.PostAsJsonAsync($"/api/org/assignments/{secondary.Id}/end", new { });
+
+        using var scope = factory.Services.CreateScope();
+        var directory = scope.ServiceProvider.GetRequiredService<IOrganizationDirectory>();
+
+        var active = await directory.GetActiveAssignmentsAsync(user.Id);
+        var only = Assert.Single(active); // the ended one is excluded
+        Assert.Equal((primary.Id, lead.Id, child.Id, true, true), (only.AssignmentId, only.PositionId, only.DepartmentId, only.IsPrimary, only.IsActive));
+
+        var ended = await directory.GetAssignmentAsync(secondary.Id);
+        Assert.False(ended!.IsActive);
+        Assert.Null(await directory.GetAssignmentAsync(int.MaxValue));
+
+        Assert.Equal([user.Id], await directory.GetActiveHoldersAsync(lead.Id));
+        Assert.Empty(await directory.GetActiveHoldersAsync(mentor.Id));
+        Assert.Equal([child.Id, parent.Id], await directory.GetDepartmentAncestryAsync(child.Id));
+    }
+
     private async Task<DepartmentDto> CreateDepartmentAsync(string code, int? parentId)
     {
         var response = await _admin.PostAsJsonAsync("/api/org/departments", new { code, name = $"Dept {code}", parentDepartmentId = parentId });
