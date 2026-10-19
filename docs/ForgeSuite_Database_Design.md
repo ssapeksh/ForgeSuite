@@ -1,0 +1,828 @@
+# ForgeSuite — Database Design & EF Core Model
+
+*For the development team: what to build in SQL Server and EF Core. It covers master data, module tables, shared cross-functional tables, ER diagrams, constraints, indexes, and EF Core configuration patterns.*
+
+Related: [Engineering Guide](ForgeSuite_Overview_TechnicalTeam.md) · [Implementation Plan](../ForgeSuite_Implementation_Plan.md)
+
+---
+
+## 1. Design rules
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | **One SQL schema and one DbContext per module**: `core`, `flowforge`, `stockpilot`, `incidenthub`, `devgate` | Explicit data ownership; a module can be extracted later without redesign |
+| 2 | **No foreign keys across schemas.** Cross-module references are plain ID columns, checked by the application through contracts | Keeps modules independently deployable |
+| 3 | **Master data lives in tables; lifecycle states live in C# enums** stored as strings | Admins can add a warehouse without a deploy. Adding a *status* changes behavior, so it needs code |
+| 4 | **No hard deletes.** Masters have `IsActive`; transactions and history are append-only | Auditability; `DeleteBehavior.Restrict` everywhere |
+| 5 | **Every contested row has a `RowVersion`** | Optimistic concurrency, 409 on conflict |
+| 6 | **All timestamps are UTC** and named `*AtUtc` | No time-zone ambiguity in SLA math |
+| 7 | **Key types:** `int` for masters, `Guid` for aggregates, `long` for append-only logs | Small, readable master IDs; non-guessable aggregate IDs; compact logs |
+
+### Type mapping used in the diagrams
+
+| Diagram type | SQL Server type | C# type |
+|---|---|---|
+| `int` / `long` | `int` / `bigint` | `int` / `long` |
+| `guid` | `uniqueidentifier` (EF generates sequential GUIDs) | `Guid` |
+| `string` | `nvarchar(n)`, length in §8 | `string` |
+| `decimal` | `decimal(18,3)` | `decimal` |
+| `bool` | `bit` | `bool` |
+| `datetime` | `datetime2` | `DateTime` (UTC) |
+| `enum` | `nvarchar(30)` via string conversion | C# `enum` |
+| `rowversion` | `rowversion` | `byte[]` |
+| `binary` | `varbinary(32)` | `byte[]` |
+
+---
+
+## 2. Table inventory
+
+### 2.1 Master tables (reference and configuration data)
+
+Managed by admins through the UI or API, seeded with deterministic IDs, and deactivated rather than deleted.
+
+| # | Master | Schema | Purpose | Seed examples |
+|---|---|---|---|---|
+| M1 | `Departments` | core | Organisational unit of a user; used to filter and report | IT, Operations, Finance, Warehouse |
+| M2 | `Roles` | core | Authorization roles | Requester, Approver, InventoryOperator, SupportAgent, Admin |
+| M3 | `AppUsers` | core | Local profile of an authenticated user | Demo users, one per role |
+| M4 | `RequestTypes` | flowforge | Kind of business request; `RequiresStock` triggers the cross-module flow | General, Purchase, StockRequest (RequiresStock = true), Access |
+| M5 | `UnitsOfMeasure` | stockpilot | Unit for product quantities | EA (each), BOX, KG, L |
+| M6 | `ProductCategories` | stockpilot | Product grouping | Electronics, Furniture, Consumables |
+| M7 | `Products` | stockpilot | Item master (SKU) | LAP-001 Laptop, CHR-001 Office chair |
+| M8 | `Warehouses` | stockpilot | Stock locations | WH-PUN Pune, WH-MUM Mumbai |
+| M9 | `AdjustmentReasons` | stockpilot | Why stock was manually corrected | Damaged, Lost, Found, CountCorrection |
+| M10 | `IncidentCategories` | incidenthub | Incident classification | Application, Infrastructure, Inventory, Security |
+| M11 | `SlaPolicies` | incidenthub | Response and resolution targets per priority (and optionally category) | P1 15 min / 4 h · P2 30 min / 8 h · P3 4 h / 3 d · P4 1 d / 5 d |
+| M12 | `EscalationLevels` | incidenthub | When to escalate, as a percentage of the SLA target elapsed | 1 Warning @ 80 % · 2 Breached @ 100 % · 3 Critical @ 150 % |
+| M13 | `ApiScopes` | devgate | Permissions grantable to external clients | stock.read, stock.reserve, requests.read, incidents.create, usage.read |
+| M14 | `RateLimitPolicies` | devgate | Request volume and time window | Basic 60/min · Standard 600/min · Premium 3000/min |
+| M15 | `SubscriptionPlans` | devgate | Commercial plan that links to a rate-limit policy | Free → Basic · Standard → Standard · Enterprise → Premium |
+
+### 2.2 Transactional tables (business data)
+
+| Schema | Table | Description |
+|---|---|---|
+| flowforge | `BusinessRequests` | The request aggregate and its lifecycle |
+| flowforge | `RequestLines` | Stock lines for `StockRequest` type requests (replaces the optional Order/OrderLine) |
+| stockpilot | `InventoryBalances` | On-hand and reserved quantity per product per warehouse |
+| stockpilot | `StockReservations` | Stock held for a reference (for example a FlowForge request) |
+| stockpilot | `StockTransfers` | Header for a warehouse-to-warehouse transfer |
+| incidenthub | `Incidents` | Incident aggregate with snapshot SLA deadlines |
+| incidenthub | `IncidentComments` | Discussion on an incident |
+| devgate | `ApiClients` | Registered external applications |
+| devgate | `ApiClientScopes` | Scopes granted to a client |
+| devgate | `ApiClientSubscriptions` | Plan assigned to a client over time |
+| devgate | `ApiCredentials` | API keys (hash only) |
+
+### 2.3 Ledger, history and audit tables (append-only)
+
+| Schema | Table | Description |
+|---|---|---|
+| flowforge | `RequestHistory` | Every lifecycle action on a request |
+| stockpilot | `StockMovements` | The stock ledger; one row per balance change |
+| incidenthub | `IncidentStatusHistory` | Status changes |
+| incidenthub | `IncidentAssignmentHistory` | Assignee changes |
+| incidenthub | `EscalationRecords` | Escalations, unique per incident + target + stage |
+| devgate | `ApiUsageRecords` | Per-request usage telemetry |
+| devgate | `AdminAuditRecords` | Administrative actions on clients, keys, scopes and plans |
+
+### 2.4 Cross-functional tables and objects
+
+These are written once in BuildingBlocks and created inside each module's schema that needs them, so every module still owns its own data.
+
+| Item | Kind | Used by | Purpose |
+|---|---|---|---|
+| `IdempotencyRecords` | Table | stockpilot (required), flowforge, devgate (optional) | Stores the `Idempotency-Key` and the response so it can be replayed |
+| `OutboxMessages` | Table | Any module (Phase 5, only if needed) | Reliable publishing of integration events |
+| `__EFMigrationsHistory` | Table | Every schema | Migrations tracked separately per module |
+| `RequestNumbers`, `IncidentNumbers` | SQL `SEQUENCE` | flowforge, incidenthub | Human-readable numbers (REQ-1001, INC-1001) |
+| Audit columns | Convention plus a `SaveChanges` interceptor | All aggregates | `CreatedAtUtc`, `CreatedBy`, `UpdatedAtUtc`, `UpdatedBy` filled in automatically |
+| `RowVersion` | Column convention | All contested aggregates | Optimistic concurrency |
+| Check constraints | DB constraints | Quantities, SLA targets, transfers | A last line of defence behind the domain rules |
+
+### 2.5 Enums (stored as strings, not master tables)
+
+| Enum | Values |
+|---|---|
+| `RequestStatus` | Draft, PendingApproval, Approved, Rejected |
+| `RequestAction` | Created, Updated, Submitted, Approved, Rejected |
+| `MovementType` | Receipt, Issue, AdjustmentIn, AdjustmentOut, TransferOut, TransferIn, Reserve, Release, Consume, Expire |
+| `ReservationStatus` | Active, Released, Consumed, Expired |
+| `IncidentStatus` | New, Assigned, InProgress, Resolved, Closed |
+| `IncidentPriority` | P1Critical, P2High, P3Medium, P4Low |
+| `SlaTargetType` | Response, Resolution |
+| `EscalationTrigger` | System, Manual |
+| `RateLimitAlgorithm` | FixedWindow, SlidingWindow, TokenBucket |
+| `AdminAuditAction` | ClientCreated, ClientUpdated, KeyIssued, KeyRevoked, KeyRotated, ScopesChanged, PlanChanged |
+| `IdempotencyStatus` | InProgress, Completed |
+
+---
+
+## 3. ER diagram — `core` (identity and organisation)
+
+```mermaid
+erDiagram
+    Department ||--o{ AppUser : "has members"
+    AppUser ||--o{ UserRole : "holds"
+    Role ||--o{ UserRole : "granted via"
+
+    Department {
+        int Id PK
+        string Code UK
+        string Name
+        bool IsActive
+    }
+    AppUser {
+        guid Id PK
+        string ExternalSubjectId UK "sub claim from identity provider"
+        string DisplayName
+        string Email UK
+        int DepartmentId FK "nullable"
+        bool IsActive
+        datetime CreatedAtUtc
+        datetime LastSeenAtUtc "nullable"
+    }
+    Role {
+        int Id PK
+        string Name UK
+        string Description
+    }
+    UserRole {
+        guid UserId PK, FK
+        int RoleId PK, FK
+        datetime AssignedAtUtc
+        guid AssignedBy
+    }
+```
+
+> If ADR-001 picks ASP.NET Core Identity, `AppUser`, `Role` and `UserRole` become `AspNetUsers`, `AspNetRoles` and `AspNetUserRoles` (with `Department` added as a custom property). If it picks an external provider (Entra ID or Keycloak), keep these tables as a local copy of user and role data, synced on login.
+
+---
+
+## 4. ER diagram — `flowforge`
+
+```mermaid
+erDiagram
+    RequestType ||--o{ BusinessRequest : "classifies"
+    BusinessRequest ||--o{ RequestLine : "contains"
+    BusinessRequest ||--o{ RequestHistory : "records"
+
+    RequestType {
+        int Id PK
+        string Code UK
+        string Name
+        bool RequiresStock
+        bool IsActive
+    }
+    BusinessRequest {
+        guid Id PK
+        long RequestNumber UK "from SEQUENCE, shown as REQ-n"
+        int RequestTypeId FK
+        string Title
+        string Description
+        enum Status "RequestStatus"
+        guid CreatedBy "core.AppUser, no FK"
+        datetime CreatedAtUtc
+        datetime UpdatedAtUtc
+        datetime SubmittedAtUtc "nullable"
+        datetime DecisionAtUtc "nullable"
+        guid DecisionBy "nullable, core.AppUser"
+        string DecisionComment "nullable, required on reject"
+        rowversion RowVersion
+    }
+    RequestLine {
+        guid Id PK
+        guid BusinessRequestId FK
+        guid ProductId "stockpilot.Product, no FK"
+        guid WarehouseId "stockpilot.Warehouse, no FK"
+        decimal Quantity
+        guid ReservationId "nullable, stockpilot.StockReservation"
+    }
+    RequestHistory {
+        long Id PK
+        guid BusinessRequestId FK
+        enum Action "RequestAction"
+        enum FromStatus "nullable"
+        enum ToStatus
+        guid ActorId
+        string Comment "nullable"
+        datetime OccurredAtUtc
+    }
+```
+
+---
+
+## 5. ER diagram — `stockpilot`
+
+```mermaid
+erDiagram
+    ProductCategory ||--o{ Product : "groups"
+    UnitOfMeasure ||--o{ Product : "measures"
+    Product ||--o{ InventoryBalance : "stocked as"
+    Warehouse ||--o{ InventoryBalance : "holds"
+    Product ||--o{ StockMovement : "moved"
+    Warehouse ||--o{ StockMovement : "at"
+    Product ||--o{ StockReservation : "reserved"
+    Warehouse ||--o{ StockReservation : "from"
+    Product ||--o{ StockTransfer : "transferred"
+    Warehouse ||--o{ StockTransfer : "source"
+    Warehouse ||--o{ StockTransfer : "destination"
+    StockTransfer |o--|{ StockMovement : "produces out and in"
+    StockReservation |o--o{ StockMovement : "produces"
+    AdjustmentReason |o--o{ StockMovement : "explains"
+
+    UnitOfMeasure {
+        int Id PK
+        string Code UK
+        string Name
+        bool AllowsFractions
+        bool IsActive
+    }
+    ProductCategory {
+        int Id PK
+        string Code UK
+        string Name
+        bool IsActive
+    }
+    Product {
+        guid Id PK
+        string Sku UK
+        string Name
+        string Description "nullable"
+        int CategoryId FK
+        int UnitOfMeasureId FK
+        decimal ReorderThreshold "low-stock alert level"
+        bool IsActive
+        datetime CreatedAtUtc
+        datetime UpdatedAtUtc
+        rowversion RowVersion
+    }
+    Warehouse {
+        guid Id PK
+        string Code UK
+        string Name
+        string Location "nullable"
+        bool IsActive
+        datetime CreatedAtUtc
+        rowversion RowVersion
+    }
+    AdjustmentReason {
+        int Id PK
+        string Code UK
+        string Name
+        bool IsActive
+    }
+    InventoryBalance {
+        guid Id PK
+        guid ProductId FK "UK with WarehouseId"
+        guid WarehouseId FK
+        decimal QuantityOnHand "CHECK >= 0"
+        decimal QuantityReserved "CHECK 0 to OnHand"
+        datetime UpdatedAtUtc
+        rowversion RowVersion
+    }
+    StockReservation {
+        guid Id PK
+        guid ProductId FK
+        guid WarehouseId FK
+        decimal Quantity "CHECK > 0"
+        enum Status "ReservationStatus"
+        string ReferenceType "e.g. FlowForgeRequest"
+        guid ReferenceId
+        datetime ExpiresAtUtc "nullable"
+        guid CreatedBy
+        datetime CreatedAtUtc
+        datetime ClosedAtUtc "nullable"
+        rowversion RowVersion
+    }
+    StockTransfer {
+        guid Id PK
+        guid ProductId FK
+        guid FromWarehouseId FK
+        guid ToWarehouseId FK "CHECK differs from source"
+        decimal Quantity "CHECK > 0"
+        string Note "nullable"
+        guid CreatedBy
+        datetime CreatedAtUtc
+    }
+    StockMovement {
+        long Id PK
+        guid ProductId FK
+        guid WarehouseId FK
+        enum MovementType
+        decimal Quantity "CHECK > 0, always positive"
+        decimal OnHandAfter "snapshot"
+        decimal ReservedAfter "snapshot"
+        guid TransferId FK "nullable"
+        guid ReservationId FK "nullable"
+        int AdjustmentReasonId FK "nullable"
+        string ReferenceType "nullable"
+        string ReferenceId "nullable"
+        guid ActorId
+        datetime OccurredAtUtc
+    }
+```
+
+**Ledger rule:** the direction comes from `MovementType`, not the sign of `Quantity`. A transfer writes exactly two movements (`TransferOut` at the source, `TransferIn` at the destination) and updates both balances in **one transaction**.
+
+---
+
+## 6. ER diagram — `incidenthub`
+
+```mermaid
+erDiagram
+    IncidentCategory ||--o{ Incident : "classifies"
+    IncidentCategory |o--o{ SlaPolicy : "specialises"
+    SlaPolicy |o--o{ Incident : "applied to"
+    Incident ||--o{ IncidentStatusHistory : "status log"
+    Incident ||--o{ IncidentAssignmentHistory : "assignment log"
+    Incident ||--o{ IncidentComment : "discussed in"
+    Incident ||--o{ EscalationRecord : "escalated by"
+    EscalationLevel ||--o{ EscalationRecord : "stage"
+
+    IncidentCategory {
+        int Id PK
+        string Code UK
+        string Name
+        bool IsActive
+    }
+    SlaPolicy {
+        int Id PK
+        enum Priority "IncidentPriority"
+        int CategoryId FK "nullable, null means default for priority"
+        int ResponseTargetMinutes "CHECK > 0"
+        int ResolutionTargetMinutes "CHECK >= response"
+        bool IsEnabled
+        datetime EffectiveFromUtc
+    }
+    EscalationLevel {
+        int Id PK
+        int Stage UK
+        string Name
+        int TriggerPercent "percent of target elapsed"
+        bool IsActive
+    }
+    Incident {
+        guid Id PK
+        long IncidentNumber UK "from SEQUENCE, shown as INC-n"
+        string Title
+        string Description
+        int CategoryId FK
+        enum Priority
+        enum Status "IncidentStatus"
+        guid ReportedBy
+        guid AssigneeId "nullable"
+        int SlaPolicyId FK "nullable"
+        datetime ResponseDueAtUtc "snapshot at creation"
+        datetime ResolutionDueAtUtc "snapshot at creation"
+        datetime FirstRespondedAtUtc "nullable"
+        datetime ResolvedAtUtc "nullable"
+        datetime ClosedAtUtc "nullable"
+        string SourceModule "nullable, e.g. StockPilot"
+        string SourceReference "nullable"
+        datetime CreatedAtUtc
+        datetime UpdatedAtUtc
+        rowversion RowVersion
+    }
+    IncidentStatusHistory {
+        long Id PK
+        guid IncidentId FK
+        enum FromStatus "nullable"
+        enum ToStatus
+        guid ActorId
+        string Note "nullable"
+        datetime OccurredAtUtc
+    }
+    IncidentAssignmentHistory {
+        long Id PK
+        guid IncidentId FK
+        guid PreviousAssigneeId "nullable"
+        guid NewAssigneeId "nullable"
+        guid ActorId
+        datetime OccurredAtUtc
+    }
+    IncidentComment {
+        long Id PK
+        guid IncidentId FK
+        guid AuthorId
+        string Body
+        datetime CreatedAtUtc
+    }
+    EscalationRecord {
+        long Id PK
+        guid IncidentId FK "UK with TargetType and Stage"
+        enum TargetType "SlaTargetType"
+        int EscalationLevelId FK
+        int Stage
+        datetime DueAtUtc
+        datetime EscalatedAtUtc
+        enum TriggeredBy "EscalationTrigger"
+        guid ActorId "nullable for System"
+        string Action
+    }
+```
+
+**SLA snapshot:** the deadlines are copied onto the incident when it's created, so a later policy change doesn't move existing deadlines. If the priority changes, recalculate and log it in the status history.
+
+---
+
+## 7. ER diagram — `devgate`
+
+```mermaid
+erDiagram
+    RateLimitPolicy ||--o{ SubscriptionPlan : "enforced by"
+    SubscriptionPlan ||--o{ ApiClientSubscription : "assigned as"
+    ApiClient ||--o{ ApiClientSubscription : "subscribes"
+    ApiClient ||--o{ ApiClientScope : "granted"
+    ApiScope ||--o{ ApiClientScope : "grants"
+    ApiClient ||--o{ ApiCredential : "owns"
+    ApiCredential |o--o| ApiCredential : "replaced by"
+    ApiClient ||--o{ ApiUsageRecord : "generates"
+    ApiCredential |o--o{ ApiUsageRecord : "used in"
+
+    ApiScope {
+        int Id PK
+        string Name UK "e.g. stock.read"
+        string Description
+        bool IsActive
+    }
+    RateLimitPolicy {
+        int Id PK
+        string Code UK
+        enum Algorithm "RateLimitAlgorithm"
+        int PermitLimit "CHECK > 0"
+        int WindowSeconds "CHECK > 0"
+        bool IsActive
+    }
+    SubscriptionPlan {
+        int Id PK
+        string Code UK
+        string Name
+        int RateLimitPolicyId FK
+        long MonthlyQuota "nullable, null means unlimited"
+        bool IsActive
+    }
+    ApiClient {
+        guid Id PK
+        string Name UK
+        string Description "nullable"
+        guid OwnerUserId "core.AppUser, no FK"
+        string ContactEmail
+        bool IsActive
+        datetime CreatedAtUtc
+        datetime UpdatedAtUtc
+        rowversion RowVersion
+    }
+    ApiClientSubscription {
+        guid Id PK
+        guid ApiClientId FK "UK where IsActive"
+        int SubscriptionPlanId FK
+        datetime StartsAtUtc
+        datetime EndsAtUtc "nullable"
+        bool IsActive
+    }
+    ApiClientScope {
+        guid ApiClientId PK, FK
+        int ApiScopeId PK, FK
+        guid GrantedBy
+        datetime GrantedAtUtc
+    }
+    ApiCredential {
+        guid Id PK
+        guid ApiClientId FK
+        string KeyId UK "public part, indexed lookup"
+        binary SecretHash "HMAC-SHA256, never plaintext"
+        string Hint "last 4 chars for display"
+        datetime CreatedAtUtc
+        guid CreatedBy
+        datetime ExpiresAtUtc "nullable"
+        datetime RevokedAtUtc "nullable"
+        guid RevokedBy "nullable"
+        string RevokeReason "nullable"
+        guid ReplacedByCredentialId FK "nullable, rotation"
+        datetime LastUsedAtUtc "nullable"
+    }
+    ApiUsageRecord {
+        long Id PK
+        guid ApiClientId FK
+        guid ApiCredentialId FK "nullable"
+        string HttpMethod
+        string RouteTemplate "template, never the raw URL"
+        int StatusCode
+        int DurationMs
+        int Units
+        datetime OccurredAtUtc
+    }
+    AdminAuditRecord {
+        long Id PK
+        enum Action "AdminAuditAction"
+        string EntityType
+        string EntityId
+        guid ActorId
+        string Details "JSON, no secrets"
+        string CorrelationId
+        datetime OccurredAtUtc
+    }
+```
+
+---
+
+## 8. ER diagram — cross-functional tables (one per owning schema)
+
+```mermaid
+erDiagram
+    IdempotencyRecord {
+        long Id PK
+        string Scope "UK with Key: caller id plus operation"
+        string Key "Idempotency-Key header"
+        binary RequestHash "SHA-256 of normalized body"
+        enum Status "IdempotencyStatus"
+        int ResponseStatusCode "nullable"
+        string ResponseBody "nullable, JSON"
+        datetime CreatedAtUtc
+        datetime ExpiresAtUtc "default 24h"
+    }
+    OutboxMessage {
+        guid Id PK
+        string Type "e.g. RequestApproved.v1"
+        string Payload "JSON"
+        string CorrelationId
+        datetime OccurredAtUtc
+        datetime ProcessedAtUtc "nullable"
+        int Attempts
+        string LastError "nullable"
+    }
+```
+
+Same key with the same `RequestHash`: replay the stored response. Same key with a different hash: return `422`. `InProgress` older than the timeout: allow a retry.
+
+---
+
+## 9. Cross-module logical references (no database FKs)
+
+Dotted lines are ID columns only. Integrity is checked in the application layer through module contracts.
+
+```mermaid
+erDiagram
+    AppUser ||..o{ BusinessRequest : "CreatedBy, DecisionBy"
+    AppUser ||..o{ Incident : "ReportedBy, AssigneeId"
+    AppUser ||..o{ ApiClient : "OwnerUserId"
+    AppUser ||..o{ StockMovement : "ActorId"
+    Product ||..o{ RequestLine : "ProductId"
+    Warehouse ||..o{ RequestLine : "WarehouseId"
+    StockReservation |o..o| RequestLine : "ReservationId"
+    BusinessRequest |o..o{ StockReservation : "ReferenceId"
+    StockReservation |o..o{ Incident : "SourceReference on failure"
+    ApiClient |o..o{ StockReservation : "CreatedBy when external"
+
+    AppUser {
+        guid Id PK
+    }
+    BusinessRequest {
+        guid Id PK
+    }
+    RequestLine {
+        guid Id PK
+        guid ProductId
+        guid WarehouseId
+        guid ReservationId
+    }
+    Product {
+        guid Id PK
+    }
+    Warehouse {
+        guid Id PK
+    }
+    StockReservation {
+        guid Id PK
+        guid ReferenceId
+    }
+    StockMovement {
+        long Id PK
+        guid ActorId
+    }
+    Incident {
+        guid Id PK
+        string SourceReference
+    }
+    ApiClient {
+        guid Id PK
+        guid OwnerUserId
+    }
+```
+
+---
+
+## 10. Field lengths (string defaults)
+
+| Column pattern | Length |
+|---|---|
+| `Code`, `Sku`, `KeyId` | 30 / 50 / 32 |
+| `Name`, `DisplayName` | 100 |
+| `Title` | 200 |
+| `Description`, `Body` | 4000 |
+| `Comment`, `Note`, `RevokeReason`, `Action` | 1000 |
+| `Email`, `ContactEmail` | 256 |
+| `ExternalSubjectId` | 200 |
+| `ReferenceType`, `SourceModule`, `EntityType`, `HttpMethod` | 50 / 50 / 100 / 10 |
+| `RouteTemplate` | 300 |
+| `Scope`, `Key` (idempotency) | 200 / 100 |
+| `ResponseBody`, `Payload`, `Details` | `nvarchar(max)` |
+| enums | 30 |
+
+---
+
+## 11. Constraints and indexes
+
+### Unique constraints
+
+| Table | Columns | Note |
+|---|---|---|
+| All masters | `Code` (or `Name`) | |
+| `core.AppUsers` | `ExternalSubjectId`, `Email` | |
+| `flowforge.BusinessRequests` | `RequestNumber` | |
+| `stockpilot.Products` | `Sku` | |
+| `stockpilot.Warehouses` | `Code` | |
+| `stockpilot.InventoryBalances` | `(ProductId, WarehouseId)` | One balance row per product per warehouse |
+| `incidenthub.Incidents` | `IncidentNumber` | |
+| `incidenthub.SlaPolicies` | `(Priority, CategoryId)` filtered `IsEnabled = 1` | SQL Server allows one NULL, which gives one default policy per priority |
+| `incidenthub.EscalationRecords` | `(IncidentId, TargetType, Stage)` | **Makes escalation idempotent** |
+| `devgate.ApiCredentials` | `KeyId` | |
+| `devgate.ApiClientSubscriptions` | `ApiClientId` filtered `IsActive = 1` | One active plan per client |
+| `*.IdempotencyRecords` | `(Scope, Key)` | |
+
+### Check constraints
+
+| Table | Constraint |
+|---|---|
+| `InventoryBalances` | `QuantityOnHand >= 0`, `QuantityReserved >= 0 AND QuantityReserved <= QuantityOnHand` |
+| `StockMovements`, `StockReservations`, `StockTransfers`, `RequestLines` | `Quantity > 0` |
+| `StockTransfers` | `FromWarehouseId <> ToWarehouseId` |
+| `SlaPolicies` | `ResponseTargetMinutes > 0 AND ResolutionTargetMinutes >= ResponseTargetMinutes` |
+| `EscalationLevels` | `TriggerPercent > 0` |
+| `RateLimitPolicies` | `PermitLimit > 0 AND WindowSeconds > 0` |
+
+### Query indexes
+
+| Table | Index | Serves |
+|---|---|---|
+| `BusinessRequests` | `(Status, CreatedAtUtc DESC)` | Pending approvals list |
+| `BusinessRequests` | `(CreatedBy, CreatedAtUtc DESC)` | "My requests" |
+| `RequestHistory` | `(BusinessRequestId, OccurredAtUtc)` | Timeline |
+| `StockMovements` | `(ProductId, WarehouseId, OccurredAtUtc DESC)` | Movement history |
+| `StockMovements` | `(ReferenceType, ReferenceId)` | Trace by source document |
+| `StockReservations` | `(ExpiresAtUtc)` filtered `Status = 'Active'` | Expiry background job |
+| `StockReservations` | `(ReferenceType, ReferenceId)` | Find a request's reservations |
+| `Incidents` | `(Status, Priority)` | Filtered list |
+| `Incidents` | `(AssigneeId, Status)` | "My incidents" |
+| `Incidents` | `(Status, ResolutionDueAtUtc)` and `(Status, ResponseDueAtUtc)` | Overdue queries and the SLA checker |
+| `ApiUsageRecords` | `(ApiClientId, OccurredAtUtc DESC)` | Usage reports |
+| `*.IdempotencyRecords` | `(ExpiresAtUtc)` | Cleanup job |
+
+### Delete behavior and retention
+
+- `DeleteBehavior.Restrict` on every FK. Nothing cascades.
+- `ApiUsageRecords`: keep 90 days, then aggregate or purge (a future `ApiUsageDaily` rollup).
+- `IdempotencyRecords`: purge after `ExpiresAtUtc`.
+- History and ledger tables: kept indefinitely in v1.
+
+---
+
+## 12. EF Core implementation patterns
+
+### 12.1 One DbContext per module
+
+```csharp
+public sealed class StockPilotDbContext(DbContextOptions<StockPilotDbContext> options) : DbContext(options)
+{
+    public const string Schema = "stockpilot";
+
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(StockPilotDbContext).Assembly,
+            t => t.Namespace?.StartsWith("ForgeSuite.Modules.StockPilot") == true);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    {
+        builder.Properties<decimal>().HavePrecision(18, 3);
+        builder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(30);
+    }
+}
+```
+
+Registration, with a migrations history table per schema:
+
+```csharp
+services.AddDbContext<StockPilotDbContext>(options =>
+    options.UseSqlServer(connectionString, sql =>
+        sql.MigrationsHistoryTable("__EFMigrationsHistory", StockPilotDbContext.Schema)));
+```
+
+### 12.2 Entity configuration example: `InventoryBalance`
+
+```csharp
+public sealed class InventoryBalanceConfiguration : IEntityTypeConfiguration<InventoryBalance>
+{
+    public void Configure(EntityTypeBuilder<InventoryBalance> b)
+    {
+        b.ToTable("InventoryBalances", t =>
+        {
+            t.HasCheckConstraint("CK_InventoryBalances_OnHand", "[QuantityOnHand] >= 0");
+            t.HasCheckConstraint("CK_InventoryBalances_Reserved",
+                "[QuantityReserved] >= 0 AND [QuantityReserved] <= [QuantityOnHand]");
+        });
+
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.ProductId, x.WarehouseId }).IsUnique();
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+```
+
+### 12.3 Filtered unique index: idempotent escalation
+
+```csharp
+b.HasIndex(x => new { x.IncidentId, x.TargetType, x.Stage }).IsUnique();
+```
+
+The background service just inserts. A `DbUpdateException` from a unique violation means another check already escalated this stage, so it's safe to ignore.
+
+### 12.4 Sequences for human-readable numbers
+
+```csharp
+modelBuilder.HasSequence<long>("RequestNumbers").StartsAt(1001);
+
+b.Property(x => x.RequestNumber)
+ .HasDefaultValueSql("NEXT VALUE FOR [flowforge].[RequestNumbers]")
+ .ValueGeneratedOnAdd();
+```
+
+Format as `REQ-{RequestNumber}` in the response DTO, not in the database.
+
+### 12.5 Cross-module references: ID only, no navigation
+
+```csharp
+// flowforge.RequestLine: a ProductId with no navigation property and no HasOne() call.
+b.Property(x => x.ProductId).IsRequired();
+b.HasIndex(x => x.ProductId);
+```
+
+Validate that the product exists through the StockPilot application contract (for example `IStockPilotCatalog.ProductExistsAsync`), never by querying `stockpilot` tables.
+
+### 12.6 Master seed data (deterministic, delivered with migrations)
+
+```csharp
+b.HasData(
+    new UnitOfMeasure { Id = 1, Code = "EA",  Name = "Each",     AllowsFractions = false, IsActive = true },
+    new UnitOfMeasure { Id = 2, Code = "BOX", Name = "Box",      AllowsFractions = false, IsActive = true },
+    new UnitOfMeasure { Id = 3, Code = "KG",  Name = "Kilogram", AllowsFractions = true,  IsActive = true });
+```
+
+Guid-keyed masters (Products, Warehouses) use hard-coded GUIDs in `HasData`. Demo transactional data (balances, requests) goes in a development-only seeder, not in migrations.
+
+### 12.7 Audit columns interceptor
+
+A `SaveChangesInterceptor` in BuildingBlocks sets `CreatedAtUtc`/`CreatedBy` on `Added` and `UpdatedAtUtc`/`UpdatedBy` on `Modified`. It gets the time from `TimeProvider` and the user from `ICurrentUser`. Register it on every module's DbContext.
+
+---
+
+## 13. Migrations per module
+
+```bash
+dotnet ef migrations add InitialCreate --context CoreDbContext        --output-dir Modules/Core/Infrastructure/Migrations        --project src/ForgeSuite.Api
+dotnet ef migrations add InitialCreate --context FlowForgeDbContext   --output-dir Modules/FlowForge/Infrastructure/Migrations   --project src/ForgeSuite.Api
+dotnet ef migrations add InitialCreate --context StockPilotDbContext  --output-dir Modules/StockPilot/Infrastructure/Migrations  --project src/ForgeSuite.Api
+dotnet ef migrations add InitialCreate --context IncidentHubDbContext --output-dir Modules/IncidentHub/Infrastructure/Migrations --project src/ForgeSuite.Api
+dotnet ef migrations add InitialCreate --context DevGateDbContext     --output-dir Modules/DevGate/Infrastructure/Migrations     --project src/ForgeSuite.Api
+
+dotnet ef database update --context <ModuleDbContext> --project src/ForgeSuite.Api
+```
+
+(Paths assume the folders-first layout from ADR-002. Adjust `--project` if modules become separate projects.)
+
+## 14. Build order (aligned with the implementation plan)
+
+| Phase | Schema | Tables |
+|---|---|---|
+| 0 | core | Departments, Roles, AppUsers, UserRoles |
+| 1 | flowforge | RequestTypes, BusinessRequests (extend the starter entity), RequestHistory |
+| 2 | stockpilot | UnitsOfMeasure, ProductCategories, Products, Warehouses, AdjustmentReasons, InventoryBalances, StockMovements, StockTransfers, StockReservations, IdempotencyRecords |
+| 3 | incidenthub | IncidentCategories, SlaPolicies, EscalationLevels, Incidents, IncidentStatusHistory, IncidentAssignmentHistory, IncidentComments, EscalationRecords |
+| 4 | devgate | ApiScopes, RateLimitPolicies, SubscriptionPlans, ApiClients, ApiClientSubscriptions, ApiClientScopes, ApiCredentials, ApiUsageRecords, AdminAuditRecords |
+| 5 | flowforge (+ optional outbox) | RequestLines, OutboxMessages if justified |
+
+**Totals: 15 masters, 11 transactional, 7 ledger/history/audit, and 1 join table (`UserRoles`). That's 34 module tables across 5 schemas, plus 2 cross-functional table types (`IdempotencyRecords`, `OutboxMessages`) created in each schema that needs them, and 2 sequences.**
