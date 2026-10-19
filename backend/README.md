@@ -27,8 +27,21 @@ backend/
 ## Prerequisites
 
 - .NET 10 SDK (`dotnet --list-sdks`)
-- SQL Server LocalDB (Windows), or another SQL Server set through `ConnectionStrings__ForgeSuite`
+- SQL Server LocalDB (Windows), or another SQL Server instance (see [Using your own SQL Server](#using-your-own-sql-server))
 - `dotnet-ef` 10.x (`dotnet tool update --global dotnet-ef`)
+- A trusted HTTPS development certificate. Run `dotnet dev-certs https --trust` once per machine. The API redirects HTTP to HTTPS, so without a trusted certificate, browsers and PowerShell reject every call.
+
+## Using your own SQL Server
+
+By default the API uses LocalDB (`appsettings.Development.json`). To use another instance, such as SQL Server Express, store the connection string in User Secrets. They live in your user profile, never in the repo, and override `appsettings.Development.json`:
+
+```powershell
+cd backend/src/ForgeSuite.Api
+dotnet user-secrets set "ConnectionStrings:ForgeSuite" "Server=<MACHINE>\SQLEXPRESS;Database=ForgeSuite;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet user-secrets list
+```
+
+`dotnet run` and `dotnet ef` both pick this up in the Development environment. An environment variable `ConnectionStrings__ForgeSuite` also works and takes precedence over User Secrets. Integration tests ignore both; they use `FORGESUITE_TEST_SQLSERVER` or LocalDB (see [Tests](#tests)).
 
 ## Run locally
 
