@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
@@ -48,6 +49,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+
+// Development only, opt-in (User Secrets: Seed:DemoOrganization=true). Needs the core migration applied.
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoOrganization"))
+{
+    await app.Services.SeedDemoOrganizationAsync();
+}
 
 app.UseCorrelationId();
 app.UseExceptionHandler();

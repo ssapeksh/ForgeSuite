@@ -4,6 +4,8 @@
 #   dotnet user-jwts create --name alice --role Requester
 #   dotnet user-jwts list            (existing tokens; `dotnet user-jwts print <id>` shows one again)
 @token = paste-token-here
+#   dotnet user-jwts create --name admin --role Admin
+@adminToken = paste-admin-token-here
 
 ### Liveness (anonymous)
 GET {{host}}/health/live
@@ -32,6 +34,53 @@ Authorization: Bearer {{token}}
 
 ### Without a token: 401
 GET {{host}}/api/requests
+
+### Who am I? Profile, roles and assignments
+GET {{host}}/api/users/me
+Authorization: Bearer {{token}}
+
+### Department tree
+GET {{host}}/api/org/departments
+Authorization: Bearer {{token}}
+
+### Positions (optionally ?departmentId=1)
+GET {{host}}/api/org/positions
+Authorization: Bearer {{token}}
+
+### Create a department (Admin)
+# @name dept
+POST {{host}}/api/org/departments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "code": "HR", "name": "Human Resources" }
+
+### Create a position in it (Admin)
+# @name pos
+POST {{host}}/api/org/positions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "departmentId": {{dept.response.body.$.id}}, "title": "Head of HR", "rank": 40 }
+
+### Pre-provision a user before their first login (Admin)
+# @name user
+POST {{host}}/api/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "externalSubjectId": "grace", "displayName": "Grace (Head of HR)" }
+
+### Assign them to the position (Admin); their first assignment becomes primary
+POST {{host}}/api/org/assignments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "userId": "{{user.response.body.$.id}}", "positionId": {{pos.response.body.$.id}} }
+
+### Users (Admin)
+GET {{host}}/api/users
+Authorization: Bearer {{adminToken}}
 
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

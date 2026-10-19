@@ -12,13 +12,16 @@ backend/
 ├── Directory.Packages.props       # central package versions + transitive security pins
 ├── src/
 │   ├── ForgeSuite.Api/            # Host: middleware, ProblemDetails, OpenAPI, health checks, CORS
-│   ├── BuildingBlocks/            # PagedResult, Paging, CorrelationId middleware, AddModuleDbContext
+│   ├── BuildingBlocks/            # PagedResult, CorrelationId, AddModuleDbContext, ICurrentUser, domain exceptions
+│   ├── Contracts/                 # Interfaces/DTOs modules offer each other (IOrganizationDirectory); no dependencies
 │   └── Modules/
-│       ├── FlowForge/             # Domain / Api / Infrastructure (starter code + InitialCreate migration)
+│       ├── Core/                  # Users, departments, positions, assignments (core schema; ADR-001, ADR-009)
+│       ├── FlowForge/             # Requests and approvals (flowforge schema)
 │       ├── StockPilot/            # Placeholder — Phase 2
 │       ├── IncidentHub/           # Placeholder — Phase 3
 │       └── DevGate/               # Placeholder — Phase 4
 └── tests/
+    ├── Core.UnitTests/            # Org rules: cycles, primary assignment, last-seen
     ├── FlowForge.UnitTests/       # Domain state-machine tests
     ├── ForgeSuite.IntegrationTests/  # Real API + real SQL Server (throwaway DB per run)
     └── ForgeSuite.ArchitectureTests/ # Module and layer boundary rules
@@ -69,6 +72,15 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `POST /api/requests` | Create a draft request (`Requester` role) |
 | `GET /api/requests/{id}` | Get a request |
 | `GET /api/requests?page=1&pageSize=10` | Paged list: `{ items, page, pageSize, totalCount, totalPages }` |
+| `GET /api/users/me` | Your profile, roles and active assignments (primary first) |
+| `GET /api/org/departments` | Department tree (nested) |
+| `GET /api/org/positions?departmentId=` | Positions with rank and reports-to |
+| `POST/PUT /api/org/departments`, `POST /api/org/departments/{id}/deactivate` | Manage departments (`Admin`) |
+| `POST/PUT /api/org/positions`, `POST /api/org/positions/{id}/deactivate` | Manage positions (`Admin`) |
+| `GET/POST /api/org/assignments`, `POST …/{id}/end`, `POST …/{id}/make-primary` | Who holds which position (`Admin`) |
+| `GET/POST /api/users` | List users / pre-provision one by `sub` before their first login (`Admin`) |
+
+Rule violations return ProblemDetails with a machine-readable `code`, e.g. `409 department.cycle`, `409 assignment.primary_required`, `404 position.not_found`.
 
 ## Authentication (ADR-001)
 
@@ -86,7 +98,34 @@ dotnet user-jwts print <id>           # show one again
 
 Send it as `Authorization: Bearer <token>` (see the `@token` variable in `ForgeSuite.Api.http`). On a user's first authenticated request, the Core module creates their `core.AppUsers` row from the token's `sub` claim; `CreatedBy` and other user columns store that row's `Id`.
 
-Roles: `Requester`, `Approver`, `InventoryOperator`, `SupportAgent`, `Admin` (see `BuildingBlocks/Identity/Roles.cs`).
+Roles: `Requester`, `Approver`, `InventoryOperator`, `SupportAgent`, `Admin` (see `BuildingBlocks/Identity/Roles.cs`). Roles are global capabilities; **approval rights come from the organisation hierarchy** (ADR-001 amendment, ADR-009), not from the `Approver` role.
+
+## Organisation and demo data (ADR-009)
+
+Departments form a tree, positions report to positions, and users hold positions through assignments (several allowed, one primary). Manage them with an `Admin` token:
+
+```powershell
+cd backend/src/ForgeSuite.Api
+dotnet user-jwts create --name admin --role Admin
+```
+
+For a ready-made demo organisation in Development, enable the seeder once in User Secrets and start the API. It is idempotent and runs on every start while enabled:
+
+```powershell
+cd backend/src/ForgeSuite.Api
+dotnet user-secrets set "Seed:DemoOrganization" "true"
+```
+
+| Department | Position (rank) → reports to | Holder (`sub`) |
+|---|---|---|
+| IT | Head of IT (40) | dave |
+| IT | IT Manager (30) → Head of IT | carol |
+| IT-INFRA (child of IT) | Infra Team Lead (20) → IT Manager | bob |
+| IT-INFRA | Infra Engineer (10) → Infra Team Lead | alice |
+| FIN | Head of Finance (40) | erin |
+| FIN | Finance Analyst (10) → Head of Finance | frank |
+
+Sign in as one of them with `dotnet user-jwts create --name alice --role Requester` (the name must match the `sub`).
 
 ## Tests
 

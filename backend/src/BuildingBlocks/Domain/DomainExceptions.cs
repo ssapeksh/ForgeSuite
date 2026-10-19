@@ -1,0 +1,20 @@
+namespace ForgeSuite.BuildingBlocks.Domain;
+
+/// <summary>
+/// A business rule said no. The host maps subclasses to HTTP status codes and ProblemDetails,
+/// carrying <see cref="Code"/> so clients can react without parsing messages.
+/// </summary>
+public abstract class DomainException(string code, string message) : Exception(message)
+{
+    /// <summary>Stable, machine-readable error code, e.g. "department.cycle".</summary>
+    public string Code { get; } = code;
+}
+
+/// <summary>The request conflicts with the current state of the data (HTTP 409).</summary>
+public sealed class DomainRuleViolationException(string code, string message) : DomainException(code, message);
+
+/// <summary>The caller is authenticated but this rule forbids them from doing it (HTTP 403).</summary>
+public sealed class DomainForbiddenException(string code, string message) : DomainException(code, message);
+
+/// <summary>The thing being acted on doesn't exist (HTTP 404).</summary>
+public sealed class DomainNotFoundException(string code, string message) : DomainException(code, message);

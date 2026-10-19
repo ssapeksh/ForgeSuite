@@ -1,0 +1,85 @@
+using ForgeSuite.Modules.Core.Domain;
+using ForgeSuite.Modules.Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
+
+/// <summary>
+/// Development-only demo organisation (enabled by Seed:DemoOrganization=true). Idempotent: anything that
+/// already exists (by department code, position title within its department, or user subject) is reused.
+/// User subjects match `dotnet user-jwts create --name alice` etc.
+/// <code>
+/// IT              Head of IT (40) ← dave · IT Manager (30) → Head of IT ← carol
+/// └ IT-INFRA      Infra Team Lead (20) → IT Manager ← bob · Infra Engineer (10) → Team Lead ← alice
+/// FIN             Head of Finance (40) ← erin · Finance Analyst (10) → Head of Finance ← frank
+/// </code>
+/// </summary>
+internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider clock, ILogger<DemoOrganizationSeeder> logger)
+{
+    public async Task SeedAsync(CancellationToken cancellationToken = default)
+    {
+        var it = await DepartmentAsync("IT", "Information Technology", parent: null, cancellationToken);
+        var infra = await DepartmentAsync("IT-INFRA", "Infrastructure", parent: it, cancellationToken);
+        var finance = await DepartmentAsync("FIN", "Finance", parent: null, cancellationToken);
+
+        var headOfIt = await PositionAsync(it, "Head of IT", 40, reportsTo: null, cancellationToken);
+        var itManager = await PositionAsync(it, "IT Manager", 30, headOfIt, cancellationToken);
+        var teamLead = await PositionAsync(infra, "Infra Team Lead", 20, itManager, cancellationToken);
+        var engineer = await PositionAsync(infra, "Infra Engineer", 10, teamLead, cancellationToken);
+        var headOfFinance = await PositionAsync(finance, "Head of Finance", 40, reportsTo: null, cancellationToken);
+        var analyst = await PositionAsync(finance, "Finance Analyst", 10, headOfFinance, cancellationToken);
+
+        await HolderAsync("dave", "Dave (Head of IT)", headOfIt, cancellationToken);
+        await HolderAsync("carol", "Carol (IT Manager)", itManager, cancellationToken);
+        await HolderAsync("bob", "Bob (Infra Team Lead)", teamLead, cancellationToken);
+        await HolderAsync("alice", "Alice (Infra Engineer)", engineer, cancellationToken);
+        await HolderAsync("erin", "Erin (Head of Finance)", headOfFinance, cancellationToken);
+        await HolderAsync("frank", "Frank (Finance Analyst)", analyst, cancellationToken);
+
+        logger.LogInformation("Demo organisation is in place (IT, IT-INFRA, FIN; users alice, bob, carol, dave, erin, frank).");
+    }
+
+    private async Task<Department> DepartmentAsync(string code, string name, Department? parent, CancellationToken cancellationToken)
+    {
+        var existing = await db.Departments.SingleOrDefaultAsync(x => x.Code == code, cancellationToken);
+        if (existing is not null)
+            return existing;
+
+        var department = new Department(code, name, parent);
+        db.Departments.Add(department);
+        await db.SaveChangesAsync(cancellationToken);
+        return department;
+    }
+
+    private async Task<Position> PositionAsync(Department department, string title, int rank, Position? reportsTo, CancellationToken cancellationToken)
+    {
+        var existing = await db.Positions.SingleOrDefaultAsync(x => x.DepartmentId == department.Id && x.Title == title, cancellationToken);
+        if (existing is not null)
+            return existing;
+
+        var position = new Position(department, title, rank, reportsTo);
+        db.Positions.Add(position);
+        await db.SaveChangesAsync(cancellationToken);
+        return position;
+    }
+
+    private async Task HolderAsync(string subject, string displayName, Position position, CancellationToken cancellationToken)
+    {
+        var user = await db.AppUsers.SingleOrDefaultAsync(x => x.ExternalSubjectId == subject, cancellationToken);
+        if (user is null)
+        {
+            user = AppUser.PreProvision(subject, displayName, email: null, clock);
+            db.AppUsers.Add(user);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var active = await db.PositionAssignments.Where(x => x.UserId == user.Id && x.EndsOnUtc == null).ToListAsync(cancellationToken);
+        if (active.Any(a => a.PositionId == position.Id))
+            return;
+
+        var (added, _) = new UserAssignments(user.Id, active).Assign(position, makePrimary: false, clock);
+        db.PositionAssignments.Add(added);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}

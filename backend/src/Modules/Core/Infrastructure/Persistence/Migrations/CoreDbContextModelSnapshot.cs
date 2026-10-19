@@ -63,6 +63,154 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Persistence.Migrations
 
                     b.ToTable("AppUsers", "core");
                 });
+
+            modelBuilder.Entity("ForgeSuite.Modules.Core.Domain.Department", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ParentDepartmentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ParentDepartmentId");
+
+                    b.ToTable("Departments", "core");
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.Core.Domain.Position", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReportsToPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("ReportsToPositionId");
+
+                    b.ToTable("Positions", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_Positions_Rank", "[Rank] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.Core.Domain.PositionAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("EndsOnUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("PositionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("StartsOnUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PositionId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PositionAssignments_OneActivePrimaryPerUser")
+                        .HasFilter("[IsPrimary] = 1 AND [EndsOnUtc] IS NULL");
+
+                    b.HasIndex("UserId", "PositionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PositionAssignments_OneActivePerUserAndPosition")
+                        .HasFilter("[EndsOnUtc] IS NULL");
+
+                    b.ToTable("PositionAssignments", "core");
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.Core.Domain.Department", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.Core.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("ParentDepartmentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.Core.Domain.Position", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.Core.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.Core.Domain.Position", null)
+                        .WithMany()
+                        .HasForeignKey("ReportsToPositionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.Core.Domain.PositionAssignment", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.Core.Domain.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.Core.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }
