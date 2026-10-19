@@ -11,7 +11,7 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 
 [ApiController]
 [Route("api/requests")]
-public sealed class RequestsController(FlowForgeDbContext dbContext) : ControllerBase
+public sealed class RequestsController(FlowForgeDbContext dbContext, TimeProvider clock) : ControllerBase
 {
     // Temporary development actor until real authentication is implemented (Phase 1).
     private static readonly Guid DevelopmentActorId =
@@ -35,7 +35,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext) : Controlle
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        var request = new BusinessRequest(title!, description!, DevelopmentActorId);
+        var request = new BusinessRequest(title!, description!, DevelopmentActorId, clock);
         dbContext.BusinessRequests.Add(request);
         await dbContext.SaveChangesAsync(cancellationToken);
 

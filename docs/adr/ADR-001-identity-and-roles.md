@@ -1,0 +1,57 @@
+# ADR-001: Identity provider and roles model
+
+- **Status:** Accepted
+- **Date:** 2026-10-19
+
+## Context
+
+FlowForge needs to know **who** is calling: to fill `CreatedBy` and `DecisionBy`, to restrict who may approve, and to enforce segregation of duties. Today the controller uses a hard-coded development actor ID, and there is no authentication at all.
+
+Constraints and inputs:
+- One developer, no identity infrastructure yet; Docker arrives in Phase 7.
+- The [Database Design](../ForgeSuite_Database_Design.md) §3 already models a `core` schema: `AppUser` (with `ExternalSubjectId` = the provider's `sub` claim, mapped to an internal `Guid`), `Role` and `UserRole`. Module tables store that internal `Guid` (`CreatedBy`, `DecisionBy`, `ActorId`).
+- The sources disagree on role names. The Implementation Plan says *Creator / Approver / Admin*; the Database Design says *Requester / Approver / InventoryOperator / SupportAgent / Admin*.
+- The rule "a creator may not approve their own request" is implied but not written anywhere (see the analysis gap "Self-approval rule not stated").
+
+## Decision
+
+### Authentication
+- **JWT bearer tokens**, validated by ASP.NET Core's standard `JwtBearer` handler. The API never issues tokens and never stores passwords.
+- **Development:** tokens come from **`dotnet user-jwts`**, e.g. `dotnet user-jwts create --name alice --role Requester`. The tool stores the signing key in User Secrets and writes the issuer/audience settings into `appsettings.Development.json`.
+- **Production (Phase 7):** an external OpenID Connect provider (Keycloak in Docker Compose, or Entra ID). Switching needs **configuration only** (`Authority`, audience, claim mapping), not code.
+- **Integration tests** use real signed JWTs with a test-only key, so they exercise the same validation pipeline as production. There is no fake "always authenticated" handler.
+
+### Roles
+- Roles follow the Database Design: **`Requester`, `Approver`, `InventoryOperator`, `SupportAgent`, `Admin`**. This replaces *Creator* from the Implementation Plan. *Creator* is a **relationship** to one request (`CreatedBy`), not a role, and the self-approval rule is about that relationship.
+- Roles are **additive**: one user may hold several.
+- The **token is the source of truth for roles** (the `role` claim). `core.UserRole` is **not built** until a real need appears (e.g. managing roles without a provider). The Database Design is updated to say so.
+- `Admin` manages configuration (request types, API clients). It does **not** implicitly include `Approver`, so admins can't bypass approval controls.
+
+### User identity inside ForgeSuite
+- A new **`Core` module** owns the `core` schema and `AppUser`. On a user's first authenticated request it creates (just-in-time) an `AppUser` row keyed by `ExternalSubjectId` = `sub`, and updates `LastSeenAtUtc` after that.
+- Modules get the caller through a small **`ICurrentUser`** abstraction in BuildingBlocks (`UserId` as the internal `Guid`, `IsInRole`), implemented by the Core module. Modules never read claims or `core` tables directly, so module boundaries hold (ADR-002).
+
+### Authorization rules
+| Action | Requirement | Failure |
+|---|---|---|
+| Create, update or submit a request | `Requester` **and** (for update/submit) the caller is the creator | `403` |
+| Approve or reject a request | `Approver` **and the caller is not the creator** | `403` |
+| Any endpoint without a valid token | — | `401` |
+
+- The self-approval rule is enforced **in the domain** (`Approve`/`Reject` receive the approver's ID and compare it with `CreatedBy`), and also by an authorization policy for a clean `403`. The domain check is what guarantees the rule on every path: API, background jobs and other modules.
+- Health endpoints stay anonymous; everything under `/api` requires authentication by default (a fallback policy), so a forgotten `[Authorize]` fails closed.
+
+## Consequences
+
+- No login UI until Phase 6/7; developers create tokens from the command line. This is acceptable because the frontend comes later.
+- The dev signing key lives in User Secrets, per machine, never in the repo.
+- The internal `Guid` user ID stays stable even if the identity provider changes; only `ExternalSubjectId` values would need remapping.
+- Phase 1 work this creates: the Core module and `AppUser` migration, `ICurrentUser`, JwtBearer configuration, policies, a test token helper, the `Approve(approverId, …)` domain change, and removal of the hard-coded actor ID.
+- Docs to align in Phase 1: Implementation Plan role names; Database Design §3 (no `UserRole` table yet).
+
+## Alternatives considered
+
+- **ASP.NET Core Identity (`MapIdentityApi`):** a real login flow and password handling, but it issues its own (non-standard) bearer tokens, adds `AspNet*` tables, and means migrating away later when an external provider arrives.
+- **External OIDC provider now (Keycloak/Entra):** the most production-like, but it pulls Docker and provider setup forward into Phase 1 before any business feature exists. Deferred to Phase 7; this decision keeps that path config-only.
+- **Roles stored in `core.UserRole` instead of the token:** lets ForgeSuite manage roles itself, but creates two sources of truth once a provider is added. Deferred (YAGNI).
+- **Fake authentication handler in integration tests:** simpler to set up, but it skips the token validation that production relies on.
