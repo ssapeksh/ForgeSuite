@@ -155,7 +155,7 @@ erDiagram
     }
 ```
 
-> If ADR-001 picks ASP.NET Core Identity, `AppUser`, `Role` and `UserRole` become `AspNetUsers`, `AspNetRoles` and `AspNetUserRoles` (with `Department` added as a custom property). If it picks an external provider (Entra ID or Keycloak), keep these tables as a local copy of user and role data, synced on login.
+> **Decided in [ADR-001](adr/ADR-001-identity-and-roles.md):** JWT tokens from an external provider (`dotnet user-jwts` in development). The `Core` module owns this schema. `AppUser` is created just in time on a user's first request, keyed by `ExternalSubjectId` (the token's `sub`). **Roles come from the token's `role` claim, so `Role` and `UserRole` are not built yet**; add them only if ForgeSuite ever has to manage roles itself. `Department` arrives when a feature needs it.
 
 ---
 
@@ -813,13 +813,17 @@ dotnet ef database update      --context <Module>DbContext --project src/Modules
 dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
 ```
 
-The `core` schema (users, roles, departments) doesn't have a project yet. Decide in ADR-001 whether it becomes a `Core` module or uses ASP.NET Core Identity tables.
+The `core` schema is owned by the `Core` module (ADR-001). Its first migration creates `core.AppUsers`:
+
+```powershell
+dotnet ef database update --context CoreDbContext --project src/Modules/Core --startup-project src/ForgeSuite.Api
+```
 
 ## 14. Build order (aligned with the implementation plan)
 
 | Phase | Schema | Tables |
 |---|---|---|
-| 0 | core | Departments, Roles, AppUsers, UserRoles |
+| 0–1 | core | AppUsers (Departments, Roles and UserRoles deferred, see ADR-001) |
 | 1 | flowforge | RequestTypes, BusinessRequests (extend the starter entity), RequestHistory |
 | 2 | stockpilot | UnitsOfMeasure, ProductCategories, Products, Warehouses, AdjustmentReasons, InventoryBalances, StockMovements, StockTransfers, StockReservations, IdempotencyRecords |
 | 3 | incidenthub | IncidentCategories, SlaPolicies, EscalationLevels, Incidents, IncidentStatusHistory, IncidentAssignmentHistory, IncidentComments, EscalationRecords |

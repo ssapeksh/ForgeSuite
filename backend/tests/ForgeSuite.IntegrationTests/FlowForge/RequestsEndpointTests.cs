@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -16,7 +17,7 @@ public sealed class RequestsEndpointTests(ForgeSuiteApiFactory factory)
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClientAs("alice", Roles.Requester);
 
     [Fact]
     public async Task Create_ThenGetById_ReturnsPersistedDraft()

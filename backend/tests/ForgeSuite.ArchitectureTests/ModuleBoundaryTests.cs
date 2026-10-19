@@ -1,5 +1,6 @@
 using System.Reflection;
 using ForgeSuite.BuildingBlocks.Pagination;
+using ForgeSuite.Modules.Core;
 using ForgeSuite.Modules.DevGate;
 using ForgeSuite.Modules.FlowForge;
 using ForgeSuite.Modules.IncidentHub;
@@ -13,6 +14,7 @@ public sealed class ModuleBoundaryTests
 {
     private static readonly Dictionary<string, Assembly> Modules = new()
     {
+        ["Core"] = typeof(CoreModule).Assembly,
         ["FlowForge"] = typeof(FlowForgeModule).Assembly,
         ["StockPilot"] = typeof(StockPilotModule).Assembly,
         ["IncidentHub"] = typeof(IncidentHubModule).Assembly,

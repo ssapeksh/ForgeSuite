@@ -1,9 +1,13 @@
 using System.Text.Json.Serialization;
 using ForgeSuite.BuildingBlocks.Http;
+using ForgeSuite.BuildingBlocks.Identity;
+using ForgeSuite.Modules.Core;
 using ForgeSuite.Modules.DevGate;
 using ForgeSuite.Modules.FlowForge;
 using ForgeSuite.Modules.IncidentHub;
 using ForgeSuite.Modules.StockPilot;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,9 +17,27 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
+// ADR-001: JWT bearer tokens. Issuer, audiences and signing keys come from configuration
+// (Authentication:Schemes:Bearer), written by `dotnet user-jwts` in Development. With no
+// configuration, no token validates, so the API fails closed.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        // Keep claim names exactly as issued ("sub", "role"), whichever provider issued them.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = ClaimNames.Subject;
+        options.TokenValidationParameters.RoleClaimType = ClaimNames.Role;
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    // Every endpoint requires an authenticated caller unless it explicitly allows anonymous access,
+    // so a forgotten [Authorize] fails closed.
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
 builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .AddCoreModule()
     .AddFlowForgeModule()
     .AddStockPilotModule()
     .AddIncidentHubModule()
@@ -33,15 +55,18 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous();
 
 app.Run();
 

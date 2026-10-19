@@ -18,7 +18,8 @@ ForgeSuite/
 
 | Module | Purpose | Status |
 |---|---|---|
-| **FlowForge** | Workflow and approval lifecycle | Create / get / list from the starter, plus the InitialCreate migration |
+| **Core** | User profiles (`core.AppUsers`) and the current user for other modules (ADR-001) | JWT authentication, just-in-time user provisioning |
+| **FlowForge** | Workflow and approval lifecycle | Create / get / list; create requires the `Requester` role |
 | **StockPilot** | Inventory, reservations, and stock movements | Placeholder |
 | **IncidentHub** | Incidents, SLA tracking, and escalation | Placeholder |
 | **DevGate** | API keys, scopes, rate limits, and usage | Placeholder |

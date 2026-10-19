@@ -1,8 +1,10 @@
+using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Domain;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,15 +13,15 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 
 [ApiController]
 [Route("api/requests")]
-public sealed class RequestsController(FlowForgeDbContext dbContext, TimeProvider clock) : ControllerBase
+public sealed class RequestsController(FlowForgeDbContext dbContext, ICurrentUser currentUser, TimeProvider clock)
+    : ControllerBase
 {
-    // Temporary development actor until real authentication is implemented (Phase 1).
-    private static readonly Guid DevelopmentActorId =
-        Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-
     [HttpPost]
+    [Authorize(Roles = Roles.Requester)]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<RequestResponseDto>> Create(
         [FromBody] CreateRequestDto dto, CancellationToken cancellationToken)
     {
@@ -35,7 +37,8 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, TimeProvide
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        var request = new BusinessRequest(title!, description!, DevelopmentActorId, clock);
+        var createdBy = await currentUser.GetUserIdAsync(cancellationToken);
+        var request = new BusinessRequest(title!, description!, createdBy, clock);
         dbContext.BusinessRequests.Add(request);
         await dbContext.SaveChangesAsync(cancellationToken);
 

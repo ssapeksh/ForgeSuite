@@ -15,7 +15,7 @@ flowchart TD
     GAPS --> P0
 
     subgraph P0["Phase 0 · Foundations · Days 1-3"]
-        A0["Verify starter<br/>restore, build, run 5 tests"] --> A1["ADR-001 Identity and roles<br/>JWT, Creator / Approver / Admin<br/>no self-approval"]
+        A0["Verify starter<br/>restore, build, run 5 tests"] --> A1["ADR-001 Identity and roles<br/>JWT, Requester / Approver / Admin …<br/>no self-approval"]
         A0 --> A2["ADR-002 Module layout<br/>folders per module + architecture tests"]
         A0 --> A3["ADR-003 DbContext and SQL schema per module<br/>own migrations history table"]
         A0 --> A4["ADR-007 Integration tests<br/>Testcontainers SQL Server"]

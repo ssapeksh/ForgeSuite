@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\BuildingBlocks\ForgeSuite.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Core\ForgeSuite.Modules.Core.csproj" />
     <ProjectReference Include="..\..\src\Modules\FlowForge\ForgeSuite.Modules.FlowForge.csproj" />
     <ProjectReference Include="..\..\src\Modules\StockPilot\ForgeSuite.Modules.StockPilot.csproj" />
     <ProjectReference Include="..\..\src\Modules\IncidentHub\ForgeSuite.Modules.IncidentHub.csproj" />
