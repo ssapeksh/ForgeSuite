@@ -110,9 +110,16 @@ Authorization: Bearer {{bobToken}}
 POST {{host}}/api/requests/{{purchase.response.body.$.id}}/approve
 Authorization: Bearer {{aliceToken}}
 
-### 5. bob approves: Approved
+### 5. bob approves (the comment is optional): Approved
 POST {{host}}/api/requests/{{purchase.response.body.$.id}}/approve
 Authorization: Bearer {{bobToken}}
+Content-Type: application/json
+
+{ "comment": "Needed for the lab" }
+
+### 5b. The request's timeline: Created, Submitted (which flow), Approved, with actors and comments
+GET {{host}}/api/requests/{{purchase.response.body.$.id}}/history
+Authorization: Bearer {{aliceToken}}
 
 # ---------------------------------------------------------------------------------------------
 # Configurable approval flows (ADR-010) with the demo organisation. Also needs:
@@ -166,9 +173,16 @@ Authorization: Bearer {{aliceToken}}
 POST {{host}}/api/requests/{{large.response.body.$.id}}/approve
 Authorization: Bearer {{bobToken}}
 
-### 12. erin approves step 2: Approved
-POST {{host}}/api/requests/{{large.response.body.$.id}}/approve
+### 12. erin rejects step 2. A comment is required (without one: 400 request.comment_required)
+POST {{host}}/api/requests/{{large.response.body.$.id}}/reject
 Authorization: Bearer {{erinToken}}
+Content-Type: application/json
+
+{ "comment": "Not in this year's budget; resubmit in April" }
+
+### 12b. Timeline: Created, Submitted, StepApproved (bob), Rejected (erin, with the reason)
+GET {{host}}/api/requests/{{large.response.body.$.id}}/history
+Authorization: Bearer {{aliceToken}}
 
 ### 13. Admin changes the flow: adds version 2 (submitted requests keep their steps).
 # Needs If-Match with the current version's ETag (ADR-004); sending it a second time gives 412.

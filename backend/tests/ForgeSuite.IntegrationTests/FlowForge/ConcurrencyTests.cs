@@ -170,7 +170,7 @@ public sealed class ConcurrencyTests(ForgeSuiteApiFactory factory, ITestOutputHe
 
             var responses = await Task.WhenAll(
                 bob.PostAsync($"/api/requests/{draft.Id}/approve", null),
-                carol.PostAsync($"/api/requests/{draft.Id}/reject", null));
+                carol.PostAsJsonAsync($"/api/requests/{draft.Id}/reject", new { comment = "Not this quarter" }));
 
             var winners = responses.Count(r => r.StatusCode == HttpStatusCode.OK);
             Assert.True(winners == 1, $"round {round}: {winners} winners");

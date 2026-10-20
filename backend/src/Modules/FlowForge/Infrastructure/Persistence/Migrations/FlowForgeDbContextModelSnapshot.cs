@@ -259,10 +259,13 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<DateTimeOffset?>("SubmittedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasMaxLength(160)
-                        .HasColumnType("nvarchar(160)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -297,6 +300,10 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BusinessRequestId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<DateTimeOffset?>("DecidedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -328,6 +335,55 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("RequestApprovalSteps", "flowforge");
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.RequestHistoryEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BusinessRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("StepNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessRequestId", "OccurredAtUtc");
+
+                    b.ToTable("RequestHistory", "flowforge");
                 });
 
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.RequestType", b =>
@@ -428,6 +484,15 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.RequestHistoryEntry", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.FlowForge.Domain.BusinessRequest", null)
+                        .WithMany("History")
+                        .HasForeignKey("BusinessRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlow", b =>
                 {
                     b.Navigation("Steps");
@@ -436,6 +501,8 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.BusinessRequest", b =>
                 {
                     b.Navigation("ApprovalSteps");
+
+                    b.Navigation("History");
                 });
 #pragma warning restore 612, 618
         }

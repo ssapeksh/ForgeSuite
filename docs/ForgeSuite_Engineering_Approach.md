@@ -133,7 +133,7 @@ Infrastructure ──┼──► Application ──► Domain
 | 3 | **Explicit domain errors** | ✅ **Fixed** (Phase 1 O1/B1): `DomainRuleViolation/Forbidden/NotFound/ValidationException` → 409/403/404/400 ProblemDetails with a `code` | — | — |
 | 4 | **Testable time** | Domain calls `DateTimeOffset.UtcNow` directly | Time-based logic (SLA, expiry) can't be tested deterministically | Inject `TimeProvider` (Phase 1, required before IncidentHub) |
 | 5 | **Optimistic concurrency** | ✅ **Fixed** (Phase 1 C, [ADR-004](adr/ADR-004-optimistic-concurrency.md)): `rowversion` on requests, flows and rules; `ETag` on reads, `If-Match` on writes → 412 stale / 428 missing / 409 race at save | — | — |
-| 6 | **Auditability** | No history table; no `DecisionBy` / `DecisionAtUtc` | Can't answer "who approved this and when" | `RequestHistory` + decision fields (Phase 1) |
+| 6 | **Auditability** | ✅ **Fixed** (Phase 1 D): `RequestHistory` written by the domain with every change; per-step `DecidedBy`/`DecidedAtUtc`/`Comment`; reject needs a comment | — | — |
 | 7 | **DRY validation** | DataAnnotations *and* manual trimming checks in the controller | Rules can drift apart | One validation approach decided in Phase 0/1 |
 | 8 | **Observability** | Default console logging only; no structured log sink, metrics or tracing | Hard to diagnose problems outside the IDE | Structured logging + OpenTelemetry (Phase 7, basics in Phase 1) |
 | 9 | **Idempotency** | Not implemented | Retries could duplicate actions | ADR-005 (Phase 2) |
@@ -144,7 +144,7 @@ Infrastructure ──┼──► Application ──► Domain
 | 14 | **Static analysis / formatting gate** | No analyzer level set; no `dotnet format` check in CI | Style and quality drift | `AnalysisLevel` + format check in CI (Phase 0/1) |
 | 15 | **Supply-chain automation** | No Dependabot or CodeQL | New vulnerabilities found late | Enable Dependabot + CodeQL (Phase 0/1) |
 | 16 | **Git workflow conventions** | No branching strategy, commit convention or PR template | Inconsistent history | Define a lightweight workflow (Phase 0/1) |
-| 17 | **Docs/code consistency** | The DB design says `datetime2` and Title 200; the starter code uses `datetimeoffset` and Title 160 | Confusion about which one is correct | Align in Phase 1 when `BusinessRequest` is extended |
+| 17 | **Docs/code consistency** | ✅ **Fixed** (Phase 1 D, ISSUE-005): Title is 200 everywhere via `BusinessRequest.TitleMaxLength`; the DB design now says `datetimeoffset` like the code | — | — |
 | 18 | **Containerization** | No Dockerfile or Compose | Setup can't be reproduced off this machine | Phase 7 |
 
 ---

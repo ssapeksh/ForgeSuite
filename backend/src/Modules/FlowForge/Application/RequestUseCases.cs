@@ -90,11 +90,12 @@ public sealed class SubmitRequest(
 /// </summary>
 public sealed class DecideRequest(IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, TimeProvider clock)
 {
-    public Task<BusinessRequest> ApproveAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken) =>
-        DecideAsync(id, ifMatch, (request, me, positions) => request.Approve(me, positions, clock), cancellationToken);
+    public Task<BusinessRequest> ApproveAsync(Guid id, string? comment, IfMatch? ifMatch, CancellationToken cancellationToken) =>
+        DecideAsync(id, ifMatch, (request, me, positions) => request.Approve(me, positions, comment, clock), cancellationToken);
 
-    public Task<BusinessRequest> RejectAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken) =>
-        DecideAsync(id, ifMatch, (request, me, positions) => request.Reject(me, positions, clock), cancellationToken);
+    /// <summary>Reject: <paramref name="comment"/> is required (400 request.comment_required).</summary>
+    public Task<BusinessRequest> RejectAsync(Guid id, string? comment, IfMatch? ifMatch, CancellationToken cancellationToken) =>
+        DecideAsync(id, ifMatch, (request, me, positions) => request.Reject(me, positions, comment, clock), cancellationToken);
 
     private async Task<BusinessRequest> DecideAsync(
         Guid id, IfMatch? ifMatch, Action<BusinessRequest, Guid, IReadOnlyCollection<int>> decide, CancellationToken cancellationToken)

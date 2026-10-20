@@ -115,7 +115,7 @@ public sealed class RequestLifecycleTests(ForgeSuiteApiFactory factory)
         var draft = await CreateAsync(alice, new { title = "Travel", description = "Conference travel" });
         await OkAsync(alice.PostAsync($"/api/requests/{draft.Id}/submit", null));
 
-        var rejected = await OkAsync(bob.PostAsync($"/api/requests/{draft.Id}/reject", null));
+        var rejected = await OkAsync(bob.PostAsJsonAsync($"/api/requests/{draft.Id}/reject", new { comment = "Use the travel budget" }));
 
         Assert.Equal(RequestStatus.Rejected, rejected.Status);
         Assert.Equal(ApprovalStepStatus.Rejected, rejected.ApprovalSteps[0].Status);

@@ -14,8 +14,8 @@ internal sealed class BusinessRequestConfiguration : IEntityTypeConfiguration<Bu
         // One version for the whole aggregate: every change to the request or its steps also updates this row
         // (UpdatedAtUtc), so two decisions racing on the same request can't both be saved (ADR-004).
         request.HasRowVersion();
-        request.Property(x => x.Title).HasMaxLength(160).IsRequired();
-        request.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+        request.Property(x => x.Title).HasMaxLength(BusinessRequest.TitleMaxLength).IsRequired();
+        request.Property(x => x.Description).HasMaxLength(BusinessRequest.DescriptionMaxLength).IsRequired();
         request.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         request.Property(x => x.CreatedAtUtc).IsRequired();
         request.Property(x => x.UpdatedAtUtc).IsRequired();
@@ -38,6 +38,11 @@ internal sealed class BusinessRequestConfiguration : IEntityTypeConfiguration<Bu
         request.Navigation(x => x.ApprovalSteps).HasField("_approvalSteps").UsePropertyAccessMode(PropertyAccessMode.Field);
         request.Ignore(x => x.CurrentStep);
 
+        // History is append-only and never deleted with the request (DB design rule 4: no hard deletes).
+        request.HasMany(x => x.History).WithOne()
+            .HasForeignKey(x => x.BusinessRequestId).OnDelete(DeleteBehavior.Restrict);
+        request.Navigation(x => x.History).HasField("_history").UsePropertyAccessMode(PropertyAccessMode.Field);
+
         request.HasIndex(x => x.Status);
         request.HasIndex(x => x.CreatedAtUtc);
         request.HasIndex(x => x.CreatedBy);
@@ -52,11 +57,30 @@ internal sealed class RequestApprovalStepConfiguration : IEntityTypeConfiguratio
         step.HasKey(x => x.Id);
         step.Property(x => x.Name).HasMaxLength(200).IsRequired();
         step.Property(x => x.Note).HasMaxLength(1000);
+        step.Property(x => x.Comment).HasMaxLength(RequestHistoryEntry.MaxTextLength);
         step.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
 
         step.HasIndex(x => new { x.BusinessRequestId, x.StepNumber }).IsUnique();
         // "What is waiting for my positions?" (awaiting-my-approval).
         step.HasIndex(x => new { x.ApproverPositionId, x.Status });
+    }
+}
+
+internal sealed class RequestHistoryEntryConfiguration : IEntityTypeConfiguration<RequestHistoryEntry>
+{
+    public void Configure(EntityTypeBuilder<RequestHistoryEntry> entry)
+    {
+        entry.ToTable("RequestHistory");
+        entry.HasKey(x => x.Id);
+        entry.Property(x => x.Action).HasConversion<string>().HasMaxLength(32).IsRequired();
+        entry.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(32);
+        entry.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+        entry.Property(x => x.Comment).HasMaxLength(RequestHistoryEntry.MaxTextLength);
+        entry.Property(x => x.Details).HasMaxLength(RequestHistoryEntry.MaxTextLength);
+        entry.Property(x => x.OccurredAtUtc).IsRequired();
+
+        // The timeline of one request (DB design §indexes).
+        entry.HasIndex(x => new { x.BusinessRequestId, x.OccurredAtUtc });
     }
 }
 

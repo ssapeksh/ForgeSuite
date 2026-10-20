@@ -27,7 +27,7 @@ Related: [Engineering Guide](ForgeSuite_Overview_TechnicalTeam.md) · [Implement
 | `string` | `nvarchar(n)`, length in §8 | `string` |
 | `decimal` | `decimal(18,3)` | `decimal` |
 | `bool` | `bit` | `bool` |
-| `datetime` | `datetime2` | `DateTime` (UTC) |
+| `datetime` | `datetimeoffset` | `DateTimeOffset` (always UTC, `*AtUtc`; the code chose this over `datetime2`, ISSUE-005) |
 | `enum` | `nvarchar(30)` via string conversion | C# `enum` |
 | `rowversion` | `rowversion` | `byte[]` |
 | `binary` | `varbinary(32)` | `byte[]` |
@@ -172,8 +172,11 @@ erDiagram
 ```mermaid
 erDiagram
     RequestType ||--o{ BusinessRequest : "classifies"
-    BusinessRequest ||--o{ RequestLine : "contains"
+    BusinessRequest ||--o{ RequestLine : "contains (Phase 5)"
+    BusinessRequest ||--o{ RequestApprovalStep : "routed into"
     BusinessRequest ||--o{ RequestHistory : "records"
+    ApprovalFlow ||--o{ ApprovalFlowStep : "defines"
+    RequestType ||--o{ ApprovalFlowRule : "matched by"
 
     RequestType {
         int Id PK
@@ -184,18 +187,63 @@ erDiagram
     }
     BusinessRequest {
         guid Id PK
-        long RequestNumber UK "from SEQUENCE, shown as REQ-n"
+        long RequestNumber UK "planned: from SEQUENCE, shown as REQ-n"
         int RequestTypeId FK
-        string Title
-        string Description
+        string Title "200"
+        string Description "4000"
+        decimal Amount "nullable, one currency"
+        enum Priority
         enum Status "RequestStatus"
         guid CreatedBy "core.AppUser, no FK"
+        int RaisedFromAssignmentId "nullable, core, no FK"
+        int DepartmentId "nullable, snapshot, no FK"
+        string ApprovalFlowKey "nullable"
+        int ApprovalFlowVersion "nullable"
         datetime CreatedAtUtc
         datetime UpdatedAtUtc
         datetime SubmittedAtUtc "nullable"
-        datetime DecisionAtUtc "nullable"
-        guid DecisionBy "nullable, core.AppUser"
-        string DecisionComment "nullable, required on reject"
+        rowversion RowVersion "ADR-004"
+    }
+    RequestApprovalStep {
+        int Id PK
+        guid BusinessRequestId FK
+        int StepNumber
+        string Name
+        int ApproverPositionId "core.Position, no FK"
+        enum Status "Waiting, Pending, Approved, Rejected, Skipped"
+        guid DecidedBy "nullable"
+        datetime DecidedAtUtc "nullable"
+        string Comment "nullable, required on reject"
+        string Note "how the approver was found"
+    }
+    ApprovalFlow {
+        int Id PK
+        string Key "UK with Version"
+        int Version
+        string Name
+        bool IsCurrent
+        bool IsActive
+        rowversion RowVersion
+    }
+    ApprovalFlowStep {
+        int Id PK
+        int ApprovalFlowId FK
+        int StepNumber
+        enum Kind "ReportingLine, UpToRank, FixedPosition"
+        int LevelsUp "nullable"
+        int MinRank "nullable"
+        int PositionId "nullable"
+    }
+    ApprovalFlowRule {
+        int Id PK
+        int EvaluationOrder "UK among active"
+        string FlowKey
+        int DepartmentId "nullable, sub-tree"
+        int RequestTypeId FK "nullable"
+        decimal MinAmount "nullable, inclusive"
+        decimal MaxAmount "nullable, exclusive"
+        enum Priority "nullable"
+        bool IsActive
         rowversion RowVersion
     }
     RequestLine {
@@ -209,14 +257,18 @@ erDiagram
     RequestHistory {
         long Id PK
         guid BusinessRequestId FK
-        enum Action "RequestAction"
+        enum Action "Created, Updated, Submitted, StepApproved, Approved, Rejected"
         enum FromStatus "nullable"
         enum ToStatus
+        int StepNumber "nullable"
         guid ActorId
         string Comment "nullable"
+        string Details "nullable, e.g. which flow routed it"
         datetime OccurredAtUtc
     }
 ```
+
+**Decisions are per step** (since multi-step approval, ADR-010): `RequestApprovalSteps` holds who decided, when, and the comment. The earlier request-level `DecisionBy` / `DecisionAtUtc` / `DecisionComment` would duplicate that, so they were dropped from the design. `RequestHistory` is written by the request itself in the same transaction as each change (Slice D).
 
 ---
 

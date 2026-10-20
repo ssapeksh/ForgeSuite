@@ -110,7 +110,7 @@ public sealed class BusinessRequestTests
         var request = Submitted();
         _clock.Advance(TimeSpan.FromHours(3));
 
-        request.Approve(Bob, [TeamLead], _clock);
+        request.Approve(Bob, [TeamLead], null, _clock);
 
         Assert.Equal(RequestStatus.Approved, request.Status);
         var step = Assert.Single(request.ApprovalSteps);
@@ -122,15 +122,15 @@ public sealed class BusinessRequestTests
     {
         var request = Submitted(new(1, "Manager", TeamLead, null), new(2, "Finance", FinanceHead, null));
 
-        request.Approve(Bob, [TeamLead], _clock);
+        request.Approve(Bob, [TeamLead], null, _clock);
 
         Assert.Equal(RequestStatus.PendingApproval, request.Status);
         Assert.Equal(2, request.CurrentStep!.StepNumber);
 
-        var wrongPerson = Assert.Throws<DomainForbiddenException>(() => request.Approve(Bob, [TeamLead], _clock));
+        var wrongPerson = Assert.Throws<DomainForbiddenException>(() => request.Approve(Bob, [TeamLead], null, _clock));
         Assert.Equal("request.not_approver", wrongPerson.Code); // step 2 needs the Finance position
 
-        request.Approve(Erin, [FinanceHead], _clock);
+        request.Approve(Erin, [FinanceHead], null, _clock);
         Assert.Equal(RequestStatus.Approved, request.Status);
     }
 
@@ -139,7 +139,7 @@ public sealed class BusinessRequestTests
     {
         var request = Submitted();
 
-        var error = Assert.Throws<DomainForbiddenException>(() => request.Approve(Alice, [TeamLead], _clock));
+        var error = Assert.Throws<DomainForbiddenException>(() => request.Approve(Alice, [TeamLead], null, _clock));
 
         Assert.Equal("request.self_approval", error.Code);
         Assert.Equal(RequestStatus.PendingApproval, request.Status);
@@ -148,14 +148,14 @@ public sealed class BusinessRequestTests
     [Fact]
     public void Approve_BySomeoneWithoutTheStepPosition_IsForbidden()
     {
-        var error = Assert.Throws<DomainForbiddenException>(() => Submitted().Approve(Erin, [FinanceHead], _clock));
+        var error = Assert.Throws<DomainForbiddenException>(() => Submitted().Approve(Erin, [FinanceHead], null, _clock));
         Assert.Equal("request.not_approver", error.Code);
     }
 
     [Fact]
     public void Approve_ADraft_IsAConflict()
     {
-        var error = Assert.Throws<DomainRuleViolationException>(() => NewDraft().Approve(Bob, [TeamLead], _clock));
+        var error = Assert.Throws<DomainRuleViolationException>(() => NewDraft().Approve(Bob, [TeamLead], null, _clock));
         Assert.Equal("request.not_pending", error.Code);
     }
 
@@ -163,9 +163,9 @@ public sealed class BusinessRequestTests
     public void Approve_AnAlreadyApprovedRequest_IsAConflict()
     {
         var request = Submitted();
-        request.Approve(Bob, [TeamLead], _clock);
+        request.Approve(Bob, [TeamLead], null, _clock);
 
-        var error = Assert.Throws<DomainRuleViolationException>(() => request.Approve(Bob, [TeamLead], _clock));
+        var error = Assert.Throws<DomainRuleViolationException>(() => request.Approve(Bob, [TeamLead], null, _clock));
         Assert.Equal("request.not_pending", error.Code);
     }
 
@@ -174,7 +174,7 @@ public sealed class BusinessRequestTests
     {
         var request = Submitted(new(1, "Manager", TeamLead, null), new(2, "Finance", FinanceHead, null));
 
-        request.Reject(Bob, [TeamLead], _clock);
+        request.Reject(Bob, [TeamLead], "Over budget", _clock);
 
         Assert.Equal(RequestStatus.Rejected, request.Status);
         Assert.Collection(request.ApprovalSteps,
@@ -186,7 +186,7 @@ public sealed class BusinessRequestTests
     [Fact]
     public void Reject_ByTheCreator_IsForbidden()
     {
-        var error = Assert.Throws<DomainForbiddenException>(() => Submitted().Reject(Alice, [TeamLead], _clock));
+        var error = Assert.Throws<DomainForbiddenException>(() => Submitted().Reject(Alice, [TeamLead], "Over budget", _clock));
         Assert.Equal("request.self_approval", error.Code);
     }
 }
