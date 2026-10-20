@@ -9,6 +9,9 @@ namespace ForgeSuite.BuildingBlocks.Concurrency;
 public static class EntityTag
 {
     public static string Format(byte[] rowVersion) => $"\"{Convert.ToBase64String(rowVersion)}\"";
+
+    /// <summary>For rows versioned by a counter the domain keeps instead of a rowversion (AppUser, ADR-012).</summary>
+    public static string Format(int version) => $"\"v{version}\"";
 }
 
 /// <summary>

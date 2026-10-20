@@ -14,11 +14,14 @@ public interface IOrganizationDirectory
 
     /// <summary>
     /// The positions above <paramref name="positionId"/>, nearest first, following ReportsTo.
-    /// Includes vacant positions (no holders), so callers can decide to skip them.
+    /// Includes vacant positions (no Active holders), so callers can decide to skip them.
     /// </summary>
     Task<IReadOnlyList<PositionInChain>> GetReportingChainAsync(int positionId, CancellationToken cancellationToken = default);
 
-    /// <summary>Users who currently hold the position.</summary>
+    /// <summary>
+    /// Users who currently hold the position and whose account is Active (ADR-012). A position held only by
+    /// pending or deactivated users has no holders here, so it reads as vacant.
+    /// </summary>
     Task<IReadOnlyList<Guid>> GetActiveHoldersAsync(int positionId, CancellationToken cancellationToken = default);
 
     /// <summary>The department followed by its ancestors, nearest first.</summary>

@@ -9,7 +9,7 @@ public sealed class AppUserTests
     [Fact]
     public void MarkSeen_WithinTheResolution_DoesNotChangeAnything()
     {
-        var user = new AppUser("alice", "Alice", null, _clock);
+        var user = AppUser.FirstSignIn("alice", "Alice", null, isAdmin: false, _clock);
         _clock.Advance(AppUser.LastSeenResolution - TimeSpan.FromSeconds(1));
 
         Assert.False(user.MarkSeen(_clock));
@@ -19,7 +19,7 @@ public sealed class AppUserTests
     [Fact]
     public void MarkSeen_AfterTheResolution_UpdatesLastSeen()
     {
-        var user = new AppUser("alice", "Alice", null, _clock);
+        var user = AppUser.FirstSignIn("alice", "Alice", null, isAdmin: false, _clock);
         _clock.Advance(AppUser.LastSeenResolution);
 
         Assert.True(user.MarkSeen(_clock));
@@ -39,7 +39,7 @@ public sealed class AppUserTests
     [Fact]
     public void RelinkTo_ChangesOnlyTheSubject_SoEverythingThatPointsAtTheIdStillDoes()
     {
-        var user = new AppUser("alice", "Alice", "alice@example.com", _clock);
+        var user = AppUser.FirstSignIn("alice", "Alice", "alice@example.com", isAdmin: false, _clock);
         var id = user.Id;
 
         user.RelinkTo("  de000000-0000-4000-8000-000000000001 ");
@@ -52,6 +52,6 @@ public sealed class AppUserTests
     [InlineData("   ")]
     public void RelinkTo_ABlankSubject_IsRefused(string subject)
     {
-        Assert.Throws<ArgumentException>(() => new AppUser("alice", "Alice", null, _clock).RelinkTo(subject));
+        Assert.Throws<ArgumentException>(() => AppUser.FirstSignIn("alice", "Alice", null, isAdmin: false, _clock).RelinkTo(subject));
     }
 }

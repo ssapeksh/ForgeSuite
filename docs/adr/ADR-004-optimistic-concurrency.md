@@ -57,3 +57,9 @@ On real SQL Server (LocalDB): fixed-order tests (two tabs, stale flow edit, two 
 - **`If-Match` optional everywhere** (as Azure does). Clients that leave it out still lose updates on edits.
 - **A `Version` int maintained by the application** instead of `rowversion`. It works on any database, but has to be incremented by hand on every change and is easy to forget. `rowversion` is maintained by SQL Server.
 - **Timestamps (`UpdatedAtUtc`) as the concurrency token.** Clock resolution and clock skew make it unreliable.
+
+## Amendment 1 (2026-10-20): `AppUser` uses a status counter, [ADR-012](ADR-012-user-account-lifecycle.md)
+
+The rejected alternative above, "a `Version` int maintained by the application", is used for **one table**, `core.AppUsers`. Its rowversion would change on every `LastSeenAtUtc` write that a user's own sign-in makes. An admin approving or deactivating that user would then get a false `412`, though nothing they decide on had changed.
+
+`AppUser.StatusVersion` goes up by one only on a status change, and is the EF concurrency token. The ETag is `"v{n}"`. The "easy to forget" risk stays small: one private method (`ChangeStatus`) is the only place that increments it, and unit tests check that it does. Everything else in this ADR (412 / 428 / 409, optional If-Match on actions) applies unchanged.

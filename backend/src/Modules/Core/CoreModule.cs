@@ -5,6 +5,7 @@ using ForgeSuite.Modules.Core.Application;
 using ForgeSuite.Modules.Core.Infrastructure.Identity;
 using ForgeSuite.Modules.Core.Infrastructure.Organization;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ForgeSuite.Modules.Core;
@@ -25,8 +26,14 @@ public static class CoreModule
             .AddDbContextCheck<CoreDbContext>("core-db", tags: ["ready"]);
 
         services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<CurrentUser>();
+        services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>()); // one instance per request: one lookup
         services.AddScoped<IOrganizationDirectory, OrganizationDirectory>();
+
+        // ADR-012: the active-user gate. The host puts ActiveUserRequirement on every endpoint; Core, which owns
+        // accounts, decides it and writes the 403 user.not_active answer.
+        services.AddScoped<IAuthorizationHandler, ActiveUserHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveUserResultHandler>();
 
         services.AddScoped<IOrganizationStore, OrganizationStore>();
         services.AddScoped<CreateDepartment>();
@@ -39,6 +46,7 @@ public static class CoreModule
         services.AddScoped<EndAssignment>();
         services.AddScoped<MakeAssignmentPrimary>();
         services.AddScoped<PreProvisionUser>();
+        services.AddScoped<ChangeUserStatus>();
         services.AddScoped<DemoOrganizationSeeder>();
 
         return mvc;

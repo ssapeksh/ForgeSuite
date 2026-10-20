@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.Modules.Core.Api.Contracts;
 
@@ -12,7 +13,7 @@ namespace ForgeSuite.IntegrationTests;
 /// </summary>
 public sealed class TestOrganization
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     private readonly ForgeSuiteApiFactory _factory;
     private readonly HttpClient _admin;

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ForgeSuite.Modules.Core;
 using ForgeSuite.Modules.Core.Api.Contracts;
 
@@ -12,7 +13,7 @@ namespace ForgeSuite.IntegrationTests.Core;
 [Collection(ApiCollection.Name)]
 public sealed class DemoOrganizationSeederTests(ForgeSuiteApiFactory factory)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
     private const string AliceKeycloakId = "de000000-0000-4000-8000-000000000001";
 
     [Fact]

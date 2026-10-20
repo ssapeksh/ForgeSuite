@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ForgeSuite.BuildingBlocks.Identity;
+using ForgeSuite.Modules.Core.Api.Contracts;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -60,7 +61,7 @@ public sealed class AuthenticationTests(ForgeSuiteApiFactory factory)
     }
 
     [Fact]
-    public async Task Create_SetsCreatedByToTheCallersAppUserId_AndProvisionsTheUserOnce()
+    public async Task Create_SetsCreatedByToTheCallersAppUserId()
     {
         var client = factory.CreateClientAs("bob", Roles.Requester);
 
@@ -68,21 +69,40 @@ public sealed class AuthenticationTests(ForgeSuiteApiFactory factory)
         var second = await CreateAsync(client);
 
         Assert.Equal(first.CreatedBy, second.CreatedBy);
-        var users = await AppUsersWithSubjectAsync("bob");
-        var user = Assert.Single(users);
+        var user = Assert.Single(await AppUsersWithSubjectAsync("bob"));
         Assert.Equal(user.Id, first.CreatedBy);
-        Assert.Equal("bob", user.DisplayName);
+    }
+
+    // Since ADR-012 a brand-new user's first call creates a Pending account, so these go through GET /api/users/me,
+    // the one endpoint such a user may call.
+    [Fact]
+    public async Task FirstSignIn_ProvisionsTheUserOnce_FromTheTokensClaims()
+    {
+        var client = factory.CreatePendingClientAs("grace", Roles.Requester);
+
+        var first = await MeAsync(client);
+        var second = await MeAsync(client);
+
+        var user = Assert.Single(await AppUsersWithSubjectAsync("grace"));
+        Assert.Equal((user.Id, user.Id, "grace"), (first.Id, second.Id, user.DisplayName));
     }
 
     [Fact]
-    public async Task Create_ConcurrentFirstRequestsFromANewUser_ProvisionExactlyOneUser()
+    public async Task FirstSignIn_ConcurrentFirstRequestsFromANewUser_ProvisionExactlyOneUser()
     {
-        var client = factory.CreateClientAs("carol", Roles.Requester);
+        var client = factory.CreatePendingClientAs("heidi", Roles.Requester);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => CreateAsync(client)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => MeAsync(client)));
 
-        var user = Assert.Single(await AppUsersWithSubjectAsync("carol"));
-        Assert.All(responses, r => Assert.Equal(user.Id, r.CreatedBy));
+        var user = Assert.Single(await AppUsersWithSubjectAsync("heidi"));
+        Assert.All(responses, r => Assert.Equal(user.Id, r.Id));
+    }
+
+    private static async Task<MeDto> MeAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<MeDto>(Json))!;
     }
 
     private static async Task<RequestResponseDto> CreateAsync(HttpClient client)

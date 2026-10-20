@@ -68,3 +68,9 @@ Constraints and inputs:
 - **The external provider arrives early.** Development uses a local Keycloak (Docker) instead of `dotnet user-jwts`, because the UI needs real sign-in, registration, email verification and password reset. As decided above, the switch is **configuration only** (`Authority`, audience); integration tests keep signing their own tokens.
 - **Users can register themselves**, but ForgeSuite keeps an approval status on `AppUser` (Slice U2). Roles still come from the token; new accounts get `Requester` by default.
 - Existing `AppUser` rows created under `dotnet user-jwts` subjects are re-linked to Keycloak ids, keeping their internal id, as "Consequences" above anticipated.
+
+## Amendment 3 (2026-10-20): account approval, [ADR-012](ADR-012-user-account-lifecycle.md)
+
+- **A valid token is no longer enough.** The caller's `AppUser` must also be **Active**. Self-registered users start **Pending** until an admin approves them; the other statuses are Rejected and Deactivated. Everything except `GET /api/users/me` answers `403 user.not_active` otherwise.
+- **The gate is an authorization policy** applied to every controller endpoint, so it also covers `[Authorize(Roles = …)]` endpoints, which skip the default policy.
+- Roles still come only from the token. **Status** (may they work here?), **roles** (what may they do?) and **positions** (whose requests do they approve?) stay separate.

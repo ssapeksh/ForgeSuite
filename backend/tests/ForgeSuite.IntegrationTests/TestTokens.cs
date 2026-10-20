@@ -25,17 +25,22 @@ public sealed class TestTokens
         ["Authentication:Schemes:Bearer:SigningKeys:0:Value"] = Convert.ToBase64String(_key),
     };
 
-    public string Create(string subject, params string[] roles) => Create(subject, roles, _key);
+    public string Create(string subject, params string[] roles) => Create(subject, roles, email: null, _key);
+
+    /// <summary>A token that also carries an "email" claim, as Keycloak's tokens do.</summary>
+    public string CreateWithEmail(string subject, string email, params string[] roles) => Create(subject, roles, email, _key);
 
     /// <summary>A well-formed token signed with a key the API doesn't know.</summary>
     public static string CreateWithUnknownKey(string subject, params string[] roles) =>
-        Create(subject, roles, RandomNumberGenerator.GetBytes(32));
+        Create(subject, roles, email: null, RandomNumberGenerator.GetBytes(32));
 
-    private static string Create(string subject, string[] roles, byte[] key)
+    private static string Create(string subject, string[] roles, string? email, byte[] key)
     {
         var claims = new Dictionary<string, object> { [ClaimNames.Subject] = subject, [ClaimNames.Name] = subject };
         if (roles.Length > 0)
             claims[ClaimNames.Role] = roles;
+        if (email is not null)
+            claims[ClaimNames.Email] = email;
 
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
