@@ -8,8 +8,8 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
 
 internal sealed class BusinessRequestStore(FlowForgeDbContext db) : IBusinessRequestStore
 {
-    public Task<BusinessRequest?> FindAsync(Guid id, CancellationToken cancellationToken) =>
-        db.BusinessRequests.Include(x => x.ApprovalSteps).SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+    public Task<BusinessRequest?> FindVisibleAsync(Guid id, RequestViewer viewer, CancellationToken cancellationToken) =>
+        db.BusinessRequests.VisibleTo(viewer).Include(x => x.ApprovalSteps).SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public Task<RequestType?> FindActiveRequestTypeAsync(string code, CancellationToken cancellationToken) =>
         db.RequestTypes.SingleOrDefaultAsync(x => x.Code == code && x.IsActive, cancellationToken);

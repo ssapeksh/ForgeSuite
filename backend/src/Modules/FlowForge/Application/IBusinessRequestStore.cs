@@ -6,8 +6,11 @@ namespace ForgeSuite.Modules.FlowForge.Application;
 /// <summary>Persistence port for the FlowForge use cases. Implemented in Infrastructure with EF Core.</summary>
 public interface IBusinessRequestStore
 {
-    /// <summary>A request with its approval steps, tracked for changes; null if it doesn't exist.</summary>
-    Task<BusinessRequest?> FindAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// A request with its approval steps, tracked for changes; null if it doesn't exist <b>or the viewer may not see it</b>
+    /// (ADR-013). There is deliberately no lookup without a viewer, so no command can act on a request its caller can't see.
+    /// </summary>
+    Task<BusinessRequest?> FindVisibleAsync(Guid id, RequestViewer viewer, CancellationToken cancellationToken);
 
     Task<RequestType?> FindActiveRequestTypeAsync(string code, CancellationToken cancellationToken);
 

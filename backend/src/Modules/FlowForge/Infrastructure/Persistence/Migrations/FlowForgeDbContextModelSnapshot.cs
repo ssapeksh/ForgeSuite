@@ -329,6 +329,9 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DecidedBy")
+                        .HasFilter("[DecidedBy] IS NOT NULL");
+
                     b.HasIndex("ApproverPositionId", "Status");
 
                     b.HasIndex("BusinessRequestId", "StepNumber")

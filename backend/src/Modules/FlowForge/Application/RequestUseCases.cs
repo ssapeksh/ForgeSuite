@@ -33,29 +33,30 @@ public sealed class CreateRequest(IBusinessRequestStore store, ICurrentUser curr
 }
 
 /// <summary>Edits need the caller's If-Match (ADR-004): two tabs editing one draft must not silently overwrite each other.</summary>
-public sealed class UpdateDraft(IBusinessRequestStore store, ICurrentUser currentUser, TimeProvider clock)
+public sealed class UpdateDraft(IBusinessRequestStore store, CurrentRequestViewer viewer, TimeProvider clock)
 {
     public async Task<BusinessRequest> HandleAsync(Guid id, RequestInput input, IfMatch ifMatch, CancellationToken cancellationToken)
     {
-        var request = await store.RequireAsync(id, cancellationToken);
+        var me = await viewer.GetAsync(cancellationToken);
+        var request = await store.RequireVisibleAsync(id, me, cancellationToken);
         store.EnsureVersion(request, ifMatch);
-        var me = await currentUser.GetUserIdAsync(cancellationToken);
 
-        request.UpdateDraft(me, input.Title, input.Description, await store.ToDetailsAsync(input, cancellationToken), clock);
+        request.UpdateDraft(me.UserId, input.Title, input.Description, await store.ToDetailsAsync(input, cancellationToken), clock);
         await store.SaveChangesAsync(cancellationToken);
         return request;
     }
 }
 
 public sealed class SubmitRequest(
-    IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory,
+    IBusinessRequestStore store, CurrentRequestViewer viewer, IOrganizationDirectory directory,
     ApprovalFlowSelector flowSelector, ApprovalRouter router, TimeProvider clock)
 {
     public async Task<BusinessRequest> HandleAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
-        var request = await store.RequireAsync(id, cancellationToken);
+        var caller = await viewer.GetAsync(cancellationToken);
+        var request = await store.RequireVisibleAsync(id, caller, cancellationToken);
         store.EnsureVersion(request, ifMatch);
-        var me = await currentUser.GetUserIdAsync(cancellationToken);
+        var me = caller.UserId;
         request.EnsureSubmittableBy(me);
 
         AssignmentInfo raisedFrom;
@@ -88,7 +89,7 @@ public sealed class SubmitRequest(
 /// Approve or reject. If-Match is optional here: the state machine already refuses a decided request, and two
 /// decisions racing each other are caught by the request's rowversion when saving (409 concurrency.conflict).
 /// </summary>
-public sealed class DecideRequest(IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, TimeProvider clock)
+public sealed class DecideRequest(IBusinessRequestStore store, CurrentRequestViewer viewer, TimeProvider clock)
 {
     public Task<BusinessRequest> ApproveAsync(Guid id, string? comment, IfMatch? ifMatch, CancellationToken cancellationToken) =>
         DecideAsync(id, ifMatch, (request, me, positions) => request.Approve(me, positions, comment, clock), cancellationToken);
@@ -100,14 +101,13 @@ public sealed class DecideRequest(IBusinessRequestStore store, ICurrentUser curr
     private async Task<BusinessRequest> DecideAsync(
         Guid id, IfMatch? ifMatch, Action<BusinessRequest, Guid, IReadOnlyCollection<int>> decide, CancellationToken cancellationToken)
     {
-        var request = await store.RequireAsync(id, cancellationToken);
+        // Holders are checked now, not at submit, so a manager who started after submit can decide. The viewer's
+        // positions are the ones they hold now: the same lookup decides what they may see and what they may decide.
+        var me = await viewer.GetAsync(cancellationToken);
+        var request = await store.RequireVisibleAsync(id, me, cancellationToken);
         store.EnsureVersion(request, ifMatch);
-        var me = await currentUser.GetUserIdAsync(cancellationToken);
 
-        // Holders are checked now, not at submit, so a manager who started after submit can decide.
-        var myPositions = (await directory.GetActiveAssignmentsAsync(me, cancellationToken)).Select(a => a.PositionId).ToHashSet();
-
-        decide(request, me, myPositions);
+        decide(request, me.UserId, me.PositionIds);
         await store.SaveChangesAsync(cancellationToken);
         return request;
     }
@@ -115,8 +115,13 @@ public sealed class DecideRequest(IBusinessRequestStore store, ICurrentUser curr
 
 internal static class RequestUseCaseExtensions
 {
-    public static async Task<BusinessRequest> RequireAsync(this IBusinessRequestStore store, Guid id, CancellationToken cancellationToken) =>
-        await store.FindAsync(id, cancellationToken)
+    /// <summary>
+    /// The request, if <paramref name="viewer"/> may see it. Otherwise the same 404 as for an id that doesn't exist
+    /// (ADR-013): a 403 here would confirm the request exists.
+    /// </summary>
+    public static async Task<BusinessRequest> RequireVisibleAsync(
+        this IBusinessRequestStore store, Guid id, RequestViewer viewer, CancellationToken cancellationToken) =>
+        await store.FindVisibleAsync(id, viewer, cancellationToken)
         ?? throw new DomainNotFoundException("request.not_found", $"Request {id} doesn't exist.");
 
     public static async Task<RequestDetails> ToDetailsAsync(this IBusinessRequestStore store, RequestInput input, CancellationToken cancellationToken)

@@ -74,3 +74,8 @@ Constraints and inputs:
 - **A valid token is no longer enough.** The caller's `AppUser` must also be **Active**. Self-registered users start **Pending** until an admin approves them; the other statuses are Rejected and Deactivated. Everything except `GET /api/users/me` answers `403 user.not_active` otherwise.
 - **The gate is an authorization policy** applied to every controller endpoint, so it also covers `[Authorize(Roles = …)]` endpoints, which skip the default policy.
 - Roles still come only from the token. **Status** (may they work here?), **roles** (what may they do?) and **positions** (whose requests do they approve?) stay separate.
+
+## Amendment 4 (2026-10-20): request visibility, [ADR-013](ADR-013-request-visibility.md)
+
+- **A third layer.** Authentication says who you are. Account status (ADR-012) says whether you may work here. **Object-level rules** say which requests you may see: your own, those routed to a position you hold, those you decided; Admins see all.
+- Invisible requests answer **404**, through reads and commands, so the API never confirms they exist.

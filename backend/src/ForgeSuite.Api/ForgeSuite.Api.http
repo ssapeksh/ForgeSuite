@@ -138,6 +138,15 @@ Content-Type: application/json
 
 { "comment": "Needed for the lab" }
 
+### 5a. Visibility (ADR-013): frank (Finance) can't see alice's request: 404, as if it didn't exist
+# Sign in as frank like bob above (username=frank), then:
+# GET {{host}}/api/requests/{{purchase.response.body.$.id}}
+# Authorization: Bearer <frank's token>
+
+### 5a'. alice's own requests only ("My requests")
+GET {{host}}/api/requests?createdByMe=true
+Authorization: Bearer {{aliceToken}}
+
 ### 5b. The request's timeline: Created, Submitted (which flow), Approved, with actors and comments
 GET {{host}}/api/requests/{{purchase.response.body.$.id}}/history
 Authorization: Bearer {{aliceToken}}

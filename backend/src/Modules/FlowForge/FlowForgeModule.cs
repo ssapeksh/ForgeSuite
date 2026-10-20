@@ -20,6 +20,7 @@ public static class FlowForgeModule
         services.AddOptions<FlowForgeOptions>().BindConfiguration(FlowForgeOptions.SectionName);
 
         services.AddScoped<IBusinessRequestStore, BusinessRequestStore>();
+        services.AddScoped<CurrentRequestViewer>(); // ADR-013: who may see which requests, looked up once per request
         services.AddScoped<CreateRequest>();
         services.AddScoped<UpdateDraft>();
         services.AddScoped<SubmitRequest>();
