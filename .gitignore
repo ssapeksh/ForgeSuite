@@ -25,3 +25,6 @@ Thumbs.db
 
 # Study material (local only, never committed)
 learning/
+
+# Local project progress tracker (never committed)
+PROGRESS.md
