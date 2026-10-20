@@ -16,7 +16,7 @@ internal sealed class BusinessRequestConfiguration : IEntityTypeConfiguration<Bu
         request.Property(x => x.CreatedAtUtc).IsRequired();
         request.Property(x => x.UpdatedAtUtc).IsRequired();
         request.Property(x => x.Amount).HasPrecision(18, 2);
-        request.Property(x => x.ApprovalFlowKey).HasMaxLength(64);
+        request.Property(x => x.ApprovalFlowKey).HasMaxLength(ApprovalFlow.MaxKeyLength);
 
         // Database defaults so rows that existed before this migration (and raw SQL inserts) get sensible values.
         // Sentinels: EF leaves a column out of the INSERT when the value equals the sentinel, letting the

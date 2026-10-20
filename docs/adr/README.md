@@ -11,6 +11,6 @@
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
 | 008 | Cross-module approval → reservation scenario | Planned (Phase 5) |
 | [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted |
-| 010 | Configurable approval flows | Planned (Phase 1, Slice B2) |
+| [010](ADR-010-configurable-approval-flows.md) | Configurable approval flows | Accepted |
 
 Template: Context → Decision → Consequences → Alternatives considered.

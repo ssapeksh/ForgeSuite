@@ -114,5 +114,81 @@ Authorization: Bearer {{aliceToken}}
 POST {{host}}/api/requests/{{purchase.response.body.$.id}}/approve
 Authorization: Bearer {{bobToken}}
 
+# ---------------------------------------------------------------------------------------------
+# Configurable approval flows (ADR-010) with the demo organisation. Also needs:
+#   dotnet user-jwts create --name erin --role Requester    (Head of Finance)
+# Take the two ids from "Department tree" and "Positions" above.
+# ---------------------------------------------------------------------------------------------
+@erinToken = paste-erin-token-here
+@itDepartmentId = paste-IT-department-id
+@headOfFinancePositionId = paste-Head-of-Finance-position-id
+
+### 6. Flows: the seeded "default" is one step, one level up
+GET {{host}}/api/approval-flows
+Authorization: Bearer {{token}}
+
+### 7. Admin creates a two-step flow: manager, then Head of Finance
+POST {{host}}/api/approval-flows
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "key": "large-purchase",
+  "name": "Large purchases",
+  "steps": [
+    { "name": "Manager approval", "kind": "ReportingLine", "levelsUp": 1 },
+    { "name": "Finance approval", "kind": "FixedPosition", "positionId": {{headOfFinancePositionId}} }
+  ]
+}
+
+### 8. Admin routes IT purchases of 50,000 INR or more to it (IT includes its sub-department IT-INFRA)
+POST {{host}}/api/approval-flow-rules
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "IT purchases from 50,000", "evaluationOrder": 10, "flowKey": "large-purchase",
+  "departmentId": {{itDepartmentId}}, "requestTypeCode": "PURCHASE", "minAmount": 50000 }
+
+### 9. alice creates a large purchase
+# @name large
+POST {{host}}/api/requests
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "title": "Storage array", "description": "Shared storage for the lab", "requestTypeCode": "PURCHASE", "amount": 480000 }
+
+### 10. alice submits it: two steps, Infra Team Lead then Head of Finance (approvalFlowKey large-purchase, version 1)
+POST {{host}}/api/requests/{{large.response.body.$.id}}/submit
+Authorization: Bearer {{aliceToken}}
+
+### 11. bob approves step 1: still PendingApproval, step 2 now Pending
+POST {{host}}/api/requests/{{large.response.body.$.id}}/approve
+Authorization: Bearer {{bobToken}}
+
+### 12. erin approves step 2: Approved
+POST {{host}}/api/requests/{{large.response.body.$.id}}/approve
+Authorization: Bearer {{erinToken}}
+
+### 13. Admin changes the flow: adds version 2 (submitted requests keep their steps)
+PUT {{host}}/api/approval-flows/large-purchase
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Large purchases (senior IT, then finance)",
+  "steps": [
+    { "name": "Senior IT approval", "kind": "UpToRank", "minRank": 30 },
+    { "name": "Finance approval", "kind": "FixedPosition", "positionId": {{headOfFinancePositionId}} }
+  ]
+}
+
+### 14. Every version of the flow, newest first
+GET {{host}}/api/approval-flows/large-purchase/versions
+Authorization: Bearer {{token}}
+
+### 15. Rules in evaluation order
+GET {{host}}/api/approval-flow-rules
+Authorization: Bearer {{token}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

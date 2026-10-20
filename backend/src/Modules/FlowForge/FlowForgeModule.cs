@@ -25,9 +25,21 @@ public static class FlowForgeModule
         services.AddScoped<SubmitRequest>();
         services.AddScoped<DecideRequest>();
 
-        // Approval routing (ADR-010): one resolver per rule kind.
+        // Approval flows and the rules that choose them (ADR-010).
+        services.AddScoped<IApprovalFlowStore, ApprovalFlowStore>();
+        services.AddScoped<CreateApprovalFlow>();
+        services.AddScoped<UpdateApprovalFlow>();
+        services.AddScoped<DeactivateApprovalFlow>();
+        services.AddScoped<CreateApprovalFlowRule>();
+        services.AddScoped<UpdateApprovalFlowRule>();
+        services.AddScoped<DeactivateApprovalFlowRule>();
+
+        // Approval routing (ADR-010): one resolver per step kind.
+        services.AddScoped<ApprovalFlowSelector>();
         services.AddScoped<ApprovalRouter>();
         services.AddScoped<IApproverResolver, ReportingLineResolver>();
+        services.AddScoped<IApproverResolver, UpToRankResolver>();
+        services.AddScoped<IApproverResolver, FixedPositionResolver>();
 
         return mvc;
     }

@@ -61,7 +61,10 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return await ReadAsync(id, cancellationToken);
     }
 
-    /// <summary>Submit a draft: routes it one level up the creator's reporting line (skipping vacant positions).</summary>
+    /// <summary>
+    /// Submit a draft: the first matching rule picks the approval flow (or the default, one level up), and each step
+    /// is routed up the organisation, skipping vacant positions and the creator (ADR-010).
+    /// </summary>
     [HttpPost("{id:guid}/submit")]
     [Authorize(Roles = Roles.Requester)]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
@@ -161,7 +164,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return query.AsNoTracking().Select(x => new RequestResponseDto(
             x.Id, x.Title, x.Description, x.Status,
             dbContext.RequestTypes.Where(t => t.Id == x.RequestTypeId).Select(t => t.Code).Single(),
-            x.Amount, currency, x.Priority, x.CreatedBy, x.RaisedFromAssignmentId, x.DepartmentId, x.ApprovalFlowKey,
+            x.Amount, currency, x.Priority, x.CreatedBy, x.RaisedFromAssignmentId, x.DepartmentId, x.ApprovalFlowKey, x.ApprovalFlowVersion,
             x.CreatedAtUtc, x.UpdatedAtUtc,
             x.ApprovalSteps.OrderBy(s => s.StepNumber)
                 .Select(s => new ApprovalStepDto(s.StepNumber, s.Name, s.ApproverPositionId, s.Status, s.DecidedBy, s.DecidedAtUtc, s.Note))

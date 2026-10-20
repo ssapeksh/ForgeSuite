@@ -23,6 +23,173 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key", "IsCurrent");
+
+                    b.HasIndex("Key", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ApprovalFlows", "flowforge");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 10, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsCurrent = true,
+                            Key = "default",
+                            Name = "Default: manager approval",
+                            Version = 1
+                        });
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlowRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EvaluationOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FlowKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MinAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int?>("RequestTypeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvaluationOrder")
+                        .IsUnique()
+                        .HasFilter("[IsActive] = 1");
+
+                    b.HasIndex("FlowKey");
+
+                    b.HasIndex("RequestTypeId");
+
+                    b.ToTable("ApprovalFlowRules", "flowforge", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApprovalFlowRules_AmountRange", "([MinAmount] IS NULL OR [MinAmount] >= 0) AND ([MaxAmount] IS NULL OR [MaxAmount] > 0) AND ([MinAmount] IS NULL OR [MaxAmount] IS NULL OR [MinAmount] < [MaxAmount])");
+
+                            t.HasCheckConstraint("CK_ApprovalFlowRules_EvaluationOrder", "[EvaluationOrder] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlowStep", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApprovalFlowId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("LevelsUp")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinRank")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("PositionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StepNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalFlowId", "StepNumber")
+                        .IsUnique();
+
+                    b.ToTable("ApprovalFlowSteps", "flowforge", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApprovalFlowSteps_KindParameters", "([Kind] = 'ReportingLine' AND [LevelsUp] IS NOT NULL AND [MinRank] IS NULL AND [PositionId] IS NULL) OR ([Kind] = 'UpToRank' AND [MinRank] IS NOT NULL AND [LevelsUp] IS NULL AND [PositionId] IS NULL) OR ([Kind] = 'FixedPosition' AND [PositionId] IS NOT NULL AND [LevelsUp] IS NULL AND [MinRank] IS NULL)");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ApprovalFlowId = 1,
+                            Kind = "ReportingLine",
+                            LevelsUp = 1,
+                            Name = "Manager approval",
+                            StepNumber = 1
+                        });
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.BusinessRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -36,6 +203,9 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                     b.Property<string>("ApprovalFlowKey")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<int?>("ApprovalFlowVersion")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -205,6 +375,23 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlowRule", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.FlowForge.Domain.RequestType", null)
+                        .WithMany()
+                        .HasForeignKey("RequestTypeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlowStep", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlow", null)
+                        .WithMany("Steps")
+                        .HasForeignKey("ApprovalFlowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.BusinessRequest", b =>
                 {
                     b.HasOne("ForgeSuite.Modules.FlowForge.Domain.RequestType", null)
@@ -221,6 +408,11 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BusinessRequestId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlow", b =>
+                {
+                    b.Navigation("Steps");
                 });
 
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.BusinessRequest", b =>

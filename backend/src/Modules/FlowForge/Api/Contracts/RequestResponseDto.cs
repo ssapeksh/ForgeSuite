@@ -15,6 +15,7 @@ public sealed record RequestResponseDto(
     int? RaisedFromAssignmentId,
     int? DepartmentId,
     string? ApprovalFlowKey,
+    int? ApprovalFlowVersion,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     IReadOnlyList<ApprovalStepDto> ApprovalSteps);
