@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -26,13 +27,39 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
 
     public TestTokens Tokens { get; } = new();
 
-    /// <summary>A client whose requests carry a valid token for <paramref name="subject"/>.</summary>
+    /// <summary>
+    /// A client for an approved user: carries a valid token for <paramref name="subject"/>, and their account exists
+    /// and is Active (pre-provisioned if it didn't exist yet), so the active-user gate (ADR-012) lets them in.
+    /// </summary>
     public HttpClient CreateClientAs(string subject, params string[] roles)
     {
+        EnsureActiveUser(subject);
+        return CreatePendingClientAs(subject, roles);
+    }
+
+    /// <summary>
+    /// A client for someone who just registered: only the token, no account yet. Their first call creates the account
+    /// the way production does (just-in-time), so it starts Pending unless the token carries Admin.
+    /// </summary>
+    public HttpClient CreatePendingClientAs(string subject, params string[] roles) => CreateClientWithToken(Tokens.Create(subject, roles));
+
+    /// <summary>A client that sends exactly <paramref name="token"/>, e.g. one from <see cref="TestTokens.CreateWithEmail"/>.</summary>
+    public HttpClient CreateClientWithToken(string token)
+    {
         var client = CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", Tokens.Create(subject, roles));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    private void EnsureActiveUser(string subject)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+        if (db.AppUsers.Any(x => x.ExternalSubjectId == subject))
+            return;
+
+        db.AppUsers.Add(AppUser.PreProvision(subject, subject, email: null, TimeProvider.System));
+        db.SaveChanges();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

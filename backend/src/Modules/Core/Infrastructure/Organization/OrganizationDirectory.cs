@@ -1,4 +1,5 @@
 using ForgeSuite.Contracts.Organization;
+using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,12 +44,15 @@ internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDir
         return chain;
     }
 
+    // Only Active accounts count as holders (ADR-012): a deactivated or pending holder can't use the API, so routing
+    // an approval to them would strand it. Their position reads as vacant, and routing skips past it.
     public async Task<IReadOnlyList<Guid>> GetActiveHoldersAsync(int positionId, CancellationToken cancellationToken = default) =>
-        await db.PositionAssignments.AsNoTracking()
-            .Where(x => x.PositionId == positionId && x.EndsOnUtc == null)
-            .OrderBy(x => x.Id)
-            .Select(x => x.UserId)
-            .ToListAsync(cancellationToken);
+        await (
+            from assignment in db.PositionAssignments.AsNoTracking()
+            join user in db.AppUsers.AsNoTracking() on assignment.UserId equals user.Id
+            where assignment.PositionId == positionId && assignment.EndsOnUtc == null && user.Status == UserStatus.Active
+            orderby assignment.Id
+            select assignment.UserId).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<int>> GetDepartmentAncestryAsync(int departmentId, CancellationToken cancellationToken = default)
     {

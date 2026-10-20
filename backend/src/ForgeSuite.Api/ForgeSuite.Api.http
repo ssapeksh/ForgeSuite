@@ -50,7 +50,7 @@ Authorization: Bearer {{token}}
 ### Without a token: 401
 GET {{host}}/api/requests
 
-### Who am I? Profile, roles and assignments
+### Who am I? Profile, account status, roles and assignments
 GET {{host}}/api/users/me
 Authorization: Bearer {{token}}
 
@@ -78,7 +78,7 @@ Content-Type: application/json
 
 { "departmentId": {{dept.response.body.$.id}}, "title": "Head of HR", "rank": 40 }
 
-### Pre-provision a user before their first login (Admin)
+### Pre-provision a user before their first login (Admin); starts Active
 # @name user
 POST {{host}}/api/users
 Authorization: Bearer {{adminToken}}
@@ -93,7 +93,7 @@ Content-Type: application/json
 
 { "userId": "{{user.response.body.$.id}}", "positionId": {{pos.response.body.$.id}} }
 
-### Users (Admin)
+### Users (Admin); add ?status=Pending for registrations waiting for approval
 GET {{host}}/api/users
 Authorization: Bearer {{adminToken}}
 
@@ -268,6 +268,54 @@ Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 { "title": "No ETag", "description": "Blind overwrite attempt" }
+
+# ---------------------------------------------------------------------------------------------
+# Account approval (ADR-012). First register a new user on the Keycloak sign-in page
+# (http://localhost:8080/realms/forgesuite/account → Sign in → Register), click the link in the verification
+# email in Mailpit (http://localhost:8025), then put their username and password here. Run 20 → 26 in order.
+# ---------------------------------------------------------------------------------------------
+@newUsername = paste-the-new-username
+@newPassword = paste-their-password
+
+### 20. Sign in as the newly registered user
+# @name newLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username={{newUsername}}&password={{newPassword}}
+
+@newToken = {{newLogin.response.body.access_token}}
+
+### 21. Their first call creates the account: "status": "Pending"
+# @name newMe
+GET {{host}}/api/users/me
+Authorization: Bearer {{newToken}}
+
+### 22. Anything else: 403 user.not_active, "accountStatus": "Pending"
+GET {{host}}/api/requests
+Authorization: Bearer {{newToken}}
+
+### 23. Admin: registrations waiting for approval
+GET {{host}}/api/users?status=Pending
+Authorization: Bearer {{adminToken}}
+
+### 24. Admin approves (optionally with a position, assigned in the same step; e.g. the one from "Create a position")
+POST {{host}}/api/users/{{newMe.response.body.$.id}}/approve
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "positionId": {{pos.response.body.$.id}} }
+
+### 25. Now they're in: 200
+GET {{host}}/api/requests
+Authorization: Bearer {{newToken}}
+
+### 26. Admin deactivates them (a reason is required; reactivate with POST …/reactivate)
+POST {{host}}/api/users/{{newMe.response.body.$.id}}/deactivate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "reason": "Demo finished" }
 
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

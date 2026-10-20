@@ -77,13 +77,15 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold, longest-waiting first (`submittedAtUtc`) |
 | `GET /api/requests/{id}` | Get a request, including its `approvalSteps` |
 | `GET /api/requests?page=1&pageSize=10` | Paged list: `{ items, page, pageSize, totalCount, totalPages }` |
-| `GET /api/users/me` | Your profile, roles and active assignments (primary first) |
+| `GET /api/users/me` | Your profile, account `status`, roles and active assignments (primary first). Works while your account isn't Active yet |
 | `GET /api/org/departments` | Department tree (nested) |
 | `GET /api/org/positions?departmentId=` | Positions with rank and reports-to |
 | `POST/PUT /api/org/departments`, `POST /api/org/departments/{id}/deactivate` | Manage departments (`Admin`) |
 | `POST/PUT /api/org/positions`, `POST /api/org/positions/{id}/deactivate` | Manage positions (`Admin`) |
 | `GET/POST /api/org/assignments`, `POST …/{id}/end`, `POST …/{id}/make-primary` | Who holds which position (`Admin`) |
-| `GET/POST /api/users` | List users / pre-provision one by `sub` before their first login (`Admin`) |
+| `GET /api/users?status=Pending`, `GET …/{id}` | List users (all, or one status) / one user, with `ETag` (`Admin`) |
+| `POST /api/users` | Pre-provision a user by `sub` before their first login; starts Active (`Admin`) |
+| `POST /api/users/{id}/approve` · `…/reject` · `…/deactivate` · `…/reactivate` | Move an account through its lifecycle (`Admin`, [ADR-012](../docs/adr/ADR-012-user-account-lifecycle.md)). Approve takes optional `{ "positionId": 12 }` (assigned in the same step); reject and deactivate need `{ "reason": "…" }` |
 | `GET /api/approval-flows`, `GET …/{key}`, `GET …/{key}/versions` | Approval flows (current version; every version, newest first) |
 | `POST /api/approval-flows`, `PUT …/{key}`, `POST …/{key}/deactivate` | Manage flows (`Admin`). `PUT` (needs `If-Match`) adds the next version; submitted requests keep their steps. Each step is `{ name, kind }` plus its kind's one parameter: `ReportingLine` → `levelsUp`, `UpToRank` → `minRank`, `FixedPosition` → `positionId` |
 | `GET /api/approval-flow-rules?includeInactive=`, `GET …/{id}` | Rules in evaluation order |
@@ -91,24 +93,37 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 
 Rule violations return ProblemDetails with a machine-readable `code`, e.g. `409 department.cycle`, `409 assignment.primary_required`, `404 position.not_found`.
 Request examples: `403 request.self_approval`, `403 request.not_approver`, `409 request.not_pending`, `409 request.no_approver`, `400 request_type.unknown`.
+Account examples: `403 user.not_active` (with `accountStatus`), `403 user.self_action`, `409 user.invalid_transition`, `400 user.reason_required`, `404 user.not_found`.
 Flow examples: `400 flow.step_parameters`, `400 flow.position_unknown`, `409 flow.key_taken`, `409 flow.default_required`, `409 flow.in_use`, `409 flow_rule.order_taken`.
 
 Amounts are in one company currency, set by `FlowForge:Currency` (default `INR`) and returned as `currency` on every request.
 
 ### Concurrency: ETag and If-Match ([ADR-004](../docs/adr/ADR-004-optimistic-concurrency.md))
 
-Requests, flows and rules return an `ETag` header (and the same value as `eTag` in the body). Send it back as `If-Match`:
+Requests, flows, rules and users return an `ETag` header (and the same value as `eTag` in the body). Send it back as `If-Match`:
 
 | Endpoint kind | `If-Match` | Without it | Stale |
 |---|---|---|---|
 | Edits: `PUT` a draft, a flow, a rule | **required** | `428 concurrency.if_match_required` | `412 concurrency.stale` |
-| Actions: submit, approve, reject, deactivate | optional | allowed | `412 concurrency.stale` |
+| Actions: submit, approve, reject, deactivate, reactivate | optional | allowed | `412 concurrency.stale` |
 
 Two people changing the same thing at the same moment: one wins; the other gets `409 concurrency.conflict` (or `409 conflict.duplicate` when a unique index caught it). Reload and try again.
 
 ## Authentication (ADR-001)
 
 Every `/api` endpoint needs a JWT bearer token; health checks and the OpenAPI document don't. Without a token the API returns `401`; with a token but the wrong role, `403`.
+
+### Account approval ([ADR-012](../docs/adr/ADR-012-user-account-lifecycle.md))
+
+A valid token isn't enough: the caller's ForgeSuite account must also be **Active**. Anyone can register in Keycloak, so a new account starts **Pending** on its first API call, and every endpoint except `GET /api/users/me` answers `403 user.not_active` with `"accountStatus": "Pending"`. An admin then approves it (optionally with a position) or rejects it; an active account can be deactivated and reactivated.
+
+| Account created by | Starts |
+|---|---|
+| First sign-in (self-registered) | Pending |
+| First sign-in with the `Admin` role | Active (someone has to approve the first users) |
+| `POST /api/users` or the demo seeder | Active |
+
+Admins can't change their own status (`403 user.self_action`). Deactivating in ForgeSuite doesn't disable the Keycloak login; the person can still sign in but the API refuses them. Approvals skip positions whose holders aren't Active, as if the position were vacant.
 
 In development, tokens come from a **local Keycloak** ([ADR-011](../docs/adr/ADR-011-keycloak-for-development.md)), which also provides sign-in, registration, email verification and forgot-password. Account emails go to **Mailpit**, a local test inbox. Both run in Docker:
 
@@ -165,7 +180,7 @@ Sign in as one of them through Keycloak (above). The seeder links each one to th
 dotnet test ForgeSuite.sln
 ```
 
-The integration tests create a uniquely named database (`ForgeSuite_Tests_<guid>`), apply the migrations, and drop the database afterwards. They sign real JWTs with a random per-run key (`TestTokens`), so they go through the same token validation as production. By default they use LocalDB. To use a different server, set `FORGESUITE_TEST_SQLSERVER` to a server-level connection string with no `Database=`. CI does this with a SQL Server service container.
+The integration tests create a uniquely named database (`ForgeSuite_Tests_<guid>`), apply the migrations, and drop the database afterwards. They sign real JWTs with a random per-run key (`TestTokens`), so they go through the same token validation as production. `CreateClientAs` also pre-creates an Active account, so the active-user gate lets it in; `CreatePendingClientAs` starts like a fresh registration (Pending). By default they use LocalDB. To use a different server, set `FORGESUITE_TEST_SQLSERVER` to a server-level connection string with no `Database=`. CI does this with a SQL Server service container.
 
 ## Adding a migration
 

@@ -32,10 +32,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.TokenValidationParameters.RoleClaimType = ClaimNames.Role;
     });
 
+// ADR-012: signed in AND an Active account. [Authorize(Roles = …)] skips the default policy, so the gate is also put
+// on every controller endpoint (MapControllers below); default and fallback cover anything mapped another way.
+// Only [AllowAnonymous] (health, OpenAPI) and [AllowInactiveUser] (GET /api/users/me) get past it.
 builder.Services.AddAuthorizationBuilder()
-    // Every endpoint requires an authenticated caller unless it explicitly allows anonymous access,
-    // so a forgotten [Authorize] fails closed.
-    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    .AddPolicy(Policies.ActiveUser, ActiveUserRequirement.Policy)
+    .SetDefaultPolicy(ActiveUserRequirement.Policy)
+    .SetFallbackPolicy(ActiveUserRequirement.Policy);
 
 builder.Services
     .AddControllers()
@@ -73,7 +76,7 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+app.MapControllers().RequireAuthorization(Policies.ActiveUser);
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
     .AllowAnonymous();

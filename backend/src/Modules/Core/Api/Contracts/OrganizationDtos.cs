@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.Modules.Core.Domain;
 
 namespace ForgeSuite.Modules.Core.Api.Contracts;
@@ -52,11 +53,22 @@ public sealed record PreProvisionUserDto(
     [Required, StringLength(200, MinimumLength = 1)] string DisplayName,
     [EmailAddress, StringLength(320)] string? Email);
 
-public sealed record UserDto(Guid Id, string ExternalSubjectId, string DisplayName, string? Email, bool IsActive, DateTimeOffset? LastSeenAtUtc)
+public sealed record UserDto(
+    Guid Id, string ExternalSubjectId, string DisplayName, string? Email, UserStatus Status, string? StatusReason,
+    Guid? StatusChangedBy, DateTimeOffset? StatusChangedAtUtc, DateTimeOffset CreatedAtUtc, DateTimeOffset? LastSeenAtUtc, string ETag)
 {
-    public static UserDto From(AppUser u) => new(u.Id, u.ExternalSubjectId, u.DisplayName, u.Email, u.IsActive, u.LastSeenAtUtc);
+    public static UserDto From(AppUser u) => new(
+        u.Id, u.ExternalSubjectId, u.DisplayName, u.Email, u.Status, u.StatusReason,
+        u.StatusChangedBy, u.StatusChangedAtUtc, u.CreatedAtUtc, u.LastSeenAtUtc, EntityTag.Format(u.StatusVersion));
 }
+
+/// <summary>Approve body (optional): a position to assign in the same step (ADR-012).</summary>
+public sealed record ApproveUserDto([Range(1, int.MaxValue)] int? PositionId);
+
+/// <summary>Reject / deactivate body. The reason is checked by the domain, so a missing one answers 400 user.reason_required.</summary>
+public sealed record UserStatusReasonDto([StringLength(AppUser.ReasonMaxLength)] string? Reason);
 
 public sealed record MyAssignmentDto(int AssignmentId, int PositionId, string PositionTitle, int DepartmentId, string DepartmentName, bool IsPrimary);
 
-public sealed record MeDto(Guid Id, string DisplayName, string? Email, IReadOnlyList<string> Roles, IReadOnlyList<MyAssignmentDto> Assignments);
+public sealed record MeDto(
+    Guid Id, string DisplayName, string? Email, UserStatus Status, IReadOnlyList<string> Roles, IReadOnlyList<MyAssignmentDto> Assignments);
