@@ -124,16 +124,15 @@ Manage business requests through a controlled approval lifecycle. This is the fi
 | Field | Meaning |
 |---|---|
 | `Id` | Unique identifier |
-| `Title` | Short request title |
+| `Title` | Short request title (up to 200 characters) |
 | `Description` | Request details |
 | `Status` | Current lifecycle state |
 | `CreatedBy` | Creator identifier |
 | `CreatedAtUtc` | Creation timestamp |
 | `UpdatedAtUtc` | Last update timestamp |
 | `SubmittedAtUtc` | Submission timestamp |
-| `DecisionAtUtc` | Approval/rejection timestamp |
-| `DecisionBy` | Reviewer identifier |
-| `DecisionComment` | Optional decision explanation |
+| Decision per approval step | Who decided, when, and the comment (required on reject); see `RequestApprovalSteps` |
+| History | Every lifecycle action in `RequestHistory`, readable at `GET /api/requests/{id}/history` |
 | `RowVersion` | SQL Server concurrency token (mandatory, [ADR-004](adr/ADR-004-optimistic-concurrency.md)); exposed as the `ETag` |
 
 The current starter has a `BusinessRequest` entity and `RequestStatus` enum; the table above describes a fuller proposed model, and not all fields exist in the starter yet.
@@ -172,7 +171,8 @@ Rules:
 | PUT | `/api/requests/{id}` | Update a draft (creator only) | Done (Phase 1, B1) |
 | POST | `/api/requests/{id}/submit` | Submit for approval; routed one level up the hierarchy | Done (Phase 1, B1) |
 | POST | `/api/requests/{id}/approve` | Approve the current step (holder of its position, not the creator) | Done (Phase 1, B1) |
-| POST | `/api/requests/{id}/reject` | Reject pending request | Done (Phase 1, B1) |
+| POST | `/api/requests/{id}/reject` | Reject pending request; `comment` required | Done (Phase 1, B1; comment D) |
+| GET | `/api/requests/{id}/history` | The request's timeline | Done (Phase 1, D) |
 | GET | `/api/requests/awaiting-my-approval` | Requests waiting for a position you hold | Done (Phase 1, B1) |
 | GET/POST/PUT | `/api/approval-flows`, `/api/approval-flows/{key}` | Configurable approval flows (Admin to change), versioned | Done (Phase 1, B2) |
 | GET/POST/PUT | `/api/approval-flow-rules` | Rules choosing a flow by department, type, amount, priority | Done (Phase 1, B2) |
@@ -186,7 +186,7 @@ Rules:
 5. Add submit, approve, and reject use cases/endpoints.
 6. Replace the temporary development actor ID with authenticated identity.
 7. Add authorization policies for creators and approvers.
-8. Add workflow history/audit records.
+8. ~~Add workflow history/audit records.~~ Done (Phase 1, Slice D): `RequestHistory`, decision comments.
 9. Add integration tests for HTTP status codes, persistence, and invalid transitions.
 10. Document sample requests and responses.
 

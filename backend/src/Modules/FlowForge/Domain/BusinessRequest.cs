@@ -4,7 +4,12 @@ namespace ForgeSuite.Modules.FlowForge.Domain;
 
 public sealed class BusinessRequest
 {
+    /// <summary>One limit for the DTOs, the database and the tests (ISSUE-005: the docs said 200, the code said 160).</summary>
+    public const int TitleMaxLength = 200;
+    public const int DescriptionMaxLength = 4000;
+
     private readonly List<RequestApprovalStep> _approvalSteps = [];
+    private readonly List<RequestHistoryEntry> _history = [];
 
     private BusinessRequest()
     {
@@ -25,6 +30,7 @@ public sealed class BusinessRequest
         Apply(raisedFrom);
         CreatedAtUtc = clock.GetUtcNow();
         UpdatedAtUtc = CreatedAtUtc;
+        Record(RequestAction.Created, fromStatus: null, createdBy, CreatedAtUtc);
     }
 
     public Guid Id { get; private set; }
@@ -51,7 +57,16 @@ public sealed class BusinessRequest
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
+    /// <summary>When it entered approval; null for drafts (and for requests submitted before Slice D).</summary>
+    public DateTimeOffset? SubmittedAtUtc { get; private set; }
+
     public IReadOnlyList<RequestApprovalStep> ApprovalSteps => _approvalSteps;
+
+    /// <summary>
+    /// Entries this instance has added. The aggregate only ever appends, so commands don't load the stored timeline;
+    /// the read side queries RequestHistory for the full story.
+    /// </summary>
+    public IReadOnlyList<RequestHistoryEntry> History => _history;
 
     public RequestApprovalStep? CurrentStep => _approvalSteps.SingleOrDefault(s => s.Status == ApprovalStepStatus.Pending);
 
@@ -64,6 +79,7 @@ public sealed class BusinessRequest
         Description = description.Trim();
         Apply(details);
         UpdatedAtUtc = clock.GetUtcNow();
+        Record(RequestAction.Updated, RequestStatus.Draft, editorId, UpdatedAtUtc);
     }
 
     /// <summary>Checked before routing, so a stranger gets 403/409 rather than routing errors.</summary>
@@ -98,17 +114,21 @@ public sealed class BusinessRequest
         ApprovalFlowVersion = approvalFlowVersion;
         Status = RequestStatus.PendingApproval;
         UpdatedAtUtc = clock.GetUtcNow();
+        SubmittedAtUtc = UpdatedAtUtc;
+        Record(RequestAction.Submitted, RequestStatus.Draft, submitterId, UpdatedAtUtc,
+            details: $"Routed by flow '{approvalFlowKey}' v{approvalFlowVersion}: {steps.Count} step(s).");
     }
 
     /// <summary>
     /// Approves the current step. <paramref name="approverPositionIds"/> are the positions the approver holds right now.
-    /// The last approved step completes the request.
+    /// The last approved step completes the request. The comment is optional.
     /// </summary>
-    public void Approve(Guid approverId, IReadOnlyCollection<int> approverPositionIds, TimeProvider clock)
+    public void Approve(Guid approverId, IReadOnlyCollection<int> approverPositionIds, string? comment, TimeProvider clock)
     {
         var step = EnsureCanDecide(approverId, approverPositionIds, "approved");
+        var text = DecisionComment.Normalize(comment, required: false);
         var now = clock.GetUtcNow();
-        step.Decide(ApprovalStepStatus.Approved, approverId, now);
+        step.Decide(ApprovalStepStatus.Approved, approverId, now, text);
 
         var next = _approvalSteps.Where(s => s.Status == ApprovalStepStatus.Waiting).MinBy(s => s.StepNumber);
         if (next is null)
@@ -117,20 +137,30 @@ public sealed class BusinessRequest
             next.Activate();
 
         UpdatedAtUtc = now;
+        Record(next is null ? RequestAction.Approved : RequestAction.StepApproved, RequestStatus.PendingApproval, approverId, now,
+            step.StepNumber, text);
     }
 
-    /// <summary>Rejects at the current step; steps that never ran become Skipped.</summary>
-    public void Reject(Guid approverId, IReadOnlyCollection<int> approverPositionIds, TimeProvider clock)
+    /// <summary>Rejects at the current step; steps that never ran become Skipped. A comment is required: say why.</summary>
+    public void Reject(Guid approverId, IReadOnlyCollection<int> approverPositionIds, string? comment, TimeProvider clock)
     {
+        // Who and when first (403/409), then the comment (400): rejecting a draft still says "not pending".
         var step = EnsureCanDecide(approverId, approverPositionIds, "rejected");
+        var text = DecisionComment.Normalize(comment, required: true);
         var now = clock.GetUtcNow();
-        step.Decide(ApprovalStepStatus.Rejected, approverId, now);
+        step.Decide(ApprovalStepStatus.Rejected, approverId, now, text);
         foreach (var waiting in _approvalSteps.Where(s => s.Status == ApprovalStepStatus.Waiting))
             waiting.Skip();
 
         Status = RequestStatus.Rejected;
         UpdatedAtUtc = now;
+        Record(RequestAction.Rejected, RequestStatus.PendingApproval, approverId, now, step.StepNumber, text);
     }
+
+    // ToStatus is always the state after the change, so it can't be passed wrongly.
+    private void Record(RequestAction action, RequestStatus? fromStatus, Guid actorId, DateTimeOffset at,
+        int? stepNumber = null, string? comment = null, string? details = null) =>
+        _history.Add(new RequestHistoryEntry(action, fromStatus, Status, actorId, at, stepNumber, comment, details));
 
     private RequestApprovalStep EnsureCanDecide(Guid approverId, IReadOnlyCollection<int> approverPositionIds, string verb)
     {

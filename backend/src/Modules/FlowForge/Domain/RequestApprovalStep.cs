@@ -48,13 +48,17 @@ public sealed class RequestApprovalStep
     public Guid? DecidedBy { get; private set; }
     public DateTimeOffset? DecidedAtUtc { get; private set; }
 
+    /// <summary>The decider's comment (required when rejecting).</summary>
+    public string? Comment { get; private set; }
+
     internal void Activate() => Status = ApprovalStepStatus.Pending;
 
-    internal void Decide(ApprovalStepStatus outcome, Guid decidedBy, DateTimeOffset at)
+    internal void Decide(ApprovalStepStatus outcome, Guid decidedBy, DateTimeOffset at, string? comment)
     {
         Status = outcome;
         DecidedBy = decidedBy;
         DecidedAtUtc = at;
+        Comment = comment;
     }
 
     internal void Skip() => Status = ApprovalStepStatus.Skipped;

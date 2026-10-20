@@ -72,8 +72,9 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `POST /api/requests` | Create a draft (`Requester` role). Optional: `requestTypeCode` (GENERAL, PURCHASE, STOCK, ACCESS), `amount`, `priority` (Low/Normal/High/Urgent), `assignmentId` (default: your primary) |
 | `PUT /api/requests/{id}` | Edit a draft (creator only). Needs `If-Match` |
 | `POST /api/requests/{id}/submit` | Submit: the first matching rule picks the approval flow (no match: the default, **one level up**); each step skips vacant positions and the creator. Same approver on two steps → one step |
-| `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator |
-| `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold |
+| `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator. Body `{ "comment": "…" }`: optional on approve, **required on reject** (`400 request.comment_required`) |
+| `GET /api/requests/{id}/history` | The request's timeline, oldest first: action, from/to status, step, actor, comment, details |
+| `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold, longest-waiting first (`submittedAtUtc`) |
 | `GET /api/requests/{id}` | Get a request, including its `approvalSteps` |
 | `GET /api/requests?page=1&pageSize=10` | Paged list: `{ items, page, pageSize, totalCount, totalPages }` |
 | `GET /api/users/me` | Your profile, roles and active assignments (primary first) |

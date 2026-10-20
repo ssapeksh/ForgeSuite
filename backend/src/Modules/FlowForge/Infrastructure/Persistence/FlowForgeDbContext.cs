@@ -9,6 +9,7 @@ public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> opti
 
     public DbSet<BusinessRequest> BusinessRequests => Set<BusinessRequest>();
     public DbSet<RequestApprovalStep> RequestApprovalSteps => Set<RequestApprovalStep>();
+    public DbSet<RequestHistoryEntry> RequestHistory => Set<RequestHistoryEntry>();
     public DbSet<RequestType> RequestTypes => Set<RequestType>();
     public DbSet<ApprovalFlow> ApprovalFlows => Set<ApprovalFlow>();
     public DbSet<ApprovalFlowStep> ApprovalFlowSteps => Set<ApprovalFlowStep>();

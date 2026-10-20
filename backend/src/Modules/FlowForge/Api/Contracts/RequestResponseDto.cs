@@ -18,6 +18,7 @@ public sealed record RequestResponseDto(
     int? ApprovalFlowVersion,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
+    DateTimeOffset? SubmittedAtUtc,
     IReadOnlyList<ApprovalStepDto> ApprovalSteps,
     // Same value as the ETag header; send it back in If-Match (ADR-004). Lists carry it per row.
     string ETag);
@@ -29,4 +30,16 @@ public sealed record ApprovalStepDto(
     ApprovalStepStatus Status,
     Guid? DecidedBy,
     DateTimeOffset? DecidedAtUtc,
-    string? Note);
+    string? Note,
+    string? Comment);
+
+/// <summary>One line of a request's timeline (GET /api/requests/{id}/history).</summary>
+public sealed record RequestHistoryEntryDto(
+    RequestAction Action,
+    RequestStatus? FromStatus,
+    RequestStatus ToStatus,
+    int? StepNumber,
+    Guid ActorId,
+    string? Comment,
+    string? Details,
+    DateTimeOffset OccurredAtUtc);

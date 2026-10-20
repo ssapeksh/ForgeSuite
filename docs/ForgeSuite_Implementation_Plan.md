@@ -35,7 +35,7 @@ flowchart TD
         F5 --> FO["Org structure ADR-009<br/>departments, positions, assignments"]
         FO --> FA["Approval engine<br/>configurable flows and rules, ADR-010"]
         FA --> F6
-        F6["RequestHistory audit records"]
+        F6["RequestHistory audit records<br/>(done, Slice D: Phase 1 complete)"]
         F6 --> F7["Integration tests<br/>201, 404, 400, 409, 403"]
         F7 --> F8["OpenAPI examples + README"]
     end

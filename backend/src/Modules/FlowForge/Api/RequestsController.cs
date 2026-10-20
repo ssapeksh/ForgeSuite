@@ -83,29 +83,40 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return await ReadAsync(id, cancellationToken);
     }
 
-    /// <summary>Approve the current step. Allowed for current holders of the step's position, never for the creator.</summary>
+    /// <summary>
+    /// Approve the current step. Allowed for current holders of the step's position, never for the creator.
+    /// Optional body: <c>{ "comment": "…" }</c>.
+    /// </summary>
     [HttpPost("{id:guid}/approve")]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
-    public async Task<RequestResponseDto> Approve(Guid id, [FromServices] DecideRequest useCase, CancellationToken cancellationToken)
+    public async Task<RequestResponseDto> Approve(
+        Guid id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DecisionDto? dto, [FromServices] DecideRequest useCase,
+        CancellationToken cancellationToken)
     {
-        await useCase.ApproveAsync(id, Request.OptionalIfMatch(), cancellationToken);
+        await useCase.ApproveAsync(id, dto?.Comment, Request.OptionalIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
-    /// <summary>Reject at the current step; later steps are marked Skipped.</summary>
+    /// <summary>
+    /// Reject at the current step; later steps are marked Skipped. Body <c>{ "comment": "…" }</c> is required
+    /// (400 request.comment_required). An empty body reaches the domain, so the answer carries that code.
+    /// </summary>
     [HttpPost("{id:guid}/reject")]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
-    public async Task<RequestResponseDto> Reject(Guid id, [FromServices] DecideRequest useCase, CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<RequestResponseDto> Reject(
+        Guid id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DecisionDto? dto, [FromServices] DecideRequest useCase,
+        CancellationToken cancellationToken)
     {
-        await useCase.RejectAsync(id, Request.OptionalIfMatch(), cancellationToken);
+        await useCase.RejectAsync(id, dto?.Comment, Request.OptionalIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -116,6 +127,22 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     {
         var dto = await Project(dbContext.BusinessRequests.Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
         return dto is null ? NotFound() : WithETag(dto);
+    }
+
+    /// <summary>The request's timeline, oldest first: who did what, when, and why (comments).</summary>
+    [HttpGet("{id:guid}/history")]
+    [ProducesResponseType(typeof(IReadOnlyList<RequestHistoryEntryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<RequestHistoryEntryDto>>> History(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await dbContext.BusinessRequests.AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+
+        return await dbContext.RequestHistory.AsNoTracking()
+            .Where(x => x.BusinessRequestId == id)
+            .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
+            .Select(x => new RequestHistoryEntryDto(x.Action, x.FromStatus, x.ToStatus, x.StepNumber, x.ActorId, x.Comment, x.Details, x.OccurredAtUtc))
+            .ToListAsync(cancellationToken);
     }
 
     [HttpGet]
@@ -134,7 +161,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
             .ToPagedResultAsync(page, pageSize, cancellationToken);
     }
 
-    /// <summary>Requests whose current step is waiting for a position you hold (oldest first). Never your own.</summary>
+    /// <summary>Requests whose current step is waiting for a position you hold, longest-waiting first. Never your own.</summary>
     [HttpGet("awaiting-my-approval")]
     [ProducesResponseType(typeof(PagedResult<RequestResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -152,7 +179,8 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return await Project(dbContext.BusinessRequests
                 .Where(x => x.Status == RequestStatus.PendingApproval && x.CreatedBy != me)
                 .Where(x => x.ApprovalSteps.Any(s => s.Status == ApprovalStepStatus.Pending && myPositions.Contains(s.ApproverPositionId)))
-                .OrderBy(x => x.UpdatedAtUtc)
+                // Submitted before Slice D: no SubmittedAtUtc, so fall back to the last change.
+                .OrderBy(x => x.SubmittedAtUtc ?? x.UpdatedAtUtc)
                 .ThenBy(x => x.Id))
             .ToPagedResultAsync(page, pageSize, cancellationToken);
     }
@@ -180,9 +208,9 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
             x.Id, x.Title, x.Description, x.Status,
             dbContext.RequestTypes.Where(t => t.Id == x.RequestTypeId).Select(t => t.Code).Single(),
             x.Amount, currency, x.Priority, x.CreatedBy, x.RaisedFromAssignmentId, x.DepartmentId, x.ApprovalFlowKey, x.ApprovalFlowVersion,
-            x.CreatedAtUtc, x.UpdatedAtUtc,
+            x.CreatedAtUtc, x.UpdatedAtUtc, x.SubmittedAtUtc,
             x.ApprovalSteps.OrderBy(s => s.StepNumber)
-                .Select(s => new ApprovalStepDto(s.StepNumber, s.Name, s.ApproverPositionId, s.Status, s.DecidedBy, s.DecidedAtUtc, s.Note))
+                .Select(s => new ApprovalStepDto(s.StepNumber, s.Name, s.ApproverPositionId, s.Status, s.DecidedBy, s.DecidedAtUtc, s.Note, s.Comment))
                 .ToList(),
             // Formatting runs client-side on the fetched rowversion (EF allows that in the final projection).
             EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName))));
