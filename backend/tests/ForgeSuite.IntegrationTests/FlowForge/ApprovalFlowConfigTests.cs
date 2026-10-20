@@ -123,12 +123,12 @@ public sealed class ApprovalFlowConfigTests(ForgeSuiteApiFactory factory)
         await org.PersonAsync("carol", org.Manager);
         var alice = org.ClientFor(await org.PersonAsync("alice", org.Engineer));
         var key = $"editable-{org.Suffix}";
-        await CreateFlowAsync(org, key, ReportingLine("Manager approval", 1));
+        var v1 = await CreateFlowAsync(org, key, ReportingLine("Manager approval", 1));
         await CreateRuleAsync(org, key, departmentId: org.DepartmentId);
         var before = await SubmitAsync(alice, new { title = "Before", description = "Submitted under v1" });
 
-        var v2 = await OkAsync<ApprovalFlowDto>(org.Admin.PutAsJsonAsync($"/api/approval-flows/{key}",
-            new { name = "Senior approval", steps = new[] { UpToRank("Senior approval", 30) } }));
+        var v2 = await OkAsync<ApprovalFlowDto>(org.Admin.PutAsync($"/api/approval-flows/{key}",
+            new { name = "Senior approval", steps = new[] { UpToRank("Senior approval", 30) } }, v1.ETag));
         var after = await SubmitAsync(alice, new { title = "After", description = "Submitted under v2" });
 
         Assert.Equal(2, v2.Version);
@@ -207,8 +207,9 @@ public sealed class ApprovalFlowConfigTests(ForgeSuiteApiFactory factory)
         var later = await CreateRuleAsync(org, key, departmentId: org.DepartmentId);
         var earlier = await CreateRuleAsync(org, key, departmentId: org.DepartmentId, requestTypeCode: "access");
 
-        var updated = await OkAsync<ApprovalFlowRuleDto>(org.Admin.PutAsJsonAsync($"/api/approval-flow-rules/{earlier.Id}",
-            new { name = "Access requests first", evaluationOrder = later.EvaluationOrder - 500, flowKey = key, departmentId = org.DepartmentId, requestTypeCode = "ACCESS" }));
+        var updated = await OkAsync<ApprovalFlowRuleDto>(org.Admin.PutAsync($"/api/approval-flow-rules/{earlier.Id}",
+            new { name = "Access requests first", evaluationOrder = later.EvaluationOrder - 500, flowKey = key, departmentId = org.DepartmentId, requestTypeCode = "ACCESS" },
+            earlier.ETag));
         var rules = (await org.Admin.GetFromJsonAsync<List<ApprovalFlowRuleDto>>("/api/approval-flow-rules", Json))!;
 
         Assert.Equal(("Access requests first", "ACCESS"), (updated.Name, updated.RequestTypeCode));
@@ -217,7 +218,7 @@ public sealed class ApprovalFlowConfigTests(ForgeSuiteApiFactory factory)
         Assert.Equal(rules.Select(r => r.EvaluationOrder).Order(), rules.Select(r => r.EvaluationOrder));
     }
 
-    private static Task CreateFlowAsync(TestOrganization org, string key, params object[] steps) =>
+    private static Task<ApprovalFlowDto> CreateFlowAsync(TestOrganization org, string key, params object[] steps) =>
         CreatedAsync<ApprovalFlowDto>(org.Admin.PostAsJsonAsync("/api/approval-flows", new { key, name = $"Flow {key}", steps }));
 
     private static Task<ApprovalFlowRuleDto> CreateRuleAsync(TestOrganization org, string flowKey, int? departmentId = null,

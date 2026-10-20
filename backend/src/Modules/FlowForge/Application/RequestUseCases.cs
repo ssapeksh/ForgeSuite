@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.Contracts.Organization;
@@ -31,11 +32,13 @@ public sealed class CreateRequest(IBusinessRequestStore store, ICurrentUser curr
     }
 }
 
+/// <summary>Edits need the caller's If-Match (ADR-004): two tabs editing one draft must not silently overwrite each other.</summary>
 public sealed class UpdateDraft(IBusinessRequestStore store, ICurrentUser currentUser, TimeProvider clock)
 {
-    public async Task<BusinessRequest> HandleAsync(Guid id, RequestInput input, CancellationToken cancellationToken)
+    public async Task<BusinessRequest> HandleAsync(Guid id, RequestInput input, IfMatch ifMatch, CancellationToken cancellationToken)
     {
         var request = await store.RequireAsync(id, cancellationToken);
+        store.EnsureVersion(request, ifMatch);
         var me = await currentUser.GetUserIdAsync(cancellationToken);
 
         request.UpdateDraft(me, input.Title, input.Description, await store.ToDetailsAsync(input, cancellationToken), clock);
@@ -48,9 +51,10 @@ public sealed class SubmitRequest(
     IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory,
     ApprovalFlowSelector flowSelector, ApprovalRouter router, TimeProvider clock)
 {
-    public async Task<BusinessRequest> HandleAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<BusinessRequest> HandleAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
         var request = await store.RequireAsync(id, cancellationToken);
+        store.EnsureVersion(request, ifMatch);
         var me = await currentUser.GetUserIdAsync(cancellationToken);
         request.EnsureSubmittableBy(me);
 
@@ -80,18 +84,23 @@ public sealed class SubmitRequest(
     }
 }
 
+/// <summary>
+/// Approve or reject. If-Match is optional here: the state machine already refuses a decided request, and two
+/// decisions racing each other are caught by the request's rowversion when saving (409 concurrency.conflict).
+/// </summary>
 public sealed class DecideRequest(IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, TimeProvider clock)
 {
-    public Task<BusinessRequest> ApproveAsync(Guid id, CancellationToken cancellationToken) =>
-        DecideAsync(id, (request, me, positions) => request.Approve(me, positions, clock), cancellationToken);
+    public Task<BusinessRequest> ApproveAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken) =>
+        DecideAsync(id, ifMatch, (request, me, positions) => request.Approve(me, positions, clock), cancellationToken);
 
-    public Task<BusinessRequest> RejectAsync(Guid id, CancellationToken cancellationToken) =>
-        DecideAsync(id, (request, me, positions) => request.Reject(me, positions, clock), cancellationToken);
+    public Task<BusinessRequest> RejectAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken) =>
+        DecideAsync(id, ifMatch, (request, me, positions) => request.Reject(me, positions, clock), cancellationToken);
 
     private async Task<BusinessRequest> DecideAsync(
-        Guid id, Action<BusinessRequest, Guid, IReadOnlyCollection<int>> decide, CancellationToken cancellationToken)
+        Guid id, IfMatch? ifMatch, Action<BusinessRequest, Guid, IReadOnlyCollection<int>> decide, CancellationToken cancellationToken)
     {
         var request = await store.RequireAsync(id, cancellationToken);
+        store.EnsureVersion(request, ifMatch);
         var me = await currentUser.GetUserIdAsync(cancellationToken);
 
         // Holders are checked now, not at submit, so a manager who started after submit can decide.

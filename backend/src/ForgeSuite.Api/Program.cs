@@ -14,7 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404
+builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404/400/412/428
+builder.Services.AddExceptionHandler<PersistenceExceptionHandler>(); // races caught at SaveChanges → 409 (ADR-004)
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
@@ -46,7 +47,8 @@ builder.Services
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+    // ETag must be exposed explicitly or browser code can't read it (and so can't send If-Match back, ADR-004).
+    options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("ETag")));
 
 var app = builder.Build();
 

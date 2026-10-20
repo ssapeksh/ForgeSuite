@@ -62,7 +62,7 @@ Each kind has its own `IApproverResolver` class, and adding a kind means adding 
 
 - Approval routing can be changed at runtime by admins and is fully explainable afterwards: flow key, version and per-step notes.
 - Rules can overlap, and only the first match counts. The rules list is returned in evaluation order, but there is **no overlap warning** yet (known gap).
-- Two admins editing the same flow at the same moment: the unique (`Key`, `Version`) index makes the second save fail. It fails with a 500 for now; Slice C (ADR-004) turns concurrent edits into proper 409/412 responses.
+- Two admins editing the same flow at the same moment: only one new version is created. Since Slice C ([ADR-004](ADR-004-optimistic-concurrency.md)) the loser gets 412 (stale `If-Match`) or 409 (a race caught at save), no longer a 500.
 - A `FixedPosition` that is deactivated *after* a flow is saved is treated as vacant at submit, so routing goes up from it. Admins see this in the step note.
 - Submit now reads rules and flows: one query per rule check plus the existing directory walks. That's fine for tens of rules. Cache the rules if that grows.
 - The step-kind mapping lives in two places: the domain (`ApprovalFlowStep.Rule`) and the API DTO. A new kind touches both, plus one resolver class.

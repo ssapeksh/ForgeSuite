@@ -21,3 +21,9 @@ public sealed class DomainValidationException(string code, string message) : Dom
 
 /// <summary>The thing being acted on doesn't exist (HTTP 404).</summary>
 public sealed class DomainNotFoundException(string code, string message) : DomainException(code, message);
+
+/// <summary>The caller's If-Match no longer matches: someone changed it since they read it (HTTP 412, ADR-004).</summary>
+public sealed class DomainPreconditionFailedException(string code, string message) : DomainException(code, message);
+
+/// <summary>This change needs an If-Match header, so it can't silently overwrite a newer version (HTTP 428, ADR-004).</summary>
+public sealed class DomainPreconditionRequiredException(string code, string message) : DomainException(code, message);

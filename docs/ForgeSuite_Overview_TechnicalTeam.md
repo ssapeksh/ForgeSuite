@@ -74,7 +74,7 @@ ForgeSuite/
 - Return DTOs only, never EF entities.
 - Errors are always `ProblemDetails`. Validation errors use `ValidationProblemDetails`.
 - Pagination: `?page=1&pageSize=20`, with a maximum `pageSize` of 100. The response is `{ items, page, pageSize, totalCount }`.
-- Concurrency: return the `ETag` (RowVersion) on GET and require `If-Match` on mutations. A mismatch returns `409`.
+- Concurrency ([ADR-004](adr/ADR-004-optimistic-concurrency.md)): return the `ETag` (RowVersion) on GET and responses to changes; require `If-Match` on edits (`PUT`), accept it on actions. A stale `If-Match` returns `412`, a missing required one `428`, and a race caught when saving `409`.
 - Idempotency: stock commands require an `Idempotency-Key` header.
 
 ### Status codes
@@ -85,7 +85,9 @@ ForgeSuite/
 | 400 | Validation failure |
 | 401 / 403 | Not authenticated / not permitted |
 | 404 | Missing, or not visible to the caller |
-| 409 | Invalid state transition or concurrency conflict |
+| 409 | Invalid state transition, or a concurrency race caught when saving |
+| 412 | `If-Match` no longer matches (someone changed it since you read it) |
+| 428 | `If-Match` required but missing |
 | 422 | Idempotency key reused with a different payload |
 | 429 | Rate limit exceeded |
 

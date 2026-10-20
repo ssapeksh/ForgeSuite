@@ -132,7 +132,7 @@ Infrastructure ──┼──► Application ──► Domain
 | 2 | **Clean Architecture: Application layer** | ✅ **Fixed** (Phase 1 O1/B1): use-case classes and store ports | — | — |
 | 3 | **Explicit domain errors** | ✅ **Fixed** (Phase 1 O1/B1): `DomainRuleViolation/Forbidden/NotFound/ValidationException` → 409/403/404/400 ProblemDetails with a `code` | — | — |
 | 4 | **Testable time** | Domain calls `DateTimeOffset.UtcNow` directly | Time-based logic (SLA, expiry) can't be tested deterministically | Inject `TimeProvider` (Phase 1, required before IncidentHub) |
-| 5 | **Optimistic concurrency** | No `RowVersion` on `BusinessRequest` | Two approvers can overwrite each other | RowVersion + `If-Match` → 409 (Phase 1, ADR-004) |
+| 5 | **Optimistic concurrency** | ✅ **Fixed** (Phase 1 C, [ADR-004](adr/ADR-004-optimistic-concurrency.md)): `rowversion` on requests, flows and rules; `ETag` on reads, `If-Match` on writes → 412 stale / 428 missing / 409 race at save | — | — |
 | 6 | **Auditability** | No history table; no `DecisionBy` / `DecisionAtUtc` | Can't answer "who approved this and when" | `RequestHistory` + decision fields (Phase 1) |
 | 7 | **DRY validation** | DataAnnotations *and* manual trimming checks in the controller | Rules can drift apart | One validation approach decided in Phase 0/1 |
 | 8 | **Observability** | Default console logging only; no structured log sink, metrics or tracing | Hard to diagnose problems outside the IDE | Structured logging + OpenTelemetry (Phase 7, basics in Phase 1) |
@@ -169,7 +169,7 @@ Infrastructure ──┼──► Application ──► Domain
 | **Health endpoints (liveness/readiness)** | `/health/live` (no dependencies), `/health/ready` (database) | ✅ Followed |
 | **API versioning** | Not defined | ❌ Missing |
 | **Idempotency-Key header** | ADR-005 | 🗓️ Planned |
-| **Optimistic concurrency (ETag / If-Match)** | ADR-004 | 🗓️ Planned |
+| **Optimistic concurrency (ETag / If-Match)** | ADR-004 | ✅ Done (Phase 1 C) |
 
 ### 4.2 .NET and C# code
 
@@ -266,7 +266,7 @@ Fix these before or during Phase 1. They affect correctness or security, not jus
 
 1. **Write ADR-001 and add authentication.** Remove the hard-coded actor ID and add Creator/Approver policies.
 2. ~~**Map domain rule violations to 409.**~~ Done in Phase 1 (O1/B1).
-3. **Add `RowVersion` to `BusinessRequest`.** This prevents lost updates when two approvers act at once.
+3. ~~**Add `RowVersion` to `BusinessRequest`.**~~ Done in Phase 1 (C, ADR-004), plus ETag/If-Match.
 4. ~~**Introduce the Application layer**~~ Done in Phase 1 (O1/B1).
 5. **Inject `TimeProvider`** before any time-based logic (needed for IncidentHub SLA).
 6. **Run the test suite and the migration locally**, then let CI keep them green.

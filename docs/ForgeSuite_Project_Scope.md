@@ -134,7 +134,7 @@ Manage business requests through a controlled approval lifecycle. This is the fi
 | `DecisionAtUtc` | Approval/rejection timestamp |
 | `DecisionBy` | Reviewer identifier |
 | `DecisionComment` | Optional decision explanation |
-| `RowVersion` | Optional SQL Server concurrency token |
+| `RowVersion` | SQL Server concurrency token (mandatory, [ADR-004](adr/ADR-004-optimistic-concurrency.md)); exposed as the `ETag` |
 
 The current starter has a `BusinessRequest` entity and `RequestStatus` enum; the table above describes a fuller proposed model, and not all fields exist in the starter yet.
 

@@ -1,3 +1,5 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
+using ForgeSuite.BuildingBlocks.Http;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.BuildingBlocks.Persistence;
@@ -17,7 +19,8 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 
 /// <summary>
 /// Thin HTTP layer: commands go through the Application use cases (domain rules → 403/404/409 ProblemDetails);
-/// reads are direct read-only projections ("CQRS-lite").
+/// reads are direct read-only projections ("CQRS-lite"). Single-request responses carry an ETag; PUT needs it back in
+/// If-Match, the actions accept it (ADR-004).
 /// </summary>
 [ApiController]
 [Route("api/requests")]
@@ -42,7 +45,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return CreatedAtAction(nameof(GetById), new { id = request.Id }, await ReadAsync(request.Id, cancellationToken));
     }
 
-    /// <summary>Edit a draft. Only its creator; only while it's a draft.</summary>
+    /// <summary>Edit a draft. Only its creator; only while it's a draft. Needs If-Match (428 without, 412 when stale).</summary>
     [HttpPut("{id:guid}")]
     [Authorize(Roles = Roles.Requester)]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
@@ -50,6 +53,8 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
     public async Task<ActionResult<RequestResponseDto>> Update(
         Guid id, [FromBody] UpdateRequestDto dto, [FromServices] UpdateDraft useCase, CancellationToken cancellationToken)
     {
@@ -57,7 +62,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
             return ValidationProblem(ModelState);
 
         await useCase.HandleAsync(id, new RequestInput(dto.Title, dto.Description, dto.RequestTypeCode, dto.Amount, dto.Priority),
-            cancellationToken);
+            Request.RequiredIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -71,9 +76,10 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
     public async Task<RequestResponseDto> Submit(Guid id, [FromServices] SubmitRequest useCase, CancellationToken cancellationToken)
     {
-        await useCase.HandleAsync(id, cancellationToken);
+        await useCase.HandleAsync(id, Request.OptionalIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -83,9 +89,10 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
     public async Task<RequestResponseDto> Approve(Guid id, [FromServices] DecideRequest useCase, CancellationToken cancellationToken)
     {
-        await useCase.ApproveAsync(id, cancellationToken);
+        await useCase.ApproveAsync(id, Request.OptionalIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -95,9 +102,10 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
     public async Task<RequestResponseDto> Reject(Guid id, [FromServices] DecideRequest useCase, CancellationToken cancellationToken)
     {
-        await useCase.RejectAsync(id, cancellationToken);
+        await useCase.RejectAsync(id, Request.OptionalIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -107,7 +115,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     public async Task<ActionResult<RequestResponseDto>> GetById(Guid id, CancellationToken cancellationToken)
     {
         var dto = await Project(dbContext.BusinessRequests.Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
-        return dto is null ? NotFound() : dto;
+        return dto is null ? NotFound() : WithETag(dto);
     }
 
     [HttpGet]
@@ -155,8 +163,15 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return ValidationProblem(ModelState);
     }
 
+    /// <summary>The request as it is now, with its new ETag also in the response header.</summary>
     private async Task<RequestResponseDto> ReadAsync(Guid id, CancellationToken cancellationToken) =>
-        await Project(dbContext.BusinessRequests.Where(x => x.Id == id)).SingleAsync(cancellationToken);
+        WithETag(await Project(dbContext.BusinessRequests.Where(x => x.Id == id)).SingleAsync(cancellationToken));
+
+    private RequestResponseDto WithETag(RequestResponseDto dto)
+    {
+        Response.SetETag(dto.ETag);
+        return dto;
+    }
 
     private IQueryable<RequestResponseDto> Project(IQueryable<BusinessRequest> query)
     {
@@ -168,7 +183,9 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
             x.CreatedAtUtc, x.UpdatedAtUtc,
             x.ApprovalSteps.OrderBy(s => s.StepNumber)
                 .Select(s => new ApprovalStepDto(s.StepNumber, s.Name, s.ApproverPositionId, s.Status, s.DecidedBy, s.DecidedAtUtc, s.Note))
-                .ToList()));
+                .ToList(),
+            // Formatting runs client-side on the fetched rowversion (EF allows that in the final projection).
+            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName))));
     }
 }
 

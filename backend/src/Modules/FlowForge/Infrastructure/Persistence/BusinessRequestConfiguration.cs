@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.FlowForge.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -10,6 +11,9 @@ internal sealed class BusinessRequestConfiguration : IEntityTypeConfiguration<Bu
     {
         request.ToTable("BusinessRequests", t => t.HasCheckConstraint("CK_BusinessRequests_Amount", "[Amount] IS NULL OR [Amount] >= 0"));
         request.HasKey(x => x.Id);
+        // One version for the whole aggregate: every change to the request or its steps also updates this row
+        // (UpdatedAtUtc), so two decisions racing on the same request can't both be saved (ADR-004).
+        request.HasRowVersion();
         request.Property(x => x.Title).HasMaxLength(160).IsRequired();
         request.Property(x => x.Description).HasMaxLength(4000).IsRequired();
         request.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
