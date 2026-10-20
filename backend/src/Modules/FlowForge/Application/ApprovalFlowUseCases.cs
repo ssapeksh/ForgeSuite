@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.Contracts.Organization;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -21,14 +22,18 @@ public sealed class CreateApprovalFlow(IApprovalFlowStore store, IOrganizationDi
     }
 }
 
-public sealed record UpdateApprovalFlowCommand(string Key, string Name, IReadOnlyList<ApprovalStepDefinition> Steps);
+public sealed record UpdateApprovalFlowCommand(string Key, string Name, IReadOnlyList<ApprovalStepDefinition> Steps, IfMatch IfMatch);
 
-/// <summary>Adds the next version of a flow. Requests already submitted keep the steps they were given.</summary>
+/// <summary>
+/// Adds the next version of a flow. Requests already submitted keep the steps they were given. Needs If-Match on the
+/// current version, so an admin can't build version N+1 on top of a version someone else already replaced (ADR-004).
+/// </summary>
 public sealed class UpdateApprovalFlow(IApprovalFlowStore store, IOrganizationDirectory directory, TimeProvider clock)
 {
     public async Task<ApprovalFlow> HandleAsync(UpdateApprovalFlowCommand command, CancellationToken cancellationToken)
     {
         var current = await store.RequireFlowAsync(command.Key, cancellationToken);
+        store.EnsureVersion(current, command.IfMatch);
         await directory.EnsureFixedPositionsUsableAsync(command.Steps, cancellationToken);
 
         var next = current.CreateNextVersion(command.Name, command.Steps, clock);
@@ -40,9 +45,10 @@ public sealed class UpdateApprovalFlow(IApprovalFlowStore store, IOrganizationDi
 
 public sealed class DeactivateApprovalFlow(IApprovalFlowStore store)
 {
-    public async Task<ApprovalFlow> HandleAsync(string key, CancellationToken cancellationToken)
+    public async Task<ApprovalFlow> HandleAsync(string key, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
         var flow = await store.RequireFlowAsync(key, cancellationToken);
+        store.EnsureVersion(flow, ifMatch);
         flow.Deactivate(usedByActiveRules: await store.HasActiveRulesForFlowAsync(flow.Key, cancellationToken));
         await store.SaveChangesAsync(cancellationToken);
         return flow;
@@ -71,9 +77,10 @@ public sealed class CreateApprovalFlowRule(
 public sealed class UpdateApprovalFlowRule(
     IApprovalFlowStore store, IBusinessRequestStore requests, IOrganizationDirectory directory)
 {
-    public async Task<ApprovalFlowRule> HandleAsync(int id, ApprovalFlowRuleInput input, CancellationToken cancellationToken)
+    public async Task<ApprovalFlowRule> HandleAsync(int id, ApprovalFlowRuleInput input, IfMatch ifMatch, CancellationToken cancellationToken)
     {
         var rule = await store.RequireRuleAsync(id, cancellationToken);
+        store.EnsureVersion(rule, ifMatch);
         var conditions = await ApprovalFlowRuleChecks.ToConditionsAsync(input, store, requests, directory, cancellationToken);
         rule.Update(input.Name, input.EvaluationOrder, input.FlowKey, conditions);
         await ApprovalFlowRuleChecks.EnsureOrderFreeAsync(store, rule.EvaluationOrder, rule.Id, cancellationToken);
@@ -85,9 +92,10 @@ public sealed class UpdateApprovalFlowRule(
 
 public sealed class DeactivateApprovalFlowRule(IApprovalFlowStore store)
 {
-    public async Task<ApprovalFlowRule> HandleAsync(int id, CancellationToken cancellationToken)
+    public async Task<ApprovalFlowRule> HandleAsync(int id, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
         var rule = await store.RequireRuleAsync(id, cancellationToken);
+        store.EnsureVersion(rule, ifMatch);
         rule.Deactivate();
         await store.SaveChangesAsync(cancellationToken);
         return rule;

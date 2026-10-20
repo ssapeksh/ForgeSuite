@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.FlowForge.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,6 +14,8 @@ internal sealed class ApprovalFlowConfiguration : IEntityTypeConfiguration<Appro
     {
         flow.ToTable("ApprovalFlows");
         flow.HasKey(x => x.Id);
+        // Creating version N+1 updates row N (IsCurrent = 0), so two admins racing can't both succeed (ADR-004).
+        flow.HasRowVersion();
         flow.Property(x => x.Key).HasMaxLength(ApprovalFlow.MaxKeyLength).IsRequired();
         flow.Property(x => x.Name).HasMaxLength(ApprovalFlow.MaxNameLength).IsRequired();
         flow.Property(x => x.CreatedAtUtc).IsRequired();
@@ -80,6 +83,7 @@ internal sealed class ApprovalFlowRuleConfiguration : IEntityTypeConfiguration<A
             t.HasCheckConstraint("CK_ApprovalFlowRules_EvaluationOrder", "[EvaluationOrder] >= 1");
         });
         rule.HasKey(x => x.Id);
+        rule.HasRowVersion();
         rule.Property(x => x.Name).HasMaxLength(ApprovalFlowRule.MaxNameLength).IsRequired();
         rule.Property(x => x.FlowKey).HasMaxLength(ApprovalFlow.MaxKeyLength).IsRequired();
         rule.Property(x => x.MinAmount).HasPrecision(18, 2);

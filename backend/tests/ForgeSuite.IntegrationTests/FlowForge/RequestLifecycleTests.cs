@@ -131,13 +131,13 @@ public sealed class RequestLifecycleTests(ForgeSuiteApiFactory factory)
         var draft = await CreateAsync(alice, new { title = "Laptop", description = "Developer laptop" });
         var update = new { title = "Laptop (16 GB)", description = "Developer laptop, 16 GB RAM", priority = "Urgent" };
 
-        var updated = await OkAsync(alice.PutAsJsonAsync($"/api/requests/{draft.Id}", update));
+        var updated = await OkAsync(alice.PutAsync($"/api/requests/{draft.Id}", update, draft.ETag));
         Assert.Equal(("Laptop (16 GB)", RequestPriority.Urgent), (updated.Title, updated.Priority));
 
-        await AssertProblemAsync(bob.PutAsJsonAsync($"/api/requests/{draft.Id}", update), HttpStatusCode.Forbidden, "request.not_creator");
+        await AssertProblemAsync(bob.PutAsync($"/api/requests/{draft.Id}", update, updated.ETag), HttpStatusCode.Forbidden, "request.not_creator");
 
-        await OkAsync(alice.PostAsync($"/api/requests/{draft.Id}/submit", null));
-        await AssertProblemAsync(alice.PutAsJsonAsync($"/api/requests/{draft.Id}", update), HttpStatusCode.Conflict, "request.not_draft");
+        var submitted = await OkAsync(alice.PostAsync($"/api/requests/{draft.Id}/submit", null));
+        await AssertProblemAsync(alice.PutAsync($"/api/requests/{draft.Id}", update, submitted.ETag), HttpStatusCode.Conflict, "request.not_draft");
     }
 
     /// <summary>

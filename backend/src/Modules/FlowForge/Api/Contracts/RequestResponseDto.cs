@@ -18,7 +18,9 @@ public sealed record RequestResponseDto(
     int? ApprovalFlowVersion,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    IReadOnlyList<ApprovalStepDto> ApprovalSteps);
+    IReadOnlyList<ApprovalStepDto> ApprovalSteps,
+    // Same value as the ETag header; send it back in If-Match (ADR-004). Lists carry it per row.
+    string ETag);
 
 public sealed record ApprovalStepDto(
     int StepNumber,

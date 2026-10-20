@@ -167,7 +167,7 @@ stateDiagram-v2
 
     note right of PendingApproval
         Any other transition returns 409 Conflict.
-        A RowVersion mismatch returns 409.
+        A stale If-Match returns 412; a race at save returns 409 (ADR-004).
         Every transition writes a RequestHistory row.
     end note
 ```
@@ -323,7 +323,7 @@ gantt
 | DbContext / migrations strategy | Phase 0 | ADR-003 |
 | LocalDB vs. CI / Docker | Phase 0 | ADR-007, Testcontainers |
 | Pagination envelope and cap | Phase 0 | BuildingBlocks `PagedResult` |
-| RowVersion "optional" contradicts §10 | Phase 1 | Mandatory RowVersion, ADR-004 |
+| RowVersion "optional" contradicts §10 | Phase 1 | Mandatory RowVersion, ADR-004 (done in Slice C) |
 | Missing consume endpoint, adjustments, reorder threshold | Phase 2 | S1, S3, S5 |
 | Reservation expiry has no owner | Phase 2 | Expiry hosted service |
 | Idempotency mechanism undefined | Phase 2 | ADR-005 |

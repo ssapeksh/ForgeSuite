@@ -65,7 +65,7 @@ flowchart LR
 | 001 | Identity: JWT bearer with Creator / Approver / Admin roles; creators cannot approve their own requests | To be finalized in Phase 0 |
 | 002 | Module layout: folders per module plus architecture tests, splitting into projects later if needed | To be finalized in Phase 0 |
 | 003 | One DbContext and SQL schema per module, each with its own migrations history | To be finalized in Phase 0 |
-| 004 | Optimistic concurrency via RowVersion; conflicts return 409 | Planned |
+| 004 | Optimistic concurrency via RowVersion, ETag and If-Match; stale 412, race 409 | Accepted |
 | 005 | `Idempotency-Key` header for stock commands, with stored response replay | Planned |
 | 006 | API key format `prefix_keyId_secret`, stored as HMAC-SHA256 with a server-side pepper | Planned |
 | 007 | Integration tests on SQL Server via Testcontainers | To be finalized in Phase 0 |

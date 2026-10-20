@@ -1,4 +1,7 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
+using ForgeSuite.BuildingBlocks.Http;
 using ForgeSuite.BuildingBlocks.Identity;
+using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Application;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -38,7 +41,7 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
     public async Task<ActionResult<ApprovalFlowRuleDto>> GetById(int id, CancellationToken cancellationToken)
     {
         var rule = await Project(dbContext.ApprovalFlowRules.AsNoTracking().Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
-        return rule is null ? NotFound() : rule;
+        return rule is null ? NotFound() : WithETag(rule);
     }
 
     [HttpPost]
@@ -53,16 +56,19 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
         return CreatedAtAction(nameof(GetById), new { id = rule.Id }, await ReadAsync(rule.Id, cancellationToken));
     }
 
+    /// <summary>Replace a rule. Needs If-Match (428 without, 412 when stale).</summary>
     [HttpPut("{id:int}")]
     [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(ApprovalFlowRuleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
     public async Task<ApprovalFlowRuleDto> Update(
         int id, ApprovalFlowRuleInputDto dto, [FromServices] UpdateApprovalFlowRule useCase, CancellationToken cancellationToken)
     {
-        await useCase.HandleAsync(id, ToInput(dto), cancellationToken);
+        await useCase.HandleAsync(id, ToInput(dto), Request.RequiredIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -70,9 +76,10 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
     [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(ApprovalFlowRuleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
     public async Task<ApprovalFlowRuleDto> Deactivate(int id, [FromServices] DeactivateApprovalFlowRule useCase, CancellationToken cancellationToken)
     {
-        await useCase.HandleAsync(id, cancellationToken);
+        await useCase.HandleAsync(id, Request.OptionalIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
 
@@ -80,7 +87,13 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
         new(dto.Name, dto.EvaluationOrder, dto.FlowKey, dto.DepartmentId, dto.RequestTypeCode, dto.MinAmount, dto.MaxAmount, dto.Priority);
 
     private async Task<ApprovalFlowRuleDto> ReadAsync(int id, CancellationToken cancellationToken) =>
-        await Project(dbContext.ApprovalFlowRules.AsNoTracking().Where(x => x.Id == id)).SingleAsync(cancellationToken);
+        WithETag(await Project(dbContext.ApprovalFlowRules.AsNoTracking().Where(x => x.Id == id)).SingleAsync(cancellationToken));
+
+    private ApprovalFlowRuleDto WithETag(ApprovalFlowRuleDto dto)
+    {
+        Response.SetETag(dto.ETag);
+        return dto;
+    }
 
     private IQueryable<ApprovalFlowRuleDto> Project(IQueryable<ApprovalFlowRule> query)
     {
@@ -88,6 +101,7 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
         return query.Select(x => new ApprovalFlowRuleDto(
             x.Id, x.Name, x.EvaluationOrder, x.FlowKey, x.DepartmentId,
             dbContext.RequestTypes.Where(t => t.Id == x.RequestTypeId).Select(t => t.Code).SingleOrDefault(),
-            x.MinAmount, x.MaxAmount, currency, x.Priority, x.IsActive));
+            x.MinAmount, x.MaxAmount, currency, x.Priority, x.IsActive,
+            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName))));
     }
 }

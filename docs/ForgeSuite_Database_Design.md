@@ -14,7 +14,7 @@ Related: [Engineering Guide](ForgeSuite_Overview_TechnicalTeam.md) · [Implement
 | 2 | **No foreign keys across schemas.** Cross-module references are plain ID columns, checked by the application through contracts | Keeps modules independently deployable |
 | 3 | **Master data lives in tables; lifecycle states live in C# enums** stored as strings | Admins can add a warehouse without a deploy. Adding a *status* changes behavior, so it needs code |
 | 4 | **No hard deletes.** Masters have `IsActive`; transactions and history are append-only | Auditability; `DeleteBehavior.Restrict` everywhere |
-| 5 | **Every contested row has a `RowVersion`** | Optimistic concurrency, 409 on conflict |
+| 5 | **Every contested row has a `RowVersion`** | Optimistic concurrency ([ADR-004](adr/ADR-004-optimistic-concurrency.md)): 412 on a stale `If-Match`, 409 on a race at save |
 | 6 | **All timestamps are UTC** and named `*AtUtc` | No time-zone ambiguity in SLA math |
 | 7 | **Key types:** `int` for masters, `Guid` for aggregates, `long` for append-only logs | Small, readable master IDs; non-guessable aggregate IDs; compact logs |
 

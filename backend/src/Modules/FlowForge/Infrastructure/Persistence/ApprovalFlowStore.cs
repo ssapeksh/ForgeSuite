@@ -1,3 +1,5 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
+using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.FlowForge.Application;
 using ForgeSuite.Modules.FlowForge.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +25,10 @@ internal sealed class ApprovalFlowStore(FlowForgeDbContext db) : IApprovalFlowSt
 
     public Task<ApprovalFlowRule?> FindRuleAsync(int id, CancellationToken cancellationToken) =>
         db.ApprovalFlowRules.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    public void EnsureVersion(ApprovalFlow flow, IfMatch? ifMatch) => db.EnsureMatches(flow, ifMatch, $"flow '{flow.Key}'");
+
+    public void EnsureVersion(ApprovalFlowRule rule, IfMatch? ifMatch) => db.EnsureMatches(rule, ifMatch, $"rule {rule.Id}");
 
     public void Add(ApprovalFlow flow) => db.ApprovalFlows.Add(flow);
 

@@ -41,19 +41,12 @@ public sealed record UpdateApprovalFlowDto(
     [Required, StringLength(ApprovalFlow.MaxNameLength, MinimumLength = 3)] string Name,
     [Required, MinLength(1), MaxLength(ApprovalFlow.MaxSteps)] IReadOnlyList<ApprovalStepInputDto> Steps);
 
+/// <param name="ETag">Same value as the ETag header; PUT and deactivate take it in If-Match (ADR-004).</param>
 public sealed record ApprovalFlowDto(
     string Key, string Name, int Version, bool IsCurrent, bool IsActive, bool IsDefault, DateTimeOffset CreatedAtUtc,
-    IReadOnlyList<ApprovalFlowStepDto> Steps)
-{
-    public static ApprovalFlowDto From(ApprovalFlow flow) => new(
-        flow.Key, flow.Name, flow.Version, flow.IsCurrent, flow.IsActive, flow.IsDefault, flow.CreatedAtUtc,
-        flow.Steps.OrderBy(s => s.StepNumber).Select(ApprovalFlowStepDto.From).ToList());
-}
+    IReadOnlyList<ApprovalFlowStepDto> Steps, string ETag);
 
-public sealed record ApprovalFlowStepDto(int StepNumber, string Name, ApproverKind Kind, int? LevelsUp, int? MinRank, int? PositionId)
-{
-    public static ApprovalFlowStepDto From(ApprovalFlowStep s) => new(s.StepNumber, s.Name, s.Kind, s.LevelsUp, s.MinRank, s.PositionId);
-}
+public sealed record ApprovalFlowStepDto(int StepNumber, string Name, ApproverKind Kind, int? LevelsUp, int? MinRank, int? PositionId);
 
 /// <summary>Create or replace a rule. Leave a condition out (null) to match any value.</summary>
 public sealed record ApprovalFlowRuleInputDto(
@@ -68,4 +61,4 @@ public sealed record ApprovalFlowRuleInputDto(
 
 public sealed record ApprovalFlowRuleDto(
     int Id, string Name, int EvaluationOrder, string FlowKey, int? DepartmentId, string? RequestTypeCode,
-    decimal? MinAmount, decimal? MaxAmount, string Currency, RequestPriority? Priority, bool IsActive);
+    decimal? MinAmount, decimal? MaxAmount, string Currency, RequestPriority? Priority, bool IsActive, string ETag);

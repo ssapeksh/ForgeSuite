@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.Modules.FlowForge.Domain;
 
 namespace ForgeSuite.Modules.FlowForge.Application;
@@ -20,6 +21,12 @@ public interface IApprovalFlowStore
     Task<bool> IsEvaluationOrderTakenAsync(int evaluationOrder, int? exceptRuleId, CancellationToken cancellationToken);
 
     Task<ApprovalFlowRule?> FindRuleAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>412 concurrency.stale when <paramref name="ifMatch"/> is given and doesn't match the loaded row (ADR-004).</summary>
+    void EnsureVersion(ApprovalFlow flow, IfMatch? ifMatch);
+
+    /// <inheritdoc cref="EnsureVersion(ApprovalFlow, IfMatch?)"/>
+    void EnsureVersion(ApprovalFlowRule rule, IfMatch? ifMatch);
 
     void Add(ApprovalFlow flow);
 
