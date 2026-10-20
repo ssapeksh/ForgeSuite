@@ -45,6 +45,9 @@ public sealed class BusinessRequest
     /// <summary>Which approval flow routed this request (ADR-010).</summary>
     public string? ApprovalFlowKey { get; private set; }
 
+    /// <summary>The version of <see cref="ApprovalFlowKey"/> that routed it; later edits to the flow don't change this request.</summary>
+    public int? ApprovalFlowVersion { get; private set; }
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
@@ -77,7 +80,8 @@ public sealed class BusinessRequest
         Apply(raisedFrom);
     }
 
-    public void Submit(Guid submitterId, string approvalFlowKey, IReadOnlyList<ResolvedApprovalStep> steps, TimeProvider clock)
+    public void Submit(Guid submitterId, string approvalFlowKey, int approvalFlowVersion, IReadOnlyList<ResolvedApprovalStep> steps,
+        TimeProvider clock)
     {
         EnsureSubmittableBy(submitterId);
         if (RaisedFromAssignmentId is null)
@@ -91,6 +95,7 @@ public sealed class BusinessRequest
         _approvalSteps[0].Activate();
 
         ApprovalFlowKey = approvalFlowKey;
+        ApprovalFlowVersion = approvalFlowVersion;
         Status = RequestStatus.PendingApproval;
         UpdatedAtUtc = clock.GetUtcNow();
     }

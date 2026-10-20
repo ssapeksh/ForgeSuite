@@ -23,7 +23,7 @@ public sealed class BusinessRequestTests
     private BusinessRequest Submitted(params ResolvedApprovalStep[] steps)
     {
         var request = NewDraft();
-        request.Submit(Alice, "test", steps.Length > 0 ? steps : [new(1, "Manager approval", TeamLead, null)], _clock);
+        request.Submit(Alice, "test", 1, steps.Length > 0 ? steps : [new(1, "Manager approval", TeamLead, null)], _clock);
         return request;
     }
 
@@ -75,7 +75,7 @@ public sealed class BusinessRequestTests
         var request = Submitted(new(1, "Manager", TeamLead, null), new(2, "Finance", FinanceHead, null));
 
         Assert.Equal(RequestStatus.PendingApproval, request.Status);
-        Assert.Equal("test", request.ApprovalFlowKey);
+        Assert.Equal(("test", 1), (request.ApprovalFlowKey, request.ApprovalFlowVersion!.Value));
         Assert.Collection(request.ApprovalSteps,
             s => Assert.Equal((1, ApprovalStepStatus.Pending), (s.StepNumber, s.Status)),
             s => Assert.Equal((2, ApprovalStepStatus.Waiting), (s.StepNumber, s.Status)));
@@ -84,7 +84,7 @@ public sealed class BusinessRequestTests
     [Fact]
     public void Submit_BySomeoneElse_IsForbidden()
     {
-        var error = Assert.Throws<DomainForbiddenException>(() => NewDraft().Submit(Bob, "test", [new(1, "M", TeamLead, null)], _clock));
+        var error = Assert.Throws<DomainForbiddenException>(() => NewDraft().Submit(Bob, "test", 1, [new(1, "M", TeamLead, null)], _clock));
         Assert.Equal("request.not_creator", error.Code);
     }
 
@@ -93,14 +93,14 @@ public sealed class BusinessRequestTests
     {
         var request = new BusinessRequest("Laptop", "Developer laptop", Alice, General, raisedFrom: null, _clock);
 
-        var error = Assert.Throws<DomainRuleViolationException>(() => request.Submit(Alice, "test", [new(1, "M", TeamLead, null)], _clock));
+        var error = Assert.Throws<DomainRuleViolationException>(() => request.Submit(Alice, "test", 1, [new(1, "M", TeamLead, null)], _clock));
         Assert.Equal("request.no_assignment", error.Code);
     }
 
     [Fact]
     public void Submit_WithNoSteps_HasNoApprover()
     {
-        var error = Assert.Throws<DomainRuleViolationException>(() => NewDraft().Submit(Alice, "test", [], _clock));
+        var error = Assert.Throws<DomainRuleViolationException>(() => NewDraft().Submit(Alice, "test", 1, [], _clock));
         Assert.Equal("request.no_approver", error.Code);
     }
 

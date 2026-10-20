@@ -200,6 +200,11 @@ public sealed class OrganizationTests(ForgeSuiteApiFactory factory)
         Assert.Equal([user.Id], await directory.GetActiveHoldersAsync(lead.Id));
         Assert.Empty(await directory.GetActiveHoldersAsync(mentor.Id));
         Assert.Equal([child.Id, parent.Id], await directory.GetDepartmentAncestryAsync(child.Id));
+
+        Assert.Equal(new PositionInfo(lead.Id, "Lead", 20, child.Id, IsActive: true), await directory.GetPositionAsync(lead.Id));
+        Assert.Null(await directory.GetPositionAsync(int.MaxValue));
+        Assert.Equal(new DepartmentInfo(child.Id, child.Code, child.Name, parent.Id, IsActive: true), await directory.GetDepartmentAsync(child.Id));
+        Assert.Null(await directory.GetDepartmentAsync(int.MaxValue));
     }
 
     private async Task<DepartmentDto> CreateDepartmentAsync(string code, int? parentId)

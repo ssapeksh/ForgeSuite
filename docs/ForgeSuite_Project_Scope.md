@@ -159,7 +159,7 @@ Rules:
 - Enforce transitions in domain/application logic, not only in the UI.
 - Record actor and timestamp for decisions.
 - **Approvals follow the organisation hierarchy** (scope change 2026-10-19, [ADR-009](adr/ADR-009-organization-model.md)): departments form a tree, positions report to positions, and people hold positions through assignments (one login, possibly several assignments, one primary). For now a request is approved **one level up** from the position it was raised under; a vacant position is skipped; nobody may approve their own request.
-- **Configurable approval flows** (ADR-010, planned): which flow applies depends on department, request type, amount and priority; a flow is an ordered list of steps (e.g. manager, then Head of Finance above a threshold).
+- **Configurable approval flows** ([ADR-010](adr/ADR-010-configurable-approval-flows.md), Slice B2): admins define flows (ordered steps: N levels up, the nearest position of a minimum rank, or a fixed position) and rules that choose a flow by department (including sub-departments), request type, amount band and priority. The first matching rule wins; no match uses the default flow (one level up). Flows are versioned and a submitted request keeps the steps it was given.
 - Future features may include delegation, resubmission, cancellation, and re-routing when an approver's position becomes vacant.
 
 ### API endpoints
@@ -174,6 +174,8 @@ Rules:
 | POST | `/api/requests/{id}/approve` | Approve the current step (holder of its position, not the creator) | Done (Phase 1, B1) |
 | POST | `/api/requests/{id}/reject` | Reject pending request | Done (Phase 1, B1) |
 | GET | `/api/requests/awaiting-my-approval` | Requests waiting for a position you hold | Done (Phase 1, B1) |
+| GET/POST/PUT | `/api/approval-flows`, `/api/approval-flows/{key}` | Configurable approval flows (Admin to change), versioned | Done (Phase 1, B2) |
+| GET/POST/PUT | `/api/approval-flow-rules` | Rules choosing a flow by department, type, amount, priority | Done (Phase 1, B2) |
 
 ### FlowForge milestones
 

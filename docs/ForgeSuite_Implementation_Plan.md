@@ -33,7 +33,7 @@ flowchart TD
         F3 --> F4["Submit / Approve / Reject<br/>domain state machine"]
         F4 --> F5["Auth policies<br/>remove dev actor placeholder"]
         F5 --> FO["Org structure ADR-009<br/>departments, positions, assignments"]
-        FO --> FA["Approval engine<br/>1 level up now, configurable flows ADR-010"]
+        FO --> FA["Approval engine<br/>configurable flows and rules, ADR-010"]
         FA --> F6
         F6["RequestHistory audit records"]
         F6 --> F7["Integration tests<br/>201, 404, 400, 409, 403"]

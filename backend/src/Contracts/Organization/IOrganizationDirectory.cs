@@ -23,6 +23,12 @@ public interface IOrganizationDirectory
 
     /// <summary>The department followed by its ancestors, nearest first.</summary>
     Task<IReadOnlyList<int>> GetDepartmentAncestryAsync(int departmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>One position, active or not; null if it doesn't exist.</summary>
+    Task<PositionInfo?> GetPositionAsync(int positionId, CancellationToken cancellationToken = default);
+
+    /// <summary>One department, active or not; null if it doesn't exist.</summary>
+    Task<DepartmentInfo?> GetDepartmentAsync(int departmentId, CancellationToken cancellationToken = default);
 }
 
 public sealed record AssignmentInfo(int AssignmentId, Guid UserId, int PositionId, int DepartmentId, bool IsPrimary, bool IsActive);
@@ -31,3 +37,7 @@ public sealed record PositionInChain(int PositionId, string Title, int Rank, int
 {
     public bool IsVacant => HolderUserIds.Count == 0;
 }
+
+public sealed record PositionInfo(int PositionId, string Title, int Rank, int DepartmentId, bool IsActive);
+
+public sealed record DepartmentInfo(int DepartmentId, string Code, string Name, int? ParentDepartmentId, bool IsActive);

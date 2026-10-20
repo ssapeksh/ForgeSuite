@@ -71,7 +71,7 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `GET /openapi/v1.json` | OpenAPI document (Development only) |
 | `POST /api/requests` | Create a draft (`Requester` role). Optional: `requestTypeCode` (GENERAL, PURCHASE, STOCK, ACCESS), `amount`, `priority` (Low/Normal/High/Urgent), `assignmentId` (default: your primary) |
 | `PUT /api/requests/{id}` | Edit a draft (creator only) |
-| `POST /api/requests/{id}/submit` | Submit: routed **one level up** from the position it was raised under; vacant positions are skipped |
+| `POST /api/requests/{id}/submit` | Submit: the first matching rule picks the approval flow (no match: the default, **one level up**); each step skips vacant positions and the creator. Same approver on two steps → one step |
 | `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator |
 | `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold |
 | `GET /api/requests/{id}` | Get a request, including its `approvalSteps` |
@@ -83,9 +83,14 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `POST/PUT /api/org/positions`, `POST /api/org/positions/{id}/deactivate` | Manage positions (`Admin`) |
 | `GET/POST /api/org/assignments`, `POST …/{id}/end`, `POST …/{id}/make-primary` | Who holds which position (`Admin`) |
 | `GET/POST /api/users` | List users / pre-provision one by `sub` before their first login (`Admin`) |
+| `GET /api/approval-flows`, `GET …/{key}`, `GET …/{key}/versions` | Approval flows (current version; every version, newest first) |
+| `POST /api/approval-flows`, `PUT …/{key}`, `POST …/{key}/deactivate` | Manage flows (`Admin`). `PUT` adds the next version; submitted requests keep their steps. Each step is `{ name, kind }` plus its kind's one parameter: `ReportingLine` → `levelsUp`, `UpToRank` → `minRank`, `FixedPosition` → `positionId` |
+| `GET /api/approval-flow-rules?includeInactive=`, `GET …/{id}` | Rules in evaluation order |
+| `POST/PUT /api/approval-flow-rules`, `POST …/{id}/deactivate` | Manage rules (`Admin`): `evaluationOrder` (unique, first match wins), `flowKey`, and optional `departmentId` (includes sub-departments), `requestTypeCode`, `minAmount` (inclusive), `maxAmount` (exclusive), `priority` |
 
 Rule violations return ProblemDetails with a machine-readable `code`, e.g. `409 department.cycle`, `409 assignment.primary_required`, `404 position.not_found`.
 Request examples: `403 request.self_approval`, `403 request.not_approver`, `409 request.not_pending`, `409 request.no_approver`, `400 request_type.unknown`.
+Flow examples: `400 flow.step_parameters`, `400 flow.position_unknown`, `409 flow.key_taken`, `409 flow.default_required`, `409 flow.in_use`, `409 flow_rule.order_taken`.
 
 Amounts are in one company currency, set by `FlowForge:Currency` (default `INR`) and returned as `currency` on every request.
 

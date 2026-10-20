@@ -24,6 +24,12 @@ public sealed class TestOrganization
         _admin = factory.CreateClientAs($"admin-{_suffix}", Roles.Admin);
     }
 
+    /// <summary>A client with the Admin role, for setting up flows and rules.</summary>
+    public HttpClient Admin => _admin;
+
+    /// <summary>Unique per organisation; use it to keep flow keys and codes apart between tests.</summary>
+    public string Suffix => _suffix;
+
     public int DepartmentId { get; private set; }
     public int Engineer { get; private set; }
     public int TeamLead { get; private set; }
@@ -50,6 +56,19 @@ public sealed class TestOrganization
         foreach (var positionId in positionIds)
             await PostAsync<AssignmentDto>("/api/org/assignments", new { userId = user.Id, positionId });
         return subject;
+    }
+
+    /// <summary>An extra position, in this organisation's department unless another is given.</summary>
+    public async Task<int> AddPositionAsync(string title, int rank, int? reportsTo = null, int? departmentId = null) =>
+        (await PostAsync<PositionDto>("/api/org/positions",
+            new { departmentId = departmentId ?? DepartmentId, title, rank, reportsToPositionId = reportsTo })).Id;
+
+    /// <summary>A department under this organisation's department, or a separate top-level one.</summary>
+    public async Task<int> AddDepartmentAsync(string name, bool underThisDepartment)
+    {
+        var code = $"{name[..Math.Min(name.Length, 4)].ToUpperInvariant()}-{_suffix}";
+        return (await PostAsync<DepartmentDto>("/api/org/departments",
+            new { code, name = $"{name} {_suffix}", parentDepartmentId = underThisDepartment ? DepartmentId : (int?)null })).Id;
     }
 
     /// <summary>A client for <paramref name="subject"/> with the Requester role (needed to create and submit).</summary>

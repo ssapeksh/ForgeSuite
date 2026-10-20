@@ -68,6 +68,18 @@ internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDir
         return ancestry;
     }
 
+    public Task<PositionInfo?> GetPositionAsync(int positionId, CancellationToken cancellationToken = default) =>
+        db.Positions.AsNoTracking()
+            .Where(x => x.Id == positionId)
+            .Select(x => new PositionInfo(x.Id, x.Title, x.Rank, x.DepartmentId, x.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<DepartmentInfo?> GetDepartmentAsync(int departmentId, CancellationToken cancellationToken = default) =>
+        db.Departments.AsNoTracking()
+            .Where(x => x.Id == departmentId)
+            .Select(x => new DepartmentInfo(x.Id, x.Code, x.Name, x.ParentDepartmentId, x.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+
     private IQueryable<AssignmentInfo> AssignmentInfos(IQueryable<Domain.PositionAssignment> assignments) =>
         from assignment in assignments.AsNoTracking()
         join position in db.Positions.AsNoTracking() on assignment.PositionId equals position.Id

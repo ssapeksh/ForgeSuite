@@ -45,7 +45,8 @@ public sealed class UpdateDraft(IBusinessRequestStore store, ICurrentUser curren
 }
 
 public sealed class SubmitRequest(
-    IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, ApprovalRouter router, TimeProvider clock)
+    IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory,
+    ApprovalFlowSelector flowSelector, ApprovalRouter router, TimeProvider clock)
 {
     public async Task<BusinessRequest> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -70,10 +71,10 @@ public sealed class SubmitRequest(
             request.RaiseFrom(new RaisedFrom(raisedFrom.AssignmentId, raisedFrom.DepartmentId));
         }
 
-        var flow = ApprovalFlows.Default; // B2: chosen by rules (department, type, amount, priority)
+        var flow = await flowSelector.SelectAsync(request, cancellationToken);
         var steps = await router.RouteAsync(flow, new RoutingContext(me, raisedFrom), cancellationToken);
 
-        request.Submit(me, flow.Key, steps, clock);
+        request.Submit(me, flow.Key, flow.Version, steps, clock);
         await store.SaveChangesAsync(cancellationToken);
         return request;
     }
@@ -110,10 +111,16 @@ internal static class RequestUseCaseExtensions
 
     public static async Task<RequestDetails> ToDetailsAsync(this IBusinessRequestStore store, RequestInput input, CancellationToken cancellationToken)
     {
-        var code = string.IsNullOrWhiteSpace(input.RequestTypeCode) ? RequestType.GeneralCode : input.RequestTypeCode.Trim().ToUpperInvariant();
-        var type = await store.FindActiveRequestTypeAsync(code, cancellationToken)
-            ?? throw new DomainValidationException("request_type.unknown", $"Request type '{code}' doesn't exist.");
+        var type = await store.RequireActiveRequestTypeAsync(
+            string.IsNullOrWhiteSpace(input.RequestTypeCode) ? RequestType.GeneralCode : input.RequestTypeCode, cancellationToken);
         return new RequestDetails(type.Id, input.Amount, input.Priority ?? RequestPriority.Normal);
+    }
+
+    public static async Task<RequestType> RequireActiveRequestTypeAsync(this IBusinessRequestStore store, string code, CancellationToken cancellationToken)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        return await store.FindActiveRequestTypeAsync(normalized, cancellationToken)
+            ?? throw new DomainValidationException("request_type.unknown", $"Request type '{normalized}' doesn't exist.");
     }
 
     public static async Task<AssignmentInfo> RequireOwnActiveAssignmentAsync(
