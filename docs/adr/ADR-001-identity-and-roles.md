@@ -62,3 +62,9 @@ Constraints and inputs:
 - **Approval rights come from the organisation hierarchy, not from the `Approver` role.** FlowForge will route each approval step to a *position* (one level up from the creator's position for now; configurable flows in ADR-010), and any current holder of that position may decide. The `Approver` role stays defined for possible non-hierarchical uses, but FlowForge doesn't check it.
 - **Roles still come from the token** and mean *global capabilities*: `Requester` (raise requests), `Admin` (manage the organisation and, later, approval flows), `InventoryOperator`, `SupportAgent`. `core.UserRole` remains unbuilt.
 - **Self-approval is checked per person** (`AppUser`), so a user holding several positions can't approve their own request from another position.
+
+## Amendment 2 (2026-10-20): Keycloak in development now, [ADR-011](ADR-011-keycloak-for-development.md)
+
+- **The external provider arrives early.** Development uses a local Keycloak (Docker) instead of `dotnet user-jwts`, because the UI needs real sign-in, registration, email verification and password reset. As decided above, the switch is **configuration only** (`Authority`, audience); integration tests keep signing their own tokens.
+- **Users can register themselves**, but ForgeSuite keeps an approval status on `AppUser` (Slice U2). Roles still come from the token; new accounts get `Requester` by default.
+- Existing `AppUser` rows created under `dotnet user-jwts` subjects are re-linked to Keycloak ids, keeping their internal id, as "Consequences" above anticipated.

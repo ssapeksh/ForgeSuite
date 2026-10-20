@@ -8,7 +8,8 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
 /// <summary>
 /// Development-only demo organisation (enabled by Seed:DemoOrganization=true). Idempotent: anything that
 /// already exists (by department code, position title within its department, or user subject) is reused.
-/// User subjects match `dotnet user-jwts create --name alice` etc.
+/// Users match the demo accounts in deploy/keycloak/forgesuite-realm.json (ADR-011): their Keycloak user
+/// ids, which are the tokens' "sub", are fixed there and listed in <see cref="KeycloakDemoUserIds"/>.
 /// <code>
 /// IT              Head of IT (40) ← dave · IT Manager (30) → Head of IT ← carol
 /// └ IT-INFRA      Infra Team Lead (20) → IT Manager ← bob · Infra Engineer (10) → Team Lead ← alice
@@ -17,6 +18,17 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
 /// </summary>
 internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider clock, ILogger<DemoOrganizationSeeder> logger)
 {
+    /// <summary>Username → Keycloak user id, as imported from the realm file. Keep the two in sync.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> KeycloakDemoUserIds = new Dictionary<string, string>
+    {
+        ["alice"] = "de000000-0000-4000-8000-000000000001",
+        ["bob"] = "de000000-0000-4000-8000-000000000002",
+        ["carol"] = "de000000-0000-4000-8000-000000000003",
+        ["dave"] = "de000000-0000-4000-8000-000000000004",
+        ["erin"] = "de000000-0000-4000-8000-000000000005",
+        ["frank"] = "de000000-0000-4000-8000-000000000006",
+    };
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var it = await DepartmentAsync("IT", "Information Technology", parent: null, cancellationToken);
@@ -64,13 +76,27 @@ internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider cloc
         return position;
     }
 
-    private async Task HolderAsync(string subject, string displayName, Position position, CancellationToken cancellationToken)
+    private async Task HolderAsync(string username, string displayName, Position position, CancellationToken cancellationToken)
     {
+        var subject = KeycloakDemoUserIds[username];
         var user = await db.AppUsers.SingleOrDefaultAsync(x => x.ExternalSubjectId == subject, cancellationToken);
         if (user is null)
         {
-            user = AppUser.PreProvision(subject, displayName, email: null, clock);
-            db.AppUsers.Add(user);
+            // Before ADR-011, dev tokens from `dotnet user-jwts` used the username as "sub". Re-link that row
+            // instead of creating a second "alice": it keeps her id, positions, requests and history.
+            var legacy = await db.AppUsers.SingleOrDefaultAsync(x => x.ExternalSubjectId == username, cancellationToken);
+            if (legacy is not null)
+            {
+                legacy.RelinkTo(subject);
+                user = legacy;
+                logger.LogInformation("Re-linked demo user {Username} to Keycloak id {Subject}.", username, subject);
+            }
+            else
+            {
+                user = AppUser.PreProvision(subject, displayName, email: $"{username}@forgesuite.local", clock);
+                db.AppUsers.Add(user);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
         }
 

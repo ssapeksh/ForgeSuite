@@ -35,4 +35,23 @@ public sealed class AppUserTests
         Assert.True(user.MarkSeen(_clock)); // first login, even at the same instant
         Assert.Equal(_clock.GetUtcNow(), user.LastSeenAtUtc);
     }
+
+    [Fact]
+    public void RelinkTo_ChangesOnlyTheSubject_SoEverythingThatPointsAtTheIdStillDoes()
+    {
+        var user = new AppUser("alice", "Alice", "alice@example.com", _clock);
+        var id = user.Id;
+
+        user.RelinkTo("  de000000-0000-4000-8000-000000000001 ");
+
+        Assert.Equal(("de000000-0000-4000-8000-000000000001", id, "Alice"), (user.ExternalSubjectId, user.Id, user.DisplayName));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RelinkTo_ABlankSubject_IsRefused(string subject)
+    {
+        Assert.Throws<ArgumentException>(() => new AppUser("alice", "Alice", null, _clock).RelinkTo(subject));
+    }
 }

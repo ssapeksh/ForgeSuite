@@ -1,11 +1,26 @@
 @host = http://localhost:5181
 
-# Paste a dev token here (ADR-001). From backend/src/ForgeSuite.Api:
-#   dotnet user-jwts create --name alice --role Requester
-#   dotnet user-jwts list            (existing tokens; `dotnet user-jwts print <id>` shows one again)
-@token = paste-token-here
-#   dotnet user-jwts create --name admin --role Admin
-@adminToken = paste-admin-token-here
+# Tokens come from the local Keycloak (ADR-011). Start it first (backend/README.md › Authentication), then run a
+# "Sign in" request below once; the other requests reuse its token (valid 5 minutes; sign in again when you get 401).
+@keycloak = http://localhost:8080/realms/forgesuite
+@demoPassword = ForgeSuite-Demo-1
+
+### Sign in as alice (dev-only password grant through the forgesuite-dev-cli client)
+# @name aliceLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=alice&password={{demoPassword}}
+
+### Sign in as admin (dev-only password grant through the forgesuite-dev-cli client)
+# @name adminLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=admin&password={{demoPassword}}
+
+@token = {{aliceLogin.response.body.access_token}}
+@adminToken = {{adminLogin.response.body.access_token}}
 
 ### Liveness (anonymous)
 GET {{host}}/health/live
@@ -83,12 +98,18 @@ GET {{host}}/api/users
 Authorization: Bearer {{adminToken}}
 
 # ---------------------------------------------------------------------------------------------
-# Approval lifecycle with the demo organisation (Seed:DemoOrganization=true). From backend/src/ForgeSuite.Api:
-#   dotnet user-jwts create --name alice --role Requester   (Infra Engineer)
-#   dotnet user-jwts create --name bob   --role Requester   (Infra Team Lead, alice's manager)
+# Approval lifecycle with the demo organisation (Seed:DemoOrganization=true):
+#   alice = Infra Engineer, bob = Infra Team Lead (alice's manager). Sign in as alice (top of the file) and bob:
 # ---------------------------------------------------------------------------------------------
-@aliceToken = paste-alice-token-here
-@bobToken = paste-bob-token-here
+### Sign in as bob (dev-only password grant through the forgesuite-dev-cli client)
+# @name bobLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=bob&password={{demoPassword}}
+
+@aliceToken = {{aliceLogin.response.body.access_token}}
+@bobToken = {{bobLogin.response.body.access_token}}
 
 ### 1. alice creates a purchase request
 # @name purchase
@@ -122,11 +143,17 @@ GET {{host}}/api/requests/{{purchase.response.body.$.id}}/history
 Authorization: Bearer {{aliceToken}}
 
 # ---------------------------------------------------------------------------------------------
-# Configurable approval flows (ADR-010) with the demo organisation. Also needs:
-#   dotnet user-jwts create --name erin --role Requester    (Head of Finance)
+# Configurable approval flows (ADR-010) with the demo organisation. Also signs in erin (Head of Finance).
 # Take the two ids from "Department tree" and "Positions" above.
 # ---------------------------------------------------------------------------------------------
-@erinToken = paste-erin-token-here
+### Sign in as erin (dev-only password grant through the forgesuite-dev-cli client)
+# @name erinLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=erin&password={{demoPassword}}
+
+@erinToken = {{erinLogin.response.body.access_token}}
 @itDepartmentId = paste-IT-department-id
 @headOfFinancePositionId = paste-Head-of-Finance-position-id
 
