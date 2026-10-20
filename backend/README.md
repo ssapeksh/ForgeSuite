@@ -73,10 +73,10 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample 
 | `PUT /api/requests/{id}` | Edit a draft (creator only). Needs `If-Match` |
 | `POST /api/requests/{id}/submit` | Submit: the first matching rule picks the approval flow (no match: the default, **one level up**); each step skips vacant positions and the creator. Same approver on two steps → one step |
 | `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator. Body `{ "comment": "…" }`: optional on approve, **required on reject** (`400 request.comment_required`) |
-| `GET /api/requests/{id}/history` | The request's timeline, oldest first: action, from/to status, step, actor, comment, details |
+| `GET /api/requests/{id}/history` | The request's timeline, oldest first: action, from/to status, step, actor, comment, details. Same visibility as the request |
 | `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold, longest-waiting first (`submittedAtUtc`) |
-| `GET /api/requests/{id}` | Get a request, including its `approvalSteps` |
-| `GET /api/requests?page=1&pageSize=10` | Paged list: `{ items, page, pageSize, totalCount, totalPages }` |
+| `GET /api/requests/{id}` | Get a request you may see, including its `approvalSteps` (otherwise 404) |
+| `GET /api/requests?page=1&pageSize=10&createdByMe=false` | Paged list of the requests you may see: `{ items, page, pageSize, totalCount, totalPages }`. `createdByMe=true`: only your own |
 | `GET /api/users/me` | Your profile, account `status`, roles and active assignments (primary first). Works while your account isn't Active yet |
 | `GET /api/org/departments` | Department tree (nested) |
 | `GET /api/org/positions?departmentId=` | Positions with rank and reports-to |
@@ -95,6 +95,17 @@ Rule violations return ProblemDetails with a machine-readable `code`, e.g. `409 
 Request examples: `403 request.self_approval`, `403 request.not_approver`, `409 request.not_pending`, `409 request.no_approver`, `400 request_type.unknown`.
 Account examples: `403 user.not_active` (with `accountStatus`), `403 user.self_action`, `409 user.invalid_transition`, `400 user.reason_required`, `404 user.not_found`.
 Flow examples: `400 flow.step_parameters`, `400 flow.position_unknown`, `409 flow.key_taken`, `409 flow.default_required`, `409 flow.in_use`, `409 flow_rule.order_taken`.
+
+### Who sees which requests ([ADR-013](../docs/adr/ADR-013-request-visibility.md))
+
+| You see a request if… | e.g. |
+|---|---|
+| you created it (drafts: only you) | alice's own drafts and requests |
+| one of its steps is routed to a position you hold now (any step status) | bob, Infra Team Lead, sees what's routed to that desk, including a later step still waiting |
+| you decided one of its steps | bob still sees what he approved after moving to another position |
+| you're an `Admin` | everything (but approving still needs the step's position) |
+
+Anything else answers `404 request.not_found`, exactly like an id that doesn't exist, for reads **and** for edit, submit, approve and reject. Lists, counts and pages contain only visible requests (the rule is part of the SQL query).
 
 Amounts are in one company currency, set by `FlowForge:Currency` (default `INR`) and returned as `currency` on every request.
 

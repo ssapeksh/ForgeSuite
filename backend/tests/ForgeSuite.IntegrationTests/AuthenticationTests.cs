@@ -44,12 +44,18 @@ public sealed class AuthenticationTests(ForgeSuiteApiFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    // Until Slice U3 this test pinned ISSUE-013 on purpose: any signed-in user could list every request. ADR-013
+    // closed it, so it now proves the opposite: an active user with no requests and no positions lists nothing.
     [Fact]
-    public async Task List_AnyAuthenticatedUser_Returns200()
+    public async Task List_AUserWithNoRequestsAndNoPositions_SeesNone_EvenThoughOthersHaveSome()
     {
+        await CreateAsync(factory.CreateClientAs("bob", Roles.Requester)); // someone else's request exists
+
         var response = await factory.CreateClientAs("dave", Roles.Approver).GetAsync("/api/requests");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = (await response.Content.ReadFromJsonAsync<ForgeSuite.BuildingBlocks.Pagination.PagedResult<RequestResponseDto>>(Json))!;
+        Assert.Equal((0, 0), (page.Items.Count, page.TotalCount));
     }
 
     [Fact]

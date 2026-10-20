@@ -63,6 +63,8 @@ internal sealed class RequestApprovalStepConfiguration : IEntityTypeConfiguratio
         step.HasIndex(x => new { x.BusinessRequestId, x.StepNumber }).IsUnique();
         // "What is waiting for my positions?" (awaiting-my-approval).
         step.HasIndex(x => new { x.ApproverPositionId, x.Status });
+        // "Which requests did I decide?" (visibility rule 3, ADR-013). Most steps are undecided, so only decided ones are indexed.
+        step.HasIndex(x => x.DecidedBy).HasFilter("[DecidedBy] IS NOT NULL");
     }
 }
 

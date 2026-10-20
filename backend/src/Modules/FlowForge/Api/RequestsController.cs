@@ -3,7 +3,6 @@ using ForgeSuite.BuildingBlocks.Http;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.BuildingBlocks.Persistence;
-using ForgeSuite.Contracts.Organization;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Application;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -21,12 +20,19 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 /// Thin HTTP layer: commands go through the Application use cases (domain rules → 403/404/409 ProblemDetails);
 /// reads are direct read-only projections ("CQRS-lite"). Single-request responses carry an ETag; PUT needs it back in
 /// If-Match, the actions accept it (ADR-004).
+/// Every read starts from <see cref="Visible"/> (ADR-013): a request the caller may not see is never listed or
+/// counted, and reading it answers 404 exactly like an id that doesn't exist.
 /// </summary>
 [ApiController]
 [Route("api/requests")]
-public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<FlowForgeOptions> options) : ControllerBase
+public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<FlowForgeOptions> options, CurrentRequestViewer viewer)
+    : ControllerBase
 {
     private string Currency => options.Value.Currency;
+
+    /// <summary>The requests the caller may see; the starting point of every read below.</summary>
+    private async Task<IQueryable<BusinessRequest>> Visible(CancellationToken cancellationToken) =>
+        dbContext.BusinessRequests.VisibleTo(await viewer.GetAsync(cancellationToken));
 
     [HttpPost]
     [Authorize(Roles = Roles.Requester)]
@@ -120,22 +126,23 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return await ReadAsync(id, cancellationToken);
     }
 
+    /// <summary>One request, if you may see it (ADR-013); otherwise 404, as if it didn't exist.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RequestResponseDto>> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var dto = await Project(dbContext.BusinessRequests.Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
+        var dto = await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
         return dto is null ? NotFound() : WithETag(dto);
     }
 
-    /// <summary>The request's timeline, oldest first: who did what, when, and why (comments).</summary>
+    /// <summary>The request's timeline, oldest first: who did what, when, and why (comments). Same visibility as the request.</summary>
     [HttpGet("{id:guid}/history")]
     [ProducesResponseType(typeof(IReadOnlyList<RequestHistoryEntryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<RequestHistoryEntryDto>>> History(Guid id, CancellationToken cancellationToken)
     {
-        if (!await dbContext.BusinessRequests.AnyAsync(x => x.Id == id, cancellationToken))
+        if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
         return await dbContext.RequestHistory.AsNoTracking()
@@ -145,17 +152,28 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The requests you may see (ADR-013), newest first; <c>?createdByMe=true</c> for only your own ("My requests").
+    /// The counts and pages only ever include visible requests.
+    /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<RequestResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<RequestResponseDto>>> List(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize, [FromQuery] bool createdByMe = false,
         CancellationToken cancellationToken = default)
     {
         if (!Paging.IsValid(page, pageSize))
             return InvalidPaging();
 
-        return await Project(dbContext.BusinessRequests
+        var query = await Visible(cancellationToken);
+        if (createdByMe)
+        {
+            var me = (await viewer.GetAsync(cancellationToken)).UserId;
+            query = query.Where(x => x.CreatedBy == me);
+        }
+
+        return await Project(query
                 .OrderByDescending(x => x.CreatedAtUtc)
                 .ThenByDescending(x => x.Id))
             .ToPagedResultAsync(page, pageSize, cancellationToken);
@@ -166,17 +184,18 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     [ProducesResponseType(typeof(PagedResult<RequestResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<RequestResponseDto>>> AwaitingMyApproval(
-        [FromServices] ICurrentUser currentUser, [FromServices] IOrganizationDirectory directory,
         [FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
         if (!Paging.IsValid(page, pageSize))
             return InvalidPaging();
 
-        var me = await currentUser.GetUserIdAsync(cancellationToken);
-        var myPositions = (await directory.GetActiveAssignmentsAsync(me, cancellationToken)).Select(a => a.PositionId).ToList();
+        var caller = await viewer.GetAsync(cancellationToken);
+        var me = caller.UserId;
+        var myPositions = caller.PositionIds.ToList();
 
-        return await Project(dbContext.BusinessRequests
+        // Already a subset of what the caller may see (routed to their positions); Visible keeps the rule in one place.
+        return await Project((await Visible(cancellationToken))
                 .Where(x => x.Status == RequestStatus.PendingApproval && x.CreatedBy != me)
                 .Where(x => x.ApprovalSteps.Any(s => s.Status == ApprovalStepStatus.Pending && myPositions.Contains(s.ApproverPositionId)))
                 // Submitted before Slice D: no SubmittedAtUtc, so fall back to the last change.
@@ -191,9 +210,12 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         return ValidationProblem(ModelState);
     }
 
-    /// <summary>The request as it is now, with its new ETag also in the response header.</summary>
+    /// <summary>
+    /// The request as it is now, with its new ETag also in the response header. Called after a successful command, when
+    /// the caller can always see it (they created it, or just decided a step of it).
+    /// </summary>
     private async Task<RequestResponseDto> ReadAsync(Guid id, CancellationToken cancellationToken) =>
-        WithETag(await Project(dbContext.BusinessRequests.Where(x => x.Id == id)).SingleAsync(cancellationToken));
+        WithETag(await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleAsync(cancellationToken));
 
     private RequestResponseDto WithETag(RequestResponseDto dto)
     {

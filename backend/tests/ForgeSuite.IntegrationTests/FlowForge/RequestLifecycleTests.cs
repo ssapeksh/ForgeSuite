@@ -74,7 +74,9 @@ public sealed class RequestLifecycleTests(ForgeSuiteApiFactory factory)
     }
 
     [Fact]
-    public async Task SomeoneWhoDoesNotHoldTheStepPosition_Gets403()
+    // ADR-013 changed this test on purpose: someone who can't see the request gets 404 (it doesn't exist for them);
+    // someone who can see it but doesn't hold the step's position still gets 403 request.not_approver.
+    public async Task SomeoneWhoDoesNotHoldTheStepPosition_Gets404IfTheyCantSeeIt_403IfTheyCan()
     {
         var org = await TestOrganization.CreateAsync(factory);
         var alice = org.ClientFor(await org.PersonAsync("alice", org.Engineer));
@@ -83,7 +85,9 @@ public sealed class RequestLifecycleTests(ForgeSuiteApiFactory factory)
         var draft = await CreateAsync(alice, new { title = "Desk", description = "Standing desk" });
         await OkAsync(alice.PostAsync($"/api/requests/{draft.Id}/submit", null));
 
-        await AssertProblemAsync(dave.PostAsync($"/api/requests/{draft.Id}/approve", null), HttpStatusCode.Forbidden, "request.not_approver");
+        await AssertProblemAsync(dave.PostAsync($"/api/requests/{draft.Id}/approve", null), HttpStatusCode.NotFound, "request.not_found");
+        // Admins see every request, but seeing isn't deciding: approvals come from positions (ADR-009).
+        await AssertProblemAsync(org.Admin.PostAsync($"/api/requests/{draft.Id}/approve", null), HttpStatusCode.Forbidden, "request.not_approver");
     }
 
     [Fact]
@@ -123,7 +127,9 @@ public sealed class RequestLifecycleTests(ForgeSuiteApiFactory factory)
     }
 
     [Fact]
-    public async Task UpdateDraft_ByTheCreatorWorks_BySomeoneElse403_AfterSubmit409()
+    // ADR-013 changed this test on purpose: a draft is visible only to its creator, so bob gets 404 before the submit;
+    // after it the request is routed to his position, he can see it, and editing it is 403 request.not_creator.
+    public async Task UpdateDraft_ByTheCreatorWorks_BySomeoneElse404ThenAfterSubmit403_ByTheCreatorAfterSubmit409()
     {
         var org = await TestOrganization.CreateAsync(factory);
         var alice = org.ClientFor(await org.PersonAsync("alice", org.Engineer));
@@ -134,9 +140,10 @@ public sealed class RequestLifecycleTests(ForgeSuiteApiFactory factory)
         var updated = await OkAsync(alice.PutAsync($"/api/requests/{draft.Id}", update, draft.ETag));
         Assert.Equal(("Laptop (16 GB)", RequestPriority.Urgent), (updated.Title, updated.Priority));
 
-        await AssertProblemAsync(bob.PutAsync($"/api/requests/{draft.Id}", update, updated.ETag), HttpStatusCode.Forbidden, "request.not_creator");
+        await AssertProblemAsync(bob.PutAsync($"/api/requests/{draft.Id}", update, updated.ETag), HttpStatusCode.NotFound, "request.not_found");
 
         var submitted = await OkAsync(alice.PostAsync($"/api/requests/{draft.Id}/submit", null));
+        await AssertProblemAsync(bob.PutAsync($"/api/requests/{draft.Id}", update, submitted.ETag), HttpStatusCode.Forbidden, "request.not_creator");
         await AssertProblemAsync(alice.PutAsync($"/api/requests/{draft.Id}", update, submitted.ETag), HttpStatusCode.Conflict, "request.not_draft");
     }
 

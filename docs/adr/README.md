@@ -2,7 +2,7 @@
 
 | ADR | Title | Status |
 |---|---|---|
-| [001](ADR-001-identity-and-roles.md) | Identity provider and roles model | Accepted, amended 2026-10-19 (approvals from hierarchy) and 2026-10-20 (Keycloak in dev, ADR-011; account approval, ADR-012) |
+| [001](ADR-001-identity-and-roles.md) | Identity provider and roles model | Accepted, amended 2026-10-19 (approvals from hierarchy) and 2026-10-20 (Keycloak in dev, ADR-011; account approval, ADR-012; request visibility, ADR-013) |
 | [002](ADR-002-module-layout.md) | Module layout and boundary enforcement | Accepted, amended 2026-10-19 (`ForgeSuite.Contracts`) |
 | [003](ADR-003-schema-per-module.md) | One DbContext and SQL schema per module | Accepted |
 | [004](ADR-004-optimistic-concurrency.md) | Optimistic concurrency: RowVersion, ETag, If-Match (412/428/409) | Accepted; `AppUser` uses a status counter instead (ADR-012) |
@@ -14,5 +14,6 @@
 | [010](ADR-010-configurable-approval-flows.md) | Configurable approval flows | Accepted |
 | [011](ADR-011-keycloak-for-development.md) | Keycloak for development; self-registration with approval; account emails; no SMS | Accepted |
 | [012](ADR-012-user-account-lifecycle.md) | User account lifecycle and the active-user gate | Accepted |
+| [013](ADR-013-request-visibility.md) | Request visibility (object-level authorization, closes ISSUE-013) | Accepted |
 
 Template: Context → Decision → Consequences → Alternatives considered.
