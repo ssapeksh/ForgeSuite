@@ -25,7 +25,7 @@ See also: [Implementation Plan & Diagrams](ForgeSuite_Implementation_Plan.md) ·
 | Validation | Built-in .NET 10 validation or FluentValidation | Decide in Phase 0; errors return ProblemDetails |
 | ORM | EF Core 10 | One DbContext per module, `AsNoTracking()` for reads |
 | Database | SQL Server (LocalDB for dev on Windows, container for CI and Docker) | One schema per module |
-| Auth | JWT bearer (humans), custom ApiKey scheme (external clients) | `dotnet user-jwts` for local dev |
+| Auth | JWT bearer (humans) from Keycloak (OIDC, Auth Code + PKCE), custom ApiKey scheme (external clients) | Local Keycloak + Mailpit in Docker for dev (ADR-011) |
 | Rate limiting | `Microsoft.AspNetCore.RateLimiting` | Partitioned by API client |
 | Time | `TimeProvider` | Never call `DateTime.UtcNow` directly in domain code |
 | Testing | xUnit, `WebApplicationFactory`, Testcontainers.MsSql | No EF in-memory provider for persistence tests |

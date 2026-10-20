@@ -308,6 +308,8 @@ gantt
     Docker CI docs demo                   :p7, after p6, 5d
 ```
 
+> **Order change (2026-10-20, ISSUE-025):** after Phase 1, a **UI phase (U1–U5)** runs before Phase 2: Keycloak + Mailpit for development (ADR-011), account approval, request visibility (ISSUE-013), the React shell (Home, sign-in, logout, dashboard) and an admin registrations screen. The rest of Phase 6 (module screens) follows each module as it is built; Phase 7 keeps production hosting, the gateway and the demo.
+
 > Phases 3 and 4 overlap on the chart. As a solo developer, either work on them alternately or run them back to back. Running them back to back adds about 1 week.
 
 ---
@@ -333,7 +335,8 @@ gantt
 | Rate limiter is per-instance | Phase 4 | Documented limitation, Redis later |
 | No concrete integration scenario | Phase 5 | ADR-008, scenario in section 6 |
 | Gateway adds little to a monolith | Phase 7 | Optional, documented purpose |
-| Frontend stack unspecified | Phase 6 | Vite, TanStack Query, OpenAPI types |
+| Frontend stack unspecified | UI phase (U4), pulled forward | Vite, React + TS, MUI core, TanStack Query, React Hook Form + Zod, OpenAPI types (all free/open source) |
+| No login, registration or password reset for humans | UI phase (U1) | ADR-011: Keycloak (dev), Mailpit, self-registration with approval |
 
 ---
 

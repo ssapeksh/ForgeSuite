@@ -163,7 +163,7 @@ erDiagram
     }
 ```
 
-> **Decided in [ADR-001](adr/ADR-001-identity-and-roles.md):** JWT tokens from an external provider (`dotnet user-jwts` in development). The `Core` module owns this schema. `AppUser` is created just in time on a user's first request, keyed by `ExternalSubjectId` (the token's `sub`). **Roles come from the token's `role` claim, so `Role` and `UserRole` are not built yet**; add them only if ForgeSuite ever has to manage roles itself. **Organisation ([ADR-009](adr/ADR-009-organization-model.md)):** departments form a tree; positions form the reporting hierarchy; users hold positions through assignments (several allowed, exactly one active primary, enforced by filtered unique indexes). A user's department comes from their assignment's position, so `AppUser` has no `DepartmentId`.
+> **Decided in [ADR-001](adr/ADR-001-identity-and-roles.md):** JWT tokens from an external provider (a local Keycloak in development since [ADR-011](adr/ADR-011-keycloak-for-development.md); `dotnet user-jwts` before that). The `Core` module owns this schema. `AppUser` is created just in time on a user's first request, keyed by `ExternalSubjectId` (the token's `sub`). **Roles come from the token's `role` claim, so `Role` and `UserRole` are not built yet**; add them only if ForgeSuite ever has to manage roles itself. **Organisation ([ADR-009](adr/ADR-009-organization-model.md)):** departments form a tree; positions form the reporting hierarchy; users hold positions through assignments (several allowed, exactly one active primary, enforced by filtered unique indexes). A user's department comes from their assignment's position, so `AppUser` has no `DepartmentId`.
 
 ---
 

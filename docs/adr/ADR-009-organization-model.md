@@ -30,7 +30,7 @@ Multi-step approvals were previously out of scope (Project Scope, "future featur
 - **Users can be pre-provisioned** by an Admin (`POST /api/users`, keyed by the token's `sub`), so positions can be assigned before someone first signs in; their first sign-in reuses that row (ADR-001 just-in-time provisioning).
 - **Other modules** read the structure only through `IOrganizationDirectory` in the `ForgeSuite.Contracts` project (see ADR-002 amendment).
 - Admin endpoints (`Admin` role): `/api/org/departments`, `/api/org/positions`, `/api/org/assignments`, `/api/users`. Any signed-in user may read the department tree, positions, and their own profile (`GET /api/users/me`).
-- A Development-only, idempotent **demo seeder** (`Seed:DemoOrganization=true`) creates a small IT/Finance organisation whose users match `dotnet user-jwts` names.
+- A Development-only, idempotent **demo seeder** (`Seed:DemoOrganization=true`) creates a small IT/Finance organisation whose users match the demo accounts of the local Keycloak realm (originally `dotnet user-jwts` names; re-linked since ADR-011).
 
 ### Industry research: one person, several positions
 | System | Model |

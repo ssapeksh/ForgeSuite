@@ -19,9 +19,10 @@ builder.Services.AddExceptionHandler<PersistenceExceptionHandler>(); // races ca
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
-// ADR-001: JWT bearer tokens. Issuer, audiences and signing keys come from configuration
-// (Authentication:Schemes:Bearer), written by `dotnet user-jwts` in Development. With no
-// configuration, no token validates, so the API fails closed.
+// ADR-001: JWT bearer tokens, validated with settings from configuration (Authentication:Schemes:Bearer).
+// Development points Authority at the local Keycloak realm (ADR-011): the issuer and the signing keys come
+// from its discovery document. Tests set their own issuer and key. With no configuration, no token
+// validates, so the API fails closed.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

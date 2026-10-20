@@ -48,6 +48,18 @@ public sealed class AppUser
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset? LastSeenAtUtc { get; private set; }
 
+    /// <summary>
+    /// Points this profile at a new identity-provider subject, keeping its internal <see cref="Id"/> and so every
+    /// assignment, request and history entry that refers to it. ADR-001 planned for exactly this when the
+    /// provider changes (dev tokens → Keycloak, ADR-011): only ExternalSubjectId needs remapping.
+    /// </summary>
+    public void RelinkTo(string externalSubjectId)
+    {
+        if (string.IsNullOrWhiteSpace(externalSubjectId))
+            throw new ArgumentException("A subject is required.", nameof(externalSubjectId));
+        ExternalSubjectId = externalSubjectId.Trim();
+    }
+
     /// <summary>Records activity; returns true when the row actually changed and needs saving.</summary>
     public bool MarkSeen(TimeProvider clock)
     {

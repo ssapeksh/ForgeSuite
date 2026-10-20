@@ -91,7 +91,7 @@ flowchart LR
 - React UI, Docker Compose, a CI pipeline, and OpenAPI documentation.
 
 **Explicitly out of scope (v1)**
-- Microservice extraction, a message broker, multi-tenancy, multi-step approvals, business-hours SLA, cloud deployment.
+- Microservice extraction, a message broker, multi-tenancy, business-hours SLA, cloud deployment, SMS. (Multi-step approvals moved *into* scope on 2026-10-19, ADR-010; self-registration and account emails on 2026-10-20, ADR-011.)
 
 ---
 

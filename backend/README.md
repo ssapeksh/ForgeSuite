@@ -110,28 +110,36 @@ Two people changing the same thing at the same moment: one wins; the other gets 
 
 Every `/api` endpoint needs a JWT bearer token; health checks and the OpenAPI document don't. Without a token the API returns `401`; with a token but the wrong role, `403`.
 
-In development, create tokens with `dotnet user-jwts`. The first run stores a signing key in your User Secrets; the issuer and audiences are already in `appsettings.Development.json`:
+In development, tokens come from a **local Keycloak** ([ADR-011](../docs/adr/ADR-011-keycloak-for-development.md)), which also provides sign-in, registration, email verification and forgot-password. Account emails go to **Mailpit**, a local test inbox. Both run in Docker:
 
 ```powershell
-cd backend/src/ForgeSuite.Api
-dotnet user-jwts create --name alice --role Requester
-dotnet user-jwts create --name bob --role Approver
-dotnet user-jwts list                 # existing tokens
-dotnet user-jwts print <id>           # show one again
+# once: create your local admin password for the Keycloak console (the file is git-ignored)
+copy S:\Project\ForgeSuite\deploy\docker\.env.example S:\Project\ForgeSuite\deploy\docker\.env
+notepad S:\Project\ForgeSuite\deploy\docker\.env
+
+# start (and stop with `down`; `down -v` also forgets registered users and re-imports the realm next time)
+docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.dev.yml up -d
 ```
 
-Send it as `Authorization: Bearer <token>` (see the `@token` variable in `ForgeSuite.Api.http`). On a user's first authenticated request, the Core module creates their `core.AppUsers` row from the token's `sub` claim; `CreatedBy` and other user columns store that row's `Id`.
+| URL | What |
+|---|---|
+| `http://localhost:8080` | Keycloak admin console (realm **forgesuite**; your `.env` credentials) |
+| `http://localhost:8080/realms/forgesuite/account` | A user's own account page: change password, set up an authenticator app |
+| `http://localhost:8025` | Mailpit: every email Keycloak sends (verification, password reset) |
+
+Demo users `alice`, `bob`, `carol`, `dave`, `erin`, `frank` (Requester) and `admin` (Admin) all have the password `ForgeSuite-Demo-1` (local demo only). Get a token from the command line (dev-only client) or with the "Sign in" requests in `ForgeSuite.Api.http`:
+
+```powershell
+curl.exe -s -X POST http://localhost:8080/realms/forgesuite/protocol/openid-connect/token -d grant_type=password -d client_id=forgesuite-dev-cli -d username=alice -d password=ForgeSuite-Demo-1
+```
+
+Send the `access_token` as `Authorization: Bearer <token>`. The API trusts Keycloak through `Authority` in `appsettings.Development.json`: it downloads the realm's discovery document and signing keys, so there is no shared secret. On a user's first authenticated request, the Core module creates their `core.AppUsers` row from the token's `sub` claim (the Keycloak user id); `CreatedBy` and other user columns store that row's `Id`. Tokens made earlier with `dotnet user-jwts` are no longer accepted in Development (integration tests sign their own tokens and are unaffected).
 
 Roles: `Requester`, `Approver`, `InventoryOperator`, `SupportAgent`, `Admin` (see `BuildingBlocks/Identity/Roles.cs`). Roles are global capabilities; **approval rights come from the organisation hierarchy** (ADR-001 amendment, ADR-009), not from the `Approver` role.
 
 ## Organisation and demo data (ADR-009)
 
-Departments form a tree, positions report to positions, and users hold positions through assignments (several allowed, one primary). Manage them with an `Admin` token:
-
-```powershell
-cd backend/src/ForgeSuite.Api
-dotnet user-jwts create --name admin --role Admin
-```
+Departments form a tree, positions report to positions, and users hold positions through assignments (several allowed, one primary). Manage them with an `Admin` token (the `admin` demo user).
 
 For a ready-made demo organisation in Development, enable the seeder once in User Secrets and start the API. It is idempotent and runs on every start while enabled:
 
@@ -140,7 +148,7 @@ cd backend/src/ForgeSuite.Api
 dotnet user-secrets set "Seed:DemoOrganization" "true"
 ```
 
-| Department | Position (rank) → reports to | Holder (`sub`) |
+| Department | Position (rank) → reports to | Holder (Keycloak user) |
 |---|---|---|
 | IT | Head of IT (40) | dave |
 | IT | IT Manager (30) → Head of IT | carol |
@@ -149,7 +157,7 @@ dotnet user-secrets set "Seed:DemoOrganization" "true"
 | FIN | Head of Finance (40) | erin |
 | FIN | Finance Analyst (10) → Head of Finance | frank |
 
-Sign in as one of them with `dotnet user-jwts create --name alice --role Requester` (the name must match the `sub`).
+Sign in as one of them through Keycloak (above). The seeder links each one to the fixed Keycloak user id from `deploy/keycloak/forgesuite-realm.json`; a row created earlier under a `dotnet user-jwts` subject (`alice`) is re-linked, keeping its id, positions and requests.
 
 ## Tests
 

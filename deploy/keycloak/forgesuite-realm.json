@@ -1,0 +1,323 @@
+{
+  "realm": "forgesuite",
+  "displayName": "ForgeSuite",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "rememberMe": false,
+  "editUsernameAllowed": false,
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "noreply@forgesuite.local",
+    "fromDisplayName": "ForgeSuite",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "Requester",
+        "description": "Raise and submit requests (default for new accounts)"
+      },
+      {
+        "name": "Approver",
+        "description": "Reserved for non-hierarchical approvals (ADR-001 amendment)"
+      },
+      {
+        "name": "InventoryOperator",
+        "description": "StockPilot operations (Phase 2)"
+      },
+      {
+        "name": "SupportAgent",
+        "description": "IncidentHub work (Phase 3)"
+      },
+      {
+        "name": "Admin",
+        "description": "Manage organisation, users, approval flows"
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}"
+      },
+      {
+        "name": "default-roles-forgesuite",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization",
+            "Requester"
+          ],
+          "client": {
+            "account": [
+              "view-profile",
+              "manage-account"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-forgesuite",
+    "composite": true,
+    "clientRole": false
+  },
+  "clients": [
+    {
+      "clientId": "forgesuite-web",
+      "name": "ForgeSuite web app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience forgesuite-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "forgesuite-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles as flat role claim",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "claim.name": "role",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "forgesuite-dev-cli",
+      "name": "ForgeSuite dev tooling (local only)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience forgesuite-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "forgesuite-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles as flat role claim",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "claim.name": "role",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "de000000-0000-4000-8000-000000000001",
+      "username": "alice",
+      "email": "alice@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Infra Engineer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000002",
+      "username": "bob",
+      "email": "bob@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Infra Team Lead",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000003",
+      "username": "carol",
+      "email": "carol@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "IT Manager",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000004",
+      "username": "dave",
+      "email": "dave@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Dave",
+      "lastName": "Head of IT",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000005",
+      "username": "erin",
+      "email": "erin@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Erin",
+      "lastName": "Head of Finance",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000006",
+      "username": "frank",
+      "email": "frank@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Frank",
+      "lastName": "Finance Analyst",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000007",
+      "username": "admin",
+      "email": "admin@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "ForgeSuite",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite",
+        "Admin"
+      ]
+    }
+  ]
+}

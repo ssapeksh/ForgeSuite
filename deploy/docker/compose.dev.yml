@@ -1,0 +1,36 @@
+# Local development identity + mail (ADR-011). SQL Server stays on your own instance (SQLEXPRESS / LocalDB).
+#
+#   copy S:\Project\ForgeSuite\deploy\docker\.env.example S:\Project\ForgeSuite\deploy\docker\.env   (once; set a password)
+#   docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.dev.yml up -d
+#
+# Keycloak admin console: http://localhost:8080  ·  Mailpit inbox: http://localhost:8025
+# Start over (re-import the realm, forget registered users): docker compose -f … down -v
+name: forgesuite-dev
+
+services:
+  keycloak:
+    # Pinned: realm export details can change between Keycloak versions.
+    image: quay.io/keycloak/keycloak:26.7.5
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?copy .env.example to .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?copy .env.example to .env}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080" # localhost only: nothing on your network can reach it
+    volumes:
+      # --import-realm imports this file only if the realm doesn't exist yet (first start, or after down -v).
+      - ../keycloak/forgesuite-realm.json:/opt/keycloak/data/import/forgesuite-realm.json:ro
+      # Keycloak's dev database (H2): keeps registered users across restarts.
+      - keycloak-data:/opt/keycloak/data
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:v1.31.4
+    ports:
+      - "127.0.0.1:8025:8025" # web inbox
+      - "127.0.0.1:1025:1025" # SMTP (Keycloak reaches it as mailpit:1025 inside the compose network)
+
+volumes:
+  keycloak-data:
