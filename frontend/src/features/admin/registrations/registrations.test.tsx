@@ -11,6 +11,12 @@ const carl = makeUser({ id: 'carl', displayName: 'Carl Late', email: null, creat
 
 const signedIn = () => fakeAuth({ isAuthenticated: true, name: 'Ada Admin' });
 
+// The page is a lazy route that pulls in the data grid; transforming that module the first time takes about a second,
+// right at findBy's default timeout (ISSUE-039). Load it once up front so every test measures the page, not the import.
+beforeAll(async () => {
+  await import('./RegistrationsPage');
+});
+
 /** Pending/Rejected lists that a test can change between calls (e.g. after an approval). */
 function registrations(initial: Partial<Record<Schemas['UserStatus'], Schemas['UserDto'][]>>) {
   const lists = { ...initial };

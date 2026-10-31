@@ -32,5 +32,25 @@ public interface IOrganizationStore
     Task<bool> SubjectExistsAsync(string externalSubjectId, CancellationToken cancellationToken);
     void Add(AppUser user);
 
+    /// <summary>
+    /// Serialises changes to one tree (ISSUE-024): opens a transaction holding an exclusive lock on it, so a second
+    /// re-parenting waits until this one commits and then reads the new chain. Take it BEFORE reading the chain;
+    /// save, then <see cref="IStructureLock.CommitAsync"/>. Disposing without committing rolls back.
+    /// Throws a 409 org.change_in_progress if the lock isn't free within OrganizationOptions.StructureLockTimeout.
+    /// </summary>
+    Task<IStructureLock> LockStructureAsync(OrgStructure structure, CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The two trees whose cycle checks read a chain of other rows.</summary>
+public enum OrgStructure
+{
+    DepartmentTree,
+    ReportingLines,
+}
+
+public interface IStructureLock : IAsyncDisposable
+{
+    Task CommitAsync(CancellationToken cancellationToken);
 }

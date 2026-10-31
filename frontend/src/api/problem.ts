@@ -54,6 +54,7 @@ const byCode: Record<string, string> = {
   'user.self_action': "You can't change your own account's status.",
   'assignment.position_inactive': 'That position has been deactivated. Choose another one.',
   'position.not_found': "That position doesn't exist any more. Choose another one.",
+  'org.change_in_progress': 'Another change to the organisation structure is being saved. Try again in a moment.',
   'request.no_assignment': 'You need a position before you can submit requests. Ask an administrator to assign one.',
   'request.no_approver': 'Nobody can approve this request yet: the approving position is vacant.',
 };

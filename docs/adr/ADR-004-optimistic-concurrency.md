@@ -46,7 +46,7 @@ On real SQL Server (LocalDB): fixed-order tests (two tabs, stale flow edit, two 
 - **Breaking for clients:** the three `PUT` endpoints need `If-Match`, so a client must GET (or keep the previous response) before editing. The `.http` file shows the pattern.
 - Losers of a race get a clear "reload and try again" instead of a silent overwrite or a 500.
 - No locks are held between reads and writes. Throughput is unaffected; conflicts cost one retry for the loser.
-- **Not covered: write skew across rows.** Two admins can each re-parent a different position (X under Y, Y under X) at the same moment. Each passes its own cycle check, and together they form a loop. Row versions can't see it, because different rows change. It's logged as a latent issue for a later slice (locking or serializable isolation around re-parenting). The org walk-ups stop at `MaxDepth`, so it can't hang.
+- **Write skew across rows (was not covered).** Two admins can each re-parent a different position (X under Y, Y under X) at the same moment. Each passes its own cycle check, and together they form a loop. Row versions can't see it, because different rows change. **Fixed 2026-10-31 (ISSUE-024):** re-parenting is serialised with an application lock (ADR-009 amendment). The general lesson stands: row versions guard the row you write, not the rows you read.
 - Core organisation entities (departments, positions, assignments) have no row version yet. Their admin edits are last-write-wins until that later slice.
 
 ## Alternatives considered

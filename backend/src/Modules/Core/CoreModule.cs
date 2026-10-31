@@ -35,6 +35,7 @@ public static class CoreModule
         services.AddScoped<IAuthorizationHandler, ActiveUserHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveUserResultHandler>();
 
+        services.AddOptions<OrganizationOptions>().BindConfiguration(OrganizationOptions.SectionName);
         services.AddScoped<IOrganizationStore, OrganizationStore>();
         services.AddScoped<CreateDepartment>();
         services.AddScoped<UpdateDepartment>();

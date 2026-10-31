@@ -10,7 +10,7 @@
 | 006 | API key format and hashing | Planned (Phase 4) |
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
 | 008 | Cross-module approval → reservation scenario | Planned (Phase 5) |
-| [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted |
+| [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted, amended 2026-10-31 (re-parenting serialised, ISSUE-024) |
 | [010](ADR-010-configurable-approval-flows.md) | Configurable approval flows | Accepted |
 | [011](ADR-011-keycloak-for-development.md) | Keycloak for development; self-registration with approval; account emails; no SMS | Accepted |
 | [012](ADR-012-user-account-lifecycle.md) | User account lifecycle and the active-user gate | Accepted |
