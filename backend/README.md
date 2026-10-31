@@ -62,7 +62,7 @@ dotnet ef database update --context FlowForgeDbContext --project src/Modules/Flo
 dotnet run --project src/ForgeSuite.Api
 ```
 
-The API listens on `http://localhost:5181` and `https://localhost:7181`. Sample calls are in [`src/ForgeSuite.Api/ForgeSuite.Api.http`](src/ForgeSuite.Api/ForgeSuite.Api.http).
+The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser clients must use the HTTPS address: the HTTP port redirects, and browsers refuse redirected CORS preflights (ISSUE-031). Sample calls are in [`src/ForgeSuite.Api/ForgeSuite.Api.http`](src/ForgeSuite.Api/ForgeSuite.Api.http).
 
 | Endpoint | Purpose |
 |---|---|
