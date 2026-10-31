@@ -7,6 +7,7 @@ export const paths = {
   dashboard: '/dashboard',
   awaitingApproval: '/account/pending',
   accountClosed: '/account/closed',
+  registrations: '/admin/registrations',
 } as const;
 
 /**

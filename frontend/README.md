@@ -1,6 +1,6 @@
 # ForgeSuite — Web app (`forgesuite-web`)
 
-The React + TypeScript client for the ForgeSuite API. Slice U4 delivers the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
+The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
 
 ## Stack
 
@@ -14,6 +14,8 @@ All MIT or Apache-2.0, versions pinned exactly in `package.json` (`.npmrc`: `sav
 | Server state         | TanStack Query                                                                           |
 | Sign-in              | `oidc-client-ts` + `react-oidc-context` (Authorization Code + PKCE)                      |
 | API client           | `openapi-fetch`, types generated from the API's OpenAPI document by `openapi-typescript` |
+| Forms                | React Hook Form + Zod (schemas mirror the API's limits)                                  |
+| Tables               | MUI X Data Grid (community, MIT), loaded only on the admin page                          |
 | Tests                | Vitest, Testing Library, MSW (mock API)                                                  |
 | Quality              | ESLint (`typescript-eslint` strict, React Hooks), Prettier                               |
 
@@ -70,9 +72,10 @@ Run from `S:\Project\ForgeSuite\frontend`:
 ```
 src/
   app/        App (providers), routes, theme, TanStack Query client
-  auth/       OIDC settings, useMe (GET /api/users/me), AccountGate and AccountStatusRoute, sign-out
+  auth/       OIDC settings, useMe (GET /api/users/me), AccountGate, AccountStatusRoute, RequireRole, sign-out
   api/        schema.d.ts (generated), typed client (bearer token, ETag / If-Match), ProblemDetails → messages
   layout/     AppShell (top bar, user menu, skip link), loading and error panels
-  features/   home/, dashboard/, account/ (awaiting approval, account closed), NotFoundPage
-  test/       MSW server and fixtures, renderApp (real routes with a fake sign-in)
+  features/   home/, dashboard/, account/ (awaiting approval, account closed), admin/registrations/, Forbidden and NotFound pages
+  test/       MSW server and fixtures, renderApp (real routes with a fake sign-in); setup fails a test on an
+              unmocked request or any console.error / console.warn (ISSUE-037)
 ```

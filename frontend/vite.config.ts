@@ -13,8 +13,11 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules\/(react|react-dom|react-router|scheduler)\// },
-            { name: 'mui', test: /node_modules\/(@mui|@emotion)\// },
-            { name: 'vendor', test: /node_modules\// },
+            // MUI X (the data grid) is left out of every group on purpose: only the lazily loaded admin page imports
+            // it (routes.tsx), so it lands in that page's chunk and nobody else downloads it. A group of its own
+            // would also capture its dependencies (MUI core), dragging them into a chunk the entry then needs.
+            { name: 'mui', test: /node_modules\/(@mui\/(?!x-)|@emotion\/)/ },
+            { name: 'vendor', test: /node_modules\/(?!@mui\/x-)/ },
           ],
         },
       },
