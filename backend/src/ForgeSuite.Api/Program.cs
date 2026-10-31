@@ -19,6 +19,15 @@ builder.Services.AddExceptionHandler<PersistenceExceptionHandler>(); // races ca
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
+// The OpenAPI document reads these (minimal-API) JSON options, not MVC's below (ISSUE-032). Without them it showed
+// enums as integers, while the API sends names, and every number as "integer or string". Strict number handling here
+// only shapes the document (it promises numbers); controllers keep accepting numbers sent as strings.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
+
 // ADR-001: JWT bearer tokens, validated with settings from configuration (Authentication:Schemes:Bearer).
 // Development points Authority at the local Keycloak realm (ADR-011): the issuer and the signing keys come
 // from its discovery document. Tests set their own issuer and key. With no configuration, no token
@@ -66,7 +75,8 @@ app.UseCorrelationId();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+// Testing too, so OpenApiDocumentTests can check the contract the web client's types are generated from.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapOpenApi().AllowAnonymous();
 }
