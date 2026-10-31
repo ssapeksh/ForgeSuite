@@ -71,6 +71,12 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:De
     await app.Services.SeedDemoOrganizationAsync();
 }
 
+// Development only, opt-in (User Secrets: Seed:DemoCatalog=true). Needs the stockpilot migration applied.
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoCatalog"))
+{
+    await app.Services.SeedDemoCatalogAsync();
+}
+
 app.UseCorrelationId();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

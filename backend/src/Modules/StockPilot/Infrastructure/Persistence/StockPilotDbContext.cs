@@ -1,0 +1,21 @@
+using ForgeSuite.Modules.StockPilot.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
+
+public sealed class StockPilotDbContext(DbContextOptions<StockPilotDbContext> options) : DbContext(options)
+{
+    public const string Schema = StockPilotModule.Schema;
+
+    public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<AdjustmentReason> AdjustmentReasons => Set<AdjustmentReason>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(StockPilotDbContext).Assembly);
+    }
+}

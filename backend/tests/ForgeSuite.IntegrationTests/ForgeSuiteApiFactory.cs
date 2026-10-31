@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
+using ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
@@ -75,6 +76,7 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<CoreDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<FlowForgeDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<StockPilotDbContext>().Database.MigrateAsync();
     }
 
     async Task IAsyncLifetime.DisposeAsync()
