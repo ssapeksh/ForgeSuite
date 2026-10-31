@@ -1,0 +1,35 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+
+// https://vite.dev/config/ — port 5173 is the origin CORS (API) and Keycloak (forgesuite-web) allow.
+export default defineConfig({
+  plugins: [react()],
+  server: { port: 5173, strictPort: true },
+  preview: { port: 5173, strictPort: true },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries change far less often than our code: separate chunks stay cached across our releases.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|react-router|scheduler)\// },
+            { name: 'mui', test: /node_modules\/(@mui|@emotion)\// },
+            { name: 'vendor', test: /node_modules\// },
+          ],
+        },
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test/setup.ts'],
+    restoreMocks: true,
+    // Tests never reach a real API or Keycloak: MSW answers http://api.test (src/test/server.ts).
+    env: {
+      VITE_API_BASE_URL: 'http://api.test',
+      VITE_OIDC_AUTHORITY: 'http://keycloak.test/realms/forgesuite',
+      VITE_OIDC_CLIENT_ID: 'forgesuite-web',
+    },
+  },
+});

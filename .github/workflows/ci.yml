@@ -47,3 +47,42 @@ jobs:
 
       - name: Test
         run: dotnet test ForgeSuite.sln --no-build -c Release
+
+  frontend:
+    name: Frontend lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Exactly the lockfile's versions; fails if package.json and the lockfile disagree.
+      - name: Install
+        run: npm ci
+
+      # The packages that ship to the browser must have no known vulnerabilities (dev tooling: ISSUE-033).
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build

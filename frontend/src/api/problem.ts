@@ -1,0 +1,71 @@
+// The API answers errors as RFC 9457 ProblemDetails, plus a stable "code" (Cross-cutting L1-01). The UI keys its
+// messages on that code, never on the English title, which may change.
+
+export interface ProblemDetails {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  code?: string;
+  traceId?: string;
+  /** Only on 403 user.not_active (ADR-012). */
+  accountStatus?: string;
+  /** Only on 400 validation problems: field → messages. */
+  errors?: Record<string, string[]>;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly problem: ProblemDetails;
+
+  constructor(status: number, problem: ProblemDetails) {
+    super(problem.title ?? `Request failed with status ${String(status)}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.problem = problem;
+  }
+
+  get code(): string | undefined {
+    return this.problem.code;
+  }
+}
+
+/** Reads whatever came back (ProblemDetails JSON, plain text, nothing) into one shape. */
+export function toProblem(body: unknown): ProblemDetails {
+  if (typeof body === 'object' && body !== null) return body;
+  if (typeof body === 'string' && body.trim() !== '') return { detail: body };
+  return {};
+}
+
+export const isNotActive = (error: unknown): boolean => error instanceof ApiError && error.code === 'user.not_active';
+
+const byCode: Record<string, string> = {
+  'user.not_active': 'Your account is not active yet. An administrator has to approve it first.',
+  'request.no_assignment': 'You need a position before you can submit requests. Ask an administrator to assign one.',
+  'request.no_approver': 'Nobody can approve this request yet: the approving position is vacant.',
+};
+
+const byStatus: Record<number, string> = {
+  400: 'Some of the information is not valid. Check the highlighted fields.',
+  401: 'Your session has ended. Sign in again.',
+  403: "You don't have permission to do that.",
+  404: "We couldn't find that. It may have been removed, or you may not have access to it.",
+  409: "That can't be done in the item's current state. Reload and try again.",
+  412: 'Someone else changed this while you were editing. Reload to see their changes, then try again.',
+  428: 'This change needs the version you were editing. Reload and try again.',
+};
+
+/** A message a person can act on. Unknown codes fall back to the status, then to a generic message. */
+export function messageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    const known = (error.code && byCode[error.code]) ?? byStatus[error.status];
+    if (known) return known;
+    if (error.status >= 500) {
+      const reference = error.problem.traceId ? ` (Reference: ${error.problem.traceId})` : '';
+      return `Something went wrong on our side. Please try again.${reference}`;
+    }
+    return error.problem.detail ?? error.message;
+  }
+  if (error instanceof TypeError) return "Can't reach the ForgeSuite API. Check that it is running, then try again.";
+  return 'Something unexpected happened. Please try again.';
+}
