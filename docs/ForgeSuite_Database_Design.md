@@ -385,6 +385,13 @@ erDiagram
 
 **Ledger rule:** the direction comes from `MovementType`, not the sign of `Quantity`. A transfer writes exactly two movements (`TransferOut` at the source, `TransferIn` at the destination) and updates both balances in **one transaction**.
 
+**Built in Phase 2 · P2-1 (catalog), decisions 2026-10-31:**
+- `Product.Sku` and `Warehouse.Code` are stored trimmed and upper case (letters, digits, single hyphens; 2–32 / 2–16 characters). **SKU and `UnitOfMeasureId` can't change after creation**: movements and other systems refer to the SKU, and changing the unit would change what existing quantities mean. Fix a wrong one by deactivating and creating a new product.
+- Quantities and `ReorderThreshold` are `decimal(18,3)`; whole-number units (`EA`, `BOX`) also refuse fractions in the domain. `CK_Products_ReorderThreshold` keeps the threshold ≥ 0.
+- `Warehouse` also has `UpdatedAtUtc` (not in the diagram above). Neither table has `CreatedBy` yet; the movement ledger (P2-2) records actors.
+- Reference data (`UnitsOfMeasure`, `ProductCategories`, `AdjustmentReasons`) is seeded by the migration with fixed ids and read-only through the API for now.
+- Product search: `LIKE '%term%'` on SKU or name (EF Core escapes `%`, `_` and `[` in the term), ordered by SKU, offset paging. Fine at catalog size; see learning note SQL L2-03 for when to change it.
+
 ---
 
 ## 6. ER diagram — `incidenthub`

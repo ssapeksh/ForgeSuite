@@ -58,6 +58,7 @@ dotnet build ForgeSuite.sln
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet ef database update --context CoreDbContext --project src/Modules/Core --startup-project src/ForgeSuite.Api
 dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
+dotnet ef database update --context StockPilotDbContext --project src/Modules/StockPilot --startup-project src/ForgeSuite.Api
 
 dotnet run --project src/ForgeSuite.Api
 ```
@@ -182,8 +183,29 @@ dotnet user-secrets set "Seed:DemoOrganization" "true"
 | IT-INFRA | Infra Engineer (10) → Infra Team Lead | alice |
 | FIN | Head of Finance (40) | erin |
 | FIN | Finance Analyst (10) → Head of Finance | frank |
+| OPS | Warehouse Operator (10) | grace (Keycloak role `InventoryOperator`) |
 
 Sign in as one of them through Keycloak (above). The seeder links each one to the fixed Keycloak user id from `deploy/keycloak/forgesuite-realm.json`; a row created earlier under a `dotnet user-jwts` subject (`alice`) is re-linked, keeping its id, positions and requests.
+
+## Inventory catalog (StockPilot, Phase 2)
+
+Products (`/api/products`, searchable and paged), warehouses (`/api/warehouses`) and reference lists (`/api/units-of-measure`, `/api/product-categories`, `/api/adjustment-reasons`). Anyone signed in can read; `Admin` and `InventoryOperator` (the `grace` demo user) can create, change (with `If-Match`) and deactivate. A product's SKU and unit of measure are fixed once created; products and warehouses are deactivated, never deleted.
+
+For demo products and warehouses in Development (LAP-001, MON-027, CHR-001, PPR-A4, CLN-001; WH-PUN, WH-MUM), enable the catalog seeder once. It is idempotent and needs the `stockpilot` migration applied:
+
+```powershell
+cd backend/src/ForgeSuite.Api
+dotnet user-secrets set "Seed:DemoCatalog" "true"
+```
+
+**`grace` on an existing Keycloak volume.** Keycloak imports the realm file only into an empty volume, so a Keycloak you started before Phase 2 doesn't have `grace`. Add her (and anything else new in the realm file) without touching existing users, with your admin credentials from `deploy/docker/.env`:
+
+```powershell
+docker exec forgesuite-dev-keycloak-1 /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user <KC_BOOTSTRAP_ADMIN_USERNAME> --password <KC_BOOTSTRAP_ADMIN_PASSWORD>
+docker exec forgesuite-dev-keycloak-1 /opt/keycloak/bin/kcadm.sh create partialImport -r forgesuite -s ifResourceExists=SKIP -o -f /opt/keycloak/data/import/forgesuite-realm.json
+```
+
+The second command reports what it added (`"action": "ADDED"` for `grace`) and skips everything that already exists. Then start the API once with `Seed:DemoOrganization=true` so she gets her Warehouse Operator position.
 
 ## Tests
 

@@ -318,6 +318,26 @@
         "default-roles-forgesuite",
         "Admin"
       ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000008",
+      "username": "grace",
+      "email": "grace@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Grace",
+      "lastName": "Warehouse Operator",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite",
+        "InventoryOperator"
+      ]
     }
   ]
 }

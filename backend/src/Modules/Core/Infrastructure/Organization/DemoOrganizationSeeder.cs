@@ -14,6 +14,7 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
 /// IT              Head of IT (40) ← dave · IT Manager (30) → Head of IT ← carol
 /// └ IT-INFRA      Infra Team Lead (20) → IT Manager ← bob · Infra Engineer (10) → Team Lead ← alice
 /// FIN             Head of Finance (40) ← erin · Finance Analyst (10) → Head of Finance ← frank
+/// OPS             Warehouse Operator (10) ← grace (Keycloak role InventoryOperator: maintains the catalog, moves stock)
 /// </code>
 /// </summary>
 internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider clock, ILogger<DemoOrganizationSeeder> logger)
@@ -27,6 +28,7 @@ internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider cloc
         ["dave"] = "de000000-0000-4000-8000-000000000004",
         ["erin"] = "de000000-0000-4000-8000-000000000005",
         ["frank"] = "de000000-0000-4000-8000-000000000006",
+        ["grace"] = "de000000-0000-4000-8000-000000000008", // 7 is admin, who has no demo position
     };
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
@@ -34,6 +36,7 @@ internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider cloc
         var it = await DepartmentAsync("IT", "Information Technology", parent: null, cancellationToken);
         var infra = await DepartmentAsync("IT-INFRA", "Infrastructure", parent: it, cancellationToken);
         var finance = await DepartmentAsync("FIN", "Finance", parent: null, cancellationToken);
+        var operations = await DepartmentAsync("OPS", "Operations", parent: null, cancellationToken);
 
         var headOfIt = await PositionAsync(it, "Head of IT", 40, reportsTo: null, cancellationToken);
         var itManager = await PositionAsync(it, "IT Manager", 30, headOfIt, cancellationToken);
@@ -41,6 +44,7 @@ internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider cloc
         var engineer = await PositionAsync(infra, "Infra Engineer", 10, teamLead, cancellationToken);
         var headOfFinance = await PositionAsync(finance, "Head of Finance", 40, reportsTo: null, cancellationToken);
         var analyst = await PositionAsync(finance, "Finance Analyst", 10, headOfFinance, cancellationToken);
+        var warehouseOperator = await PositionAsync(operations, "Warehouse Operator", 10, reportsTo: null, cancellationToken);
 
         await HolderAsync("dave", "Dave (Head of IT)", headOfIt, cancellationToken);
         await HolderAsync("carol", "Carol (IT Manager)", itManager, cancellationToken);
@@ -48,8 +52,9 @@ internal sealed class DemoOrganizationSeeder(CoreDbContext db, TimeProvider cloc
         await HolderAsync("alice", "Alice (Infra Engineer)", engineer, cancellationToken);
         await HolderAsync("erin", "Erin (Head of Finance)", headOfFinance, cancellationToken);
         await HolderAsync("frank", "Frank (Finance Analyst)", analyst, cancellationToken);
+        await HolderAsync("grace", "Grace (Warehouse Operator)", warehouseOperator, cancellationToken);
 
-        logger.LogInformation("Demo organisation is in place (IT, IT-INFRA, FIN; users alice, bob, carol, dave, erin, frank).");
+        logger.LogInformation("Demo organisation is in place (IT, IT-INFRA, FIN, OPS; users alice, bob, carol, dave, erin, frank, grace).");
     }
 
     private async Task<Department> DepartmentAsync(string code, string name, Department? parent, CancellationToken cancellationToken)

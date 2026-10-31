@@ -19,8 +19,16 @@ Content-Type: application/x-www-form-urlencoded
 
 grant_type=password&client_id=forgesuite-dev-cli&username=admin&password={{demoPassword}}
 
+### Sign in as grace, the inventory operator (catalog and, from P2-2, stock movements)
+# @name graceLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=grace&password={{demoPassword}}
+
 @token = {{aliceLogin.response.body.access_token}}
 @adminToken = {{adminLogin.response.body.access_token}}
+@graceToken = {{graceLogin.response.body.access_token}}
 
 ### Liveness (anonymous)
 GET {{host}}/health/live
@@ -325,6 +333,63 @@ Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 { "reason": "Demo finished" }
+
+### ---------- StockPilot catalog (Phase 2 · P2-1) ----------
+
+### 30. Reference lists: units (EA and BOX are whole-number units), categories, adjustment reasons
+GET {{host}}/api/units-of-measure
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/product-categories
+Authorization: Bearer {{token}}
+
+### 31. grace creates a product. The SKU is stored upper case; SKU and unit can't change later.
+# @name product
+POST {{host}}/api/products
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{
+  "sku": "kbd-001",
+  "name": "Keyboard, US layout",
+  "description": "Wired, full size",
+  "categoryId": 1,
+  "unitOfMeasureId": 1,
+  "reorderThreshold": 4
+}
+
+### 32. Search by SKU or name, paged (any signed-in user; alice can read but not change)
+GET {{host}}/api/products?search=key&page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 33. Change it with the ETag from step 31 (428 without If-Match, 412 when stale)
+PUT {{host}}/api/products/{{product.response.body.$.id}}
+Authorization: Bearer {{graceToken}}
+If-Match: {{product.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "name": "Keyboard, US layout, wired",
+  "description": null,
+  "categoryId": 1,
+  "reorderThreshold": 6
+}
+
+### 34. Deactivate (hidden from the list; ?includeInactive=true shows it; POST …/reactivate brings it back)
+POST {{host}}/api/products/{{product.response.body.$.id}}/deactivate
+Authorization: Bearer {{graceToken}}
+
+### 35. Warehouses (not paged)
+GET {{host}}/api/warehouses
+Authorization: Bearer {{token}}
+
+### 36. alice tries to create a warehouse: 403 (catalog changes need Admin or InventoryOperator)
+POST {{host}}/api/warehouses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "WH-BLR", "name": "Bengaluru" }
 
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

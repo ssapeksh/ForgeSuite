@@ -34,5 +34,6 @@ public sealed class DemoOrganizationSeederTests(ForgeSuiteApiFactory factory)
         var assignments = await admin.GetFromJsonAsync<List<AssignmentDto>>($"/api/org/assignments?userId={alice.Id}", Json);
         Assert.Single(assignments!);                                     // Infra Engineer, assigned once despite two runs
         Assert.Single(users!, u => u.ExternalSubjectId == "de000000-0000-4000-8000-000000000005"); // erin, created fresh
+        Assert.Single(users!, u => u.ExternalSubjectId == "de000000-0000-4000-8000-000000000008"); // grace, the inventory operator
     }
 }
