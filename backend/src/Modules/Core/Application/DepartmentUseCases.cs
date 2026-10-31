@@ -30,7 +30,12 @@ public sealed class UpdateDepartment(IOrganizationStore store)
         var department = await store.RequireDepartmentAsync(command.Id, cancellationToken);
         department.Rename(command.Name);
 
-        if (command.ParentDepartmentId != department.ParentDepartmentId)
+        // Same write-skew risk as reporting lines (ISSUE-024): moves take turns, renames don't wait.
+        await using var tree = command.ParentDepartmentId != department.ParentDepartmentId
+            ? await store.LockStructureAsync(OrgStructure.DepartmentTree, cancellationToken)
+            : null;
+
+        if (tree is not null)
         {
             Department? newParent = null;
             IReadOnlyList<int> newParentAncestors = [];
@@ -44,6 +49,8 @@ public sealed class UpdateDepartment(IOrganizationStore store)
         }
 
         await store.SaveChangesAsync(cancellationToken);
+        if (tree is not null)
+            await tree.CommitAsync(cancellationToken);
         return department;
     }
 }

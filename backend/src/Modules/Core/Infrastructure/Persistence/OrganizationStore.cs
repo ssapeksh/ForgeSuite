@@ -1,11 +1,23 @@
+using System.Data;
+using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.Modules.Core.Application;
 using ForgeSuite.Modules.Core.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 
 namespace ForgeSuite.Modules.Core.Infrastructure.Persistence;
 
-internal sealed class OrganizationStore(CoreDbContext db) : IOrganizationStore
+internal sealed class OrganizationStore(CoreDbContext db, IOptions<OrganizationOptions> options) : IOrganizationStore
 {
+    /// <summary>sp_getapplock resource names. Fixed strings: every process that edits a tree must use the same one.</summary>
+    internal static string ResourceFor(OrgStructure structure) => structure switch
+    {
+        OrgStructure.DepartmentTree => "core.department-tree",
+        OrgStructure.ReportingLines => "core.reporting-lines",
+        _ => throw new ArgumentOutOfRangeException(nameof(structure)),
+    };
+
     // Guards the walk-up loops against bad data (a cycle that slipped past the domain checks).
     internal const int MaxDepth = 64;
 
@@ -87,6 +99,57 @@ internal sealed class OrganizationStore(CoreDbContext db) : IOrganizationStore
 
     public void Add(AppUser user) => db.AppUsers.Add(user);
 
+    public async Task<IStructureLock> LockStructureAsync(OrgStructure structure, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is not null)
+            throw new InvalidOperationException("Take the structure lock before starting any other transaction.");
+
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // An application lock is a named lock in SQL Server's lock manager, not on any row. Owned by the
+            // transaction, it's released on commit or rollback, so it can't leak past this unit of work.
+            var connection = db.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction.GetDbTransaction();
+            command.CommandText =
+                "DECLARE @result int; " +
+                "EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @timeoutMs; " +
+                "SELECT @result;";
+            AddParameter(command, "@resource", ResourceFor(structure));
+            AddParameter(command, "@timeoutMs", (int)options.Value.StructureLockTimeout.TotalMilliseconds);
+
+            // 0 = granted, 1 = granted after waiting; negative = not granted (-1 timeout, -2 cancelled,
+            // -3 deadlock victim, -999 error). Ignoring this would silently run WITHOUT the lock.
+            var result = Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
+            if (result < 0)
+                throw new DomainRuleViolationException("org.change_in_progress",
+                    "Another change to the organisation structure is being saved. Try again.");
+
+            return new StructureLock(transaction);
+        }
+        catch
+        {
+            await transaction.DisposeAsync(); // rolls back
+            throw;
+        }
+
+        static void AddParameter(IDbCommand command, string name, object value)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
+        }
+    }
+
+    private sealed class StructureLock(IDbContextTransaction transaction) : IStructureLock
+    {
+        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+
+        public ValueTask DisposeAsync() => transaction.DisposeAsync(); // without a commit: rollback, lock released
+    }
+
     /// <summary>
     /// Saves, writing primary-flag demotions before promotions. The filtered unique index allows one active
     /// primary per user and SQL Server checks it after every statement, so if EF happened to send
@@ -108,7 +171,10 @@ internal sealed class OrganizationStore(CoreDbContext db) : IOrganizationStore
             return;
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Inside a structure lock the caller's transaction already covers both passes, and owns the commit.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         foreach (var assignment in promotions)
             assignment.SetPrimary(false);
         await db.SaveChangesAsync(cancellationToken); // pass 1: demotions (and new rows, not yet primary)
@@ -116,6 +182,7 @@ internal sealed class OrganizationStore(CoreDbContext db) : IOrganizationStore
         foreach (var assignment in promotions)
             assignment.SetPrimary(true);
         await db.SaveChangesAsync(cancellationToken); // pass 2: promotions
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
     }
 }

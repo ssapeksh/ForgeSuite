@@ -31,7 +31,13 @@ public sealed class UpdatePosition(IOrganizationStore store)
         if (command.DepartmentId != position.DepartmentId)
             position.MoveToDepartment(await store.RequireDepartmentAsync(command.DepartmentId, cancellationToken));
 
-        if (command.ReportsToPositionId != position.ReportsToPositionId)
+        // Re-parenting checks a chain of OTHER rows, so two at once could each pass and together make a loop (write
+        // skew, ISSUE-024). The lock makes them take turns; renames and rank changes don't need it.
+        await using var reportingLines = command.ReportsToPositionId != position.ReportsToPositionId
+            ? await store.LockStructureAsync(OrgStructure.ReportingLines, cancellationToken)
+            : null;
+
+        if (reportingLines is not null)
         {
             Position? manager = null;
             IReadOnlyList<int> managerChain = [];
@@ -45,6 +51,8 @@ public sealed class UpdatePosition(IOrganizationStore store)
         }
 
         await store.SaveChangesAsync(cancellationToken);
+        if (reportingLines is not null)
+            await reportingLines.CommitAsync(cancellationToken);
         return position;
     }
 }
