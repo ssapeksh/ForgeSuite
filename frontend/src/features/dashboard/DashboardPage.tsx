@@ -1,6 +1,10 @@
-import { Box, Card, CardContent, Chip, Link, Stack, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, Chip, Link, Stack, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router';
+import { paths } from '../../auth/accountRouting';
 import { accountConsoleUrl } from '../../auth/oidc';
+import { hasRole, Roles } from '../../auth/roles';
 import { useMe } from '../../auth/useMe';
+import { useRegistrations } from '../admin/registrations/queries';
 import { useAwaitingMyApproval, useMyRequests } from './queries';
 import { RequestPanel } from './RequestPanel';
 
@@ -9,6 +13,7 @@ export function DashboardPage() {
   const { data: me } = useMe();
   const mine = useMyRequests();
   const awaitingMe = useAwaitingMyApproval();
+  const registrations = useRegistrations('Pending');
 
   // The AccountGate only renders this page once "me" has loaded.
   if (!me) return null;
@@ -18,6 +23,26 @@ export function DashboardPage() {
       <Typography variant="h4" component="h1">
         Welcome, {me.displayName}
       </Typography>
+
+      {hasRole(me, Roles.Admin) && (
+        <Card component="section" aria-labelledby="registrations-heading" variant="outlined">
+          <CardContent>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
+              <div>
+                <Typography id="registrations-heading" variant="h6" component="h2">
+                  Registrations waiting
+                </Typography>
+                <Typography variant="h4" component="p" data-testid="registrations-count">
+                  {registrations.data ? registrations.data.length : '–'}
+                </Typography>
+              </div>
+              <Button component={RouterLink} to={paths.registrations} variant="outlined">
+                Review registrations
+              </Button>
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
         <RequestPanel id="mine" title="My requests" empty="You haven't raised any requests yet." query={mine} />

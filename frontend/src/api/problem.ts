@@ -39,8 +39,21 @@ export function toProblem(body: unknown): ProblemDetails {
 
 export const isNotActive = (error: unknown): boolean => error instanceof ApiError && error.code === 'user.not_active';
 
+/**
+ * Someone else changed the item first: a stale If-Match (412, ADR-004), or a transition that no longer applies because
+ * it already happened (409 user.invalid_transition). Reloading, not retrying, is the answer.
+ */
+export const isConcurrencyConflict = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 412 || error.code === 'user.invalid_transition');
+
 const byCode: Record<string, string> = {
   'user.not_active': 'Your account is not active yet. An administrator has to approve it first.',
+  'user.invalid_transition':
+    'This account is no longer in a state where that can be done. The list has been refreshed.',
+  'user.reason_required': "Give a reason. It's kept on the account for other administrators.",
+  'user.self_action': "You can't change your own account's status.",
+  'assignment.position_inactive': 'That position has been deactivated. Choose another one.',
+  'position.not_found': "That position doesn't exist any more. Choose another one.",
   'request.no_assignment': 'You need a position before you can submit requests. Ask an administrator to assign one.',
   'request.no_approver': 'Nobody can approve this request yet: the approving position is vacant.',
 };

@@ -1,7 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { activeUserHandlers, api, makeMe, makeRequest, notActive, page, server } from '../test/server';
+import {
+  activeUserHandlers,
+  api,
+  makeMe,
+  makeRequest,
+  makeUser,
+  notActive,
+  page,
+  server,
+  usersHandler,
+} from '../test/server';
 import { fakeAuth, renderApp } from '../test/render';
 
 const signedIn = () => fakeAuth({ isAuthenticated: true });
@@ -42,6 +52,7 @@ describe('signed in', () => {
         page([makeRequest({ title: 'New laptop', status: 'PendingApproval' })], 7),
         page([]),
       ),
+      usersHandler({ Pending: [makeUser()] }),
     );
     const { router } = renderApp('/', signedIn());
 
@@ -56,6 +67,9 @@ describe('signed in', () => {
     expect(screen.getByText('Nothing is waiting for you.')).toBeInTheDocument();
     expect(screen.getByText(/Analyst, Finance/)).toBeInTheDocument();
     expect(screen.getByText('Admin')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('registrations-count')).toHaveTextContent('1'); // Admins see the registrations card
+    });
   });
 
   it.each([

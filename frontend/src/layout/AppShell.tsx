@@ -2,6 +2,7 @@ import AccountCircle from '@mui/icons-material/AccountCircle';
 import {
   Alert,
   AppBar,
+  Badge,
   Box,
   Button,
   Container,
@@ -18,6 +19,9 @@ import { useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { Outlet, Link as RouterLink } from 'react-router';
 import { paths } from '../auth/accountRouting';
+import { hasRole, Roles } from '../auth/roles';
+import { useMe } from '../auth/useMe';
+import { useRegistrations } from '../features/admin/registrations/queries';
 import { accountConsoleUrl } from '../auth/oidc';
 import { useSignOut } from '../auth/useSignOut';
 
@@ -51,6 +55,7 @@ export function AppShell() {
           >
             ForgeSuite
           </Typography>
+          {auth.isAuthenticated && <AdminNav />}
           {auth.isAuthenticated ? <UserMenu /> : <SignedOutActions />}
         </Toolbar>
       </AppBar>
@@ -63,6 +68,28 @@ export function AppShell() {
         <Outlet />
       </Container>
     </>
+  );
+}
+
+/** Admins only: Registrations, with how many are waiting. */
+function AdminNav() {
+  const { data: me } = useMe();
+  const pending = useRegistrations('Pending');
+  if (!hasRole(me, Roles.Admin)) return null;
+
+  const waiting = pending.data?.length ?? 0;
+  return (
+    <Button
+      color="inherit"
+      component={RouterLink}
+      to={paths.registrations}
+      aria-label={`Registrations, ${String(waiting)} waiting`}
+      sx={{ mr: 1 }}
+    >
+      <Badge badgeContent={waiting} color="secondary" sx={{ '& .MuiBadge-badge': { right: -12 } }}>
+        Registrations
+      </Badge>
+    </Button>
   );
 }
 
