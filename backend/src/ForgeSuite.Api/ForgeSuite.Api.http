@@ -391,5 +391,42 @@ Content-Type: application/json
 
 { "code": "WH-BLR", "name": "Bengaluru" }
 
+### ---------- StockPilot stock ledger (Phase 2 · P2-2) ----------
+# Uses the product from step 31 and a warehouse id: paste one from step 35 (needs Seed:DemoCatalog, or create one).
+@warehouseId = paste-a-warehouse-id
+
+### 40. grace receives 20 (reactivate the product first if you ran step 34)
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 20, "reference": "PO-1001" }
+
+### 41. grace issues 25: 409 stock.insufficient ("20 available, 25 requested")
+POST {{host}}/api/inventory/issues
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 25 }
+
+### 42. Two damaged: an adjustment Out with reason 1 (DAMAGED)
+POST {{host}}/api/inventory/adjustments
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "direction": "Out", "quantity": 2, "reasonId": 1 }
+
+### 43. Balances (anyone signed in)
+GET {{host}}/api/inventory/balances?productId={{product.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### 44. The ledger, newest first: each line has the balance after it (operators and admins only; alice gets 403)
+GET {{host}}/api/inventory/movements?productId={{product.response.body.$.id}}
+Authorization: Bearer {{graceToken}}
+
+### 45. Low stock: active products whose total available is at or below the reorder threshold
+GET {{host}}/api/inventory/low-stock
+Authorization: Bearer {{token}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

@@ -102,7 +102,7 @@ public sealed class UpdateWarehouse(ICatalogStore store, TimeProvider clock)
         ?? throw new DomainNotFoundException("warehouse.not_found", $"Warehouse {id} doesn't exist.");
 }
 
-public sealed class ChangeWarehouseActive(ICatalogStore store, TimeProvider clock)
+public sealed class ChangeWarehouseActive(ICatalogStore store, IStockLedger ledger, TimeProvider clock)
 {
     public async Task<Warehouse> HandleAsync(Guid id, bool active, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
@@ -111,7 +111,7 @@ public sealed class ChangeWarehouseActive(ICatalogStore store, TimeProvider cloc
         if (active)
             warehouse.Reactivate(clock);
         else
-            warehouse.Deactivate(clock);
+            warehouse.Deactivate(await ledger.HoldsStockAsync(warehouse.Id, cancellationToken), clock);
 
         await store.SaveChangesAsync(cancellationToken);
         return warehouse;

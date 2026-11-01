@@ -390,6 +390,7 @@ erDiagram
 - Quantities and `ReorderThreshold` are `decimal(18,3)`; whole-number units (`EA`, `BOX`) also refuse fractions in the domain. `CK_Products_ReorderThreshold` keeps the threshold ≥ 0.
 - `Warehouse` also has `UpdatedAtUtc` (not in the diagram above). Neither table has `CreatedBy` yet; the movement ledger (P2-2) records actors.
 - Reference data (`UnitsOfMeasure`, `ProductCategories`, `AdjustmentReasons`) is seeded by the migration with fixed ids and read-only through the API for now.
+- **P2-2 (ledger):** balances change only through single guarded `UPDATE … OUTPUT` statements ([ADR-015](adr/ADR-015-inventory-ledger-guarded-updates.md)); `InventoryBalances` has **no** row version. `StockMovements` stores one free-text `Reference` (≤ 64, e.g. `PO-1234`) and a `Note` (≤ 500) instead of `ReferenceType`/`ReferenceId`; `TransferId` and `ReservationId` arrive with transfers (P2-4) and reservations (P2-5). Extra check: `OnHandAfter >= 0 AND ReservedAfter >= 0`. Low stock = an active product's total available quantity across warehouses ≤ its `ReorderThreshold`.
 - Product search: `LIKE '%term%'` on SKU or name (EF Core escapes `%`, `_` and `[` in the term), ordered by SKU, offset paging. Fine at catalog size; see learning note SQL L2-03 for when to change it.
 
 ---

@@ -20,7 +20,7 @@ ForgeSuite/
 |---|---|---|
 | **Core** | Users, departments (tree), positions (reporting lines) and assignments; the current user and organisation directory for other modules (ADR-001, ADR-009) | JWT authentication, user provisioning, org structure with admin endpoints and demo seeder |
 | **FlowForge** | Workflow and approval lifecycle | Requests with configurable, hierarchy-based approval flows, optimistic concurrency, history and object-level visibility |
-| **StockPilot** | Inventory, reservations, and stock movements | Catalog: products (search, paging), warehouses, units/categories/adjustment reasons. Stock ledger next (Phase 2) |
+| **StockPilot** | Inventory, reservations, and stock movements | Catalog (products, warehouses, reference data); stock ledger: receipts, issues, adjustments, balances, low stock, oversell-proof (ADR-015). Idempotency, transfers and reservations next |
 | **IncidentHub** | Incidents, SLA tracking, and escalation | Placeholder |
 | **DevGate** | API keys, scopes, rate limits, and usage | Placeholder |
 

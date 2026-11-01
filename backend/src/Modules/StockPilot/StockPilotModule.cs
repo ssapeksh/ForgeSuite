@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ForgeSuite.Modules.StockPilot;
 
 /// <summary>
-/// Registers StockPilot (inventory) with the host. Owns the stockpilot schema. P2-1: the catalog (products,
-/// warehouses, reference data); stock balances and movements arrive in P2-2.
+/// Registers StockPilot (inventory) with the host. Owns the stockpilot schema: the catalog (products, warehouses,
+/// reference data, P2-1) and the stock ledger (balances and movements, P2-2).
 /// </summary>
 public static class StockPilotModule
 {
@@ -29,6 +29,9 @@ public static class StockPilotModule
         services.AddScoped<CreateWarehouse>();
         services.AddScoped<UpdateWarehouse>();
         services.AddScoped<ChangeWarehouseActive>();
+        // The stock ledger (ADR-015): guarded single-statement updates plus an append-only movement log.
+        services.AddScoped<IStockLedger, StockLedger>();
+        services.AddScoped<RecordStockMovement>();
         services.AddScoped<DemoCatalogSeeder>();
 
         return mvc;

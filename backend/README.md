@@ -207,6 +207,18 @@ docker exec forgesuite-dev-keycloak-1 /opt/keycloak/bin/kcadm.sh create partialI
 
 The second command reports what it added (`"action": "ADDED"` for `grace`) and skips everything that already exists. Then start the API once with `Seed:DemoOrganization=true` so she gets her Warehouse Operator position.
 
+### Stock ledger ([ADR-015](../docs/adr/ADR-015-inventory-ledger-guarded-updates.md))
+
+`InventoryOperator` (grace) records stock with `POST /api/inventory/receipts`, `/issues` and `/adjustments` (direction `In`/`Out` plus a reason). An issue or adjustment out only succeeds while enough is available (on hand minus reserved); otherwise `409 stock.insufficient` says how much there is. Every change appends one line to the movement ledger with the balance right after it; nothing edits or deletes a line.
+
+| Read | Who |
+|---|---|
+| `GET /api/inventory/balances?productId=&warehouseId=` | any active account |
+| `GET /api/inventory/low-stock`: total available ≤ reorder threshold | any active account |
+| `GET /api/inventory/movements?productId=&warehouseId=&from=&to=` | `InventoryOperator`, `Admin` |
+
+A warehouse can't be deactivated while it holds stock; a deactivated product can still be issued, but not received.
+
 ## Tests
 
 ```powershell

@@ -44,11 +44,14 @@ public sealed class Warehouse
         UpdatedAtUtc = clock.GetUtcNow();
     }
 
-    /// <summary>Already inactive: nothing changes. (P2-2 adds: not while it still holds stock.)</summary>
-    public void Deactivate(TimeProvider clock)
+    /// <summary>Already inactive: nothing changes. Not while it still holds stock (move or adjust it out first).</summary>
+    public void Deactivate(bool holdsStock, TimeProvider clock)
     {
         if (!IsActive)
             return;
+        if (holdsStock)
+            throw new DomainRuleViolationException("warehouse.has_stock",
+                $"Warehouse '{Code}' still holds stock. Move or adjust it out before deactivating the warehouse.");
         IsActive = false;
         UpdatedAtUtc = clock.GetUtcNow();
     }

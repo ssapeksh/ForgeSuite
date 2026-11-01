@@ -16,5 +16,6 @@
 | [012](ADR-012-user-account-lifecycle.md) | User account lifecycle and the active-user gate | Accepted |
 | [013](ADR-013-request-visibility.md) | Request visibility (object-level authorization, closes ISSUE-013) | Accepted |
 | [014](ADR-014-spa-authentication-and-tokens.md) | Web app sign-in and token handling: public PKCE client, sessionStorage, refresh-token renewal | Accepted (BFF to revisit in Phase 7) |
+| [015](ADR-015-inventory-ledger-guarded-updates.md) | Inventory ledger and concurrency: guarded atomic updates, append-only movements | Accepted |
 
 Template: Context → Decision → Consequences → Alternatives considered.

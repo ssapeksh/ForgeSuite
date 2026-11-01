@@ -1,0 +1,48 @@
+# ADR-015: Inventory ledger and concurrency: guarded atomic updates
+
+- **Status:** Accepted
+- **Date:** 2026-10-31
+- **Context slice:** Phase 2 · P2-2 (`feature/stockpilot-ledger`); used again by transfers (P2-4) and reservations (P2-5)
+- **Relates to:** [ADR-004](ADR-004-optimistic-concurrency.md) (row versions and ETags for edits), ADR-005 (idempotency, P2-3)
+
+## Context
+
+StockPilot must never let stock go below what's available, even when many requests change the same balance at once (Gate 2: "no oversell proven, every change audited"). Every balance change must also leave a ledger line.
+
+The implementation plan's sequence diagram proposed **optimistic concurrency**: load the balance with its row version, check availability in code, save; on a version conflict, retry once or return 409. Under contention (a popular product, a busy warehouse) that turns into many conflicts: either users see random 409s for stock that *was* available, or the code retries in loops.
+
+## Decision
+
+**Each balance change is one SQL statement that checks and changes the row together, and returns the new values:**
+
+```sql
+UPDATE stockpilot.InventoryBalances
+SET QuantityOnHand = QuantityOnHand + @delta, UpdatedAtUtc = @now
+OUTPUT inserted.QuantityOnHand, inserted.QuantityReserved
+WHERE ProductId = @productId AND WarehouseId = @warehouseId
+  AND QuantityOnHand - QuantityReserved >= @quantity;   -- only for decreases
+```
+
+- **0 rows** on a decrease → `409 stock.insufficient` (with the amount available). No retry: the answer is final.
+- **Increases** create the balance row on first use (`INSERT`). If two first receipts race, the unique index on (product, warehouse) rejects the second insert, which then retries the `UPDATE` once, inside the same transaction.
+- **The ledger line** (`StockMovements`) is inserted in the **same transaction**, with the `OUTPUT` values as its `OnHandAfter`/`ReservedAfter` snapshot. A balance never changes without its line, and the line records exactly what the balance became.
+- **Check constraints** (`QuantityOnHand >= 0`, `0 <= QuantityReserved <= QuantityOnHand`, movement `Quantity > 0`) are the last line of defence against bugs.
+- **The ledger is append-only.** No code updates or deletes a movement; mistakes are corrected with an adjustment (a reason is required).
+- **Balances have no row version.** Nobody edits a balance through a form: it only changes through these statements. Products and warehouses keep ETags for their edits (ADR-004).
+- Implementation: [`StockLedger`](../../backend/src/Modules/StockPilot/Infrastructure/Persistence/StockLedger.cs) runs the statements as plain database commands inside EF Core's transaction, because EF's raw-SQL query API composes `SELECT`s and isn't meant for `UPDATE … OUTPUT`.
+
+## Consequences
+
+- Proven by `StockLedgerTests`: 50 parallel issues of 1 against 10 in stock → exactly 10 succeed, 40 get 409, the balance ends at 0, and the 10 snapshots are 9…0 (the updates applied one at a time). **With a naive read-check-write version swapped in, all 50 "succeeded"**: lost updates that the check constraint couldn't see, because each written value was non-negative.
+- No retries, no row versions for balances, no long-held locks: the row lock lasts one statement plus the movement insert.
+- The rule lives in SQL as well as C#. The domain still validates everything that doesn't depend on the current balance (positive quantity, unit, active product/warehouse, reason); only "is there enough?" is decided by the database.
+- Reservations (P2-5) extend the same pattern (`QuantityReserved += @q WHERE available >= @q`), transfers (P2-4) run two guarded statements in one transaction.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| **Optimistic: row version + retry** (the plan's diagram) | Correct, but under contention most requests conflict and either fail or retry; the retry logic is easy to get subtly wrong |
+| **Pessimistic: `SELECT … WITH (UPDLOCK)` then `UPDATE`** | Also correct; holds the lock across a round trip, and every code path must remember the hint (see SQL L3-03) |
+| **Application lock per product** (as for org re-parenting, ADR-009) | Serialises *all* changes to a product, even in different warehouses; unnecessary when one row is the whole decision |
+| **Event-sourced balances** (balance = sum of movements, computed) | No separate balance row to keep in step, but "is there enough?" then needs a consistent read of the sum, which brings back the concurrency problem plus slower reads |
