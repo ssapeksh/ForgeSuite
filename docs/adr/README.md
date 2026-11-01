@@ -17,5 +17,6 @@
 | [013](ADR-013-request-visibility.md) | Request visibility (object-level authorization, closes ISSUE-013) | Accepted |
 | [014](ADR-014-spa-authentication-and-tokens.md) | Web app sign-in and token handling: public PKCE client, sessionStorage, refresh-token renewal | Accepted (BFF to revisit in Phase 7) |
 | [015](ADR-015-inventory-ledger-guarded-updates.md) | Inventory ledger and concurrency: guarded atomic updates, append-only movements | Accepted, amended 2026-11-01 (lock order for transfers, P2-4; guarded reservation status, P2-5) |
+| [016](ADR-016-background-jobs-in-process.md) | Background jobs inside the API process: periodic-job host, guarded writes instead of leader election | Accepted |
 
 Template: Context → Decision → Consequences → Alternatives considered.
