@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace ForgeSuite.IntegrationTests;
 
@@ -61,6 +62,35 @@ public sealed class OpenApiDocumentTests(ForgeSuiteApiFactory factory)
         }
 
         Assert.Null(Header(paths.GetProperty("/api/inventory/balances").GetProperty("get")));
+    }
+
+    /// <summary>
+    /// The contract snapshot (ISSUE-041): frontend/openapi.json must equal what the API serves, so the web client's
+    /// generated types can't silently fall behind. CI's frontend job checks schema.d.ts against the same file.
+    /// </summary>
+    [Fact]
+    public async Task ServedDocument_MatchesTheCommittedSnapshot()
+    {
+        using var document = await GetDocumentAsync();
+        var served = JsonNode.Parse(document.RootElement.GetRawText())!.AsObject();
+        served.Remove("servers"); // where it happens to be served from isn't part of the contract
+        var snapshot = JsonNode.Parse(await File.ReadAllTextAsync(SnapshotPath()));
+
+        Assert.True(JsonNode.DeepEquals(served, snapshot),
+            "The API's OpenAPI document no longer matches frontend/openapi.json. Run the API, then in "
+            + @"S:\Project\ForgeSuite\frontend run `npm run gen:api`, and commit openapi.json and src/api/schema.d.ts with the change.");
+    }
+
+    private static string SnapshotPath()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "frontend", "openapi.json");
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        throw new FileNotFoundException("frontend/openapi.json wasn't found above the test output folder.");
     }
 
     private async Task<JsonDocument> GetDocumentAsync()

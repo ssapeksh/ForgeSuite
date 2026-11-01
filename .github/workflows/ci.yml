@@ -81,6 +81,11 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      # The web client's types must be what the committed contract snapshot (frontend/openapi.json) generates; the
+      # backend job's OpenApiDocumentTests checks the API against the same file, so neither side can drift (ISSUE-041).
+      - name: API types match the OpenAPI snapshot
+        run: npm run check:api
+
       - name: Test
         run: npm test
 

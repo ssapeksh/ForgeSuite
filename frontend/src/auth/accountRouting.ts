@@ -8,6 +8,12 @@ export const paths = {
   awaitingApproval: '/account/pending',
   accountClosed: '/account/closed',
   registrations: '/admin/registrations',
+  stock: '/inventory/stock',
+  products: '/inventory/products',
+  warehouses: '/inventory/warehouses',
+  movements: '/inventory/movements',
+  transfers: '/inventory/transfers',
+  reservations: '/inventory/reservations',
 } as const;
 
 /**

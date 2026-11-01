@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { Outlet, Link as RouterLink } from 'react-router';
 import { paths } from '../auth/accountRouting';
-import { hasRole, Roles } from '../auth/roles';
+import { hasAnyRole, hasRole, inventoryHistoryReaders, Roles } from '../auth/roles';
 import { useMe } from '../auth/useMe';
 import { useRegistrations } from '../features/admin/registrations/queries';
 import { accountConsoleUrl } from '../auth/oidc';
@@ -55,6 +55,7 @@ export function AppShell() {
           >
             ForgeSuite
           </Typography>
+          {auth.isAuthenticated && <InventoryMenu />}
           {auth.isAuthenticated && <AdminNav />}
           {auth.isAuthenticated ? <UserMenu /> : <SignedOutActions />}
         </Toolbar>
@@ -67,6 +68,56 @@ export function AppShell() {
         )}
         <Outlet />
       </Container>
+    </>
+  );
+}
+
+/**
+ * Inventory, for every active account: Stock, Products, Warehouses. Operators and admins also get the history pages
+ * (Movements, Transfers, Reservations), matching who the API lets read them.
+ */
+function InventoryMenu() {
+  const { data: me } = useMe();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  if (me?.status !== 'Active') return null;
+
+  const close = () => {
+    setAnchor(null);
+  };
+  const items: { to: string; label: string }[] = [
+    { to: paths.stock, label: 'Stock' },
+    { to: paths.products, label: 'Products' },
+    { to: paths.warehouses, label: 'Warehouses' },
+    ...(hasAnyRole(me, inventoryHistoryReaders)
+      ? [
+          { to: paths.movements, label: 'Movements' },
+          { to: paths.transfers, label: 'Transfers' },
+          { to: paths.reservations, label: 'Reservations' },
+        ]
+      : []),
+  ];
+
+  return (
+    <>
+      <Button
+        color="inherit"
+        aria-controls={anchor ? 'inventory-menu' : undefined}
+        aria-haspopup="true"
+        aria-expanded={anchor ? 'true' : undefined}
+        onClick={(event) => {
+          setAnchor(event.currentTarget);
+        }}
+        sx={{ mr: 1 }}
+      >
+        Inventory
+      </Button>
+      <Menu id="inventory-menu" anchorEl={anchor} open={anchor !== null} onClose={close}>
+        {items.map((item) => (
+          <MenuItem key={item.to} component={RouterLink} to={item.to} onClick={close}>
+            {item.label}
+          </MenuItem>
+        ))}
+      </Menu>
     </>
   );
 }

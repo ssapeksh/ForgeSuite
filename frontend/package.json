@@ -16,7 +16,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "gen:api": "node --use-system-ca node_modules/openapi-typescript/bin/cli.js https://localhost:7181/openapi/v1.json -o src/api/schema.d.ts && prettier --write src/api/schema.d.ts"
+    "gen:api": "node --use-system-ca scripts/fetch-openapi.mjs && prettier --write openapi.json && npm run gen:types",
+    "gen:types": "openapi-typescript openapi.json -o src/api/schema.d.ts && prettier --write src/api/schema.d.ts",
+    "check:api": "npm run gen:types && git diff --exit-code -- src/api/schema.d.ts"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

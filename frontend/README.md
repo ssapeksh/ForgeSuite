@@ -57,15 +57,32 @@ The dev server must stay on port **5173**: the API's CORS policy and the Keycloa
 
 Run from `S:\Project\ForgeSuite\frontend`:
 
-| Command                                                       | What it does                                                               |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`                                                 | Dev server with hot reload                                                 |
-| `npm test`                                                    | Unit and component tests once (`npm run test:watch` to keep watching)      |
-| `npm run lint` · `npm run typecheck` · `npm run format:check` | What CI checks                                                             |
-| `npm run build`                                               | Type-check and production build into `dist/`                               |
-| `npm run gen:api`                                             | Regenerate `src/api/schema.d.ts` from the running API's `/openapi/v1.json` |
+| Command                                                                             | What it does                                                                                                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                                                       | Dev server with hot reload                                                                                                         |
+| `npm test`                                                                          | Unit and component tests once (`npm run test:watch` to keep watching)                                                              |
+| `npm run lint` · `npm run typecheck` · `npm run format:check` · `npm run check:api` | What CI checks                                                                                                                     |
+| `npm run build`                                                                     | Type-check and production build into `dist/`                                                                                       |
+| `npm run gen:api`                                                                   | Save the running API's `/openapi/v1.json` as `openapi.json` (the contract snapshot), then regenerate `src/api/schema.d.ts` from it |
+| `npm run gen:types`                                                                 | Regenerate `src/api/schema.d.ts` from `openapi.json` only (no API needed)                                                          |
+| `npm run check:api`                                                                 | Fail if `schema.d.ts` isn't what `openapi.json` generates                                                                          |
 
-**After changing an API contract** (a DTO, a route, an enum): run the API, then `npm run gen:api`, and commit the regenerated `schema.d.ts` together with the backend change. The compiler then shows every place the web app has to follow.
+**After changing an API contract** (a DTO, a route, an enum): run the API, then `npm run gen:api`, and commit `openapi.json` and the regenerated `schema.d.ts` together with the backend change. The compiler then shows every place the web app has to follow. Two checks keep the three in step (ISSUE-041): the backend test `OpenApiDocumentTests.ServedDocument_MatchesTheCommittedSnapshot` fails when the API no longer matches `openapi.json`, and CI's `check:api` fails when `schema.d.ts` no longer matches it.
+
+To save the snapshot without touching your own database, run the API in the `Testing` environment (no seeding, jobs off) and point the script at it:
+
+```powershell
+cd S:\Project\ForgeSuite\backend
+$env:ASPNETCORE_ENVIRONMENT = "Testing"; $env:ConnectionStrings__ForgeSuite = "Server=(localdb)\MSSQLLocalDB;Database=ForgeSuite_OpenApiOnly;Trusted_Connection=True"
+dotnet run --project src\ForgeSuite.Api --no-launch-profile --urls http://localhost:5199
+# second terminal
+cd S:\Project\ForgeSuite\frontend
+node scripts/fetch-openapi.mjs http://localhost:5199/openapi/v1.json; npx prettier --write openapi.json; npm run gen:types
+```
+
+## Inventory pages (P2-6a)
+
+**Inventory** in the top bar: **Stock** (balances with on hand, reserved and available, plus low stock), **Products** (search), **Warehouses** for every active account. Inventory operators and admins also get **Movements** (the ledger, with date filters), **Transfers** and **Reservations** (each opens with its ledger lines). Paging and filters live in the address (`?page=2&warehouseId=…`), so reload, Back and shared links show the same page. The pages are one lazy chunk with the data grid, downloaded on the first visit to any of them. Changing stock (receipts, transfers, reservations…) comes with P2-6b.
 
 ## Layout
 
@@ -75,7 +92,8 @@ src/
   auth/       OIDC settings, useMe (GET /api/users/me), AccountGate, AccountStatusRoute, RequireRole, sign-out
   api/        schema.d.ts (generated), typed client (bearer token, ETag / If-Match), ProblemDetails → messages
   layout/     AppShell (top bar, user menu, skip link), loading and error panels
-  features/   home/, dashboard/, account/ (awaiting approval, account closed), admin/registrations/, Forbidden and NotFound pages
+  features/   home/, dashboard/, account/ (awaiting approval, account closed), admin/registrations/, inventory/ (stock,
+              catalog and history pages, URL paging), Forbidden and NotFound pages
   test/       MSW server and fixtures, renderApp (real routes with a fake sign-in); setup fails a test on an
               unmocked request or any console.error / console.warn (ISSUE-037)
 ```
