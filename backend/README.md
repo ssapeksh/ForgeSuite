@@ -219,6 +219,15 @@ The second command reports what it added (`"action": "ADDED"` for `grace`) and s
 
 A warehouse can't be deactivated while it holds stock; a deactivated product can still be issued, but not received.
 
+### Transfers
+
+`POST /api/inventory/transfers` (`InventoryOperator`, with an `Idempotency-Key`) moves stock between two warehouses: `productId`, `fromWarehouseId`, `toWarehouseId`, `quantity`, optional `reference` and `note`. It's instant and all-or-nothing. The source's available stock goes down and the destination's goes up in one transaction, written as two ledger lines (`TransferOut`, `TransferIn`) that carry the transfer's id. Not enough available at the source: `409 stock.insufficient`, and nothing changes anywhere. The same warehouse twice: `400 transfer.same_warehouse`. A deactivated warehouse on either side: `409 warehouse.inactive`. A discontinued product can still be moved.
+
+| Read | Who |
+|---|---|
+| `GET /api/inventory/transfers?productId=&warehouseId=&from=&to=` (warehouse matches either side; newest first, paged) | `InventoryOperator`, `Admin` |
+| `GET /api/inventory/transfers/{id}`: the transfer with both ledger lines | `InventoryOperator`, `Admin` |
+
 ### Idempotency-Key ([ADR-005](../docs/adr/ADR-005-idempotency-key.md))
 
 The three stock commands require an `Idempotency-Key` header: a new unique value (a UUID is the usual choice) per user action, reused only when **retrying** that action. A key is remembered for 24 hours, per user and per operation:

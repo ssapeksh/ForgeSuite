@@ -460,5 +460,42 @@ Content-Type: application/json
 
 { "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 1 }
 
+### ---------- Transfers (Phase 2 · P2-4) ----------
+# Moves stock from @warehouseId to a second warehouse: paste another id from step 35.
+@toWarehouseId = paste-another-warehouse-id
+
+### 49. grace moves 5 to the second warehouse: 201 with the transfer and both ledger lines (TransferOut, TransferIn)
+# @name transfer
+POST {{host}}/api/inventory/transfers
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: transfer-5-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "fromWarehouseId": "{{warehouseId}}", "toWarehouseId": "{{toWarehouseId}}", "quantity": 5, "reference": "TR-1001" }
+
+### 50. More than is available at the source: 409 stock.insufficient, and nothing changes in either warehouse
+POST {{host}}/api/inventory/transfers
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: transfer-999-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "fromWarehouseId": "{{warehouseId}}", "toWarehouseId": "{{toWarehouseId}}", "quantity": 999 }
+
+### 51. The same warehouse twice: 400 transfer.same_warehouse
+POST {{host}}/api/inventory/transfers
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: transfer-same-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "fromWarehouseId": "{{warehouseId}}", "toWarehouseId": "{{warehouseId}}", "quantity": 1 }
+
+### 52. Transfers touching the second warehouse (either side), newest first
+GET {{host}}/api/inventory/transfers?warehouseId={{toWarehouseId}}
+Authorization: Bearer {{graceToken}}
+
+### 53. One transfer with its two ledger lines
+GET {{host}}/api/inventory/transfers/{{transfer.response.body.$.id}}
+Authorization: Bearer {{graceToken}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

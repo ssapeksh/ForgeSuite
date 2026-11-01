@@ -318,6 +318,9 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
 
+                    b.Property<Guid?>("TransferId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -330,6 +333,9 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AdjustmentReasonId");
 
+                    b.HasIndex("TransferId")
+                        .HasFilter("[TransferId] IS NOT NULL");
+
                     b.HasIndex("WarehouseId");
 
                     b.HasIndex("ProductId", "WarehouseId", "OccurredAtUtc")
@@ -340,6 +346,57 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_StockMovements_After", "[OnHandAfter] >= 0 AND [ReservedAfter] >= 0");
 
                             t.HasCheckConstraint("CK_StockMovements_Quantity", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_StockMovements_Transfer", "([Type] IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NOT NULL) OR ([Type] NOT IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.StockTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FromWarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("ToWarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromWarehouseId");
+
+                    b.HasIndex("ToWarehouseId");
+
+                    b.HasIndex("ProductId", "OccurredAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("StockTransfers", "stockpilot", t =>
+                        {
+                            t.HasCheckConstraint("CK_StockTransfers_Quantity", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_StockTransfers_Warehouses", "[FromWarehouseId] <> [ToWarehouseId]");
                         });
                 });
 
@@ -491,9 +548,35 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.StockTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TransferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.StockTransfer", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("FromWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("ToWarehouseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

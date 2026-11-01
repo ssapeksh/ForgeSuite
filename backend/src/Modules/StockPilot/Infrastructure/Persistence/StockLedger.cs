@@ -23,28 +23,65 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
     // SQL Server: 2601 = duplicate key in a unique index, 2627 = unique constraint violation.
     private static readonly HashSet<int> UniqueViolations = [2601, 2627];
 
-    public async Task<StockMovement> RecordAsync(StockChange change, CancellationToken cancellationToken)
-    {
-        // Join the caller's transaction when there is one (the Idempotency-Key filter's, ADR-005), so the movement and
-        // the key commit together. Otherwise this is the whole unit of work.
-        await using var owned = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
-        var transaction = owned ?? db.Database.CurrentTransaction!;
+    public Task<StockMovement> RecordAsync(StockChange change, CancellationToken cancellationToken) =>
+        InTransactionAsync(async transaction =>
+        {
+            var after = await ApplyAsync(transaction, change, cancellationToken);
+            var movement = change.ToMovement(after.OnHand, after.Reserved);
+            db.StockMovements.Add(movement);
+            await db.SaveChangesAsync(cancellationToken);
+            return movement;
+        }, cancellationToken);
 
-        var after = change.OnHandDelta switch
+    public Task<(StockMovement Out, StockMovement In)> TransferAsync(TransferPlan plan, CancellationToken cancellationToken) =>
+        InTransactionAsync(async transaction =>
+        {
+            // Lock order (ADR-015 amendment, P2-4): the two balance rows are always changed in warehouse-id order, not
+            // source-then-destination. Otherwise A→B (locks A, wants B) and B→A (locks B, wants A) at the same moment
+            // wait for each other and SQL Server kills one (deadlock, error 1205). If the destination comes first and
+            // the source then hasn't enough, the exception rolls the increase back with everything else.
+            var sourceFirst = plan.Out.WarehouseId.CompareTo(plan.In.WarehouseId) < 0;
+            BalanceAfter outAfter, inAfter;
+            if (sourceFirst)
+            {
+                outAfter = await ApplyAsync(transaction, plan.Out, cancellationToken);
+                inAfter = await ApplyAsync(transaction, plan.In, cancellationToken);
+            }
+            else
+            {
+                inAfter = await ApplyAsync(transaction, plan.In, cancellationToken);
+                outAfter = await ApplyAsync(transaction, plan.Out, cancellationToken);
+            }
+
+            var movements = (plan.Out.ToMovement(outAfter.OnHand, outAfter.Reserved), plan.In.ToMovement(inAfter.OnHand, inAfter.Reserved));
+            db.StockTransfers.Add(plan.Transfer);
+            db.StockMovements.AddRange(movements.Item1, movements.Item2);
+            await db.SaveChangesAsync(cancellationToken);
+            return movements;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> in the caller's transaction when there is one (the Idempotency-Key filter's,
+    /// ADR-005), so the movements and the key commit together; otherwise in a transaction of its own.
+    /// </summary>
+    private async Task<T> InTransactionAsync<T>(Func<IDbContextTransaction, Task<T>> work, CancellationToken cancellationToken)
+    {
+        await using var owned = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var result = await work(owned ?? db.Database.CurrentTransaction!);
+        if (owned is not null)
+            await owned.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    /// <summary>One guarded statement for one change; 409 stock.insufficient when a decrease finds too little.</summary>
+    private async Task<BalanceAfter> ApplyAsync(IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken) =>
+        change.OnHandDelta switch
         {
             > 0 => await IncreaseAsync(transaction, change, cancellationToken),
             < 0 => await DecreaseAsync(transaction, change, cancellationToken)
                 ?? throw await InsufficientAsync(transaction, change, cancellationToken),
             _ => throw new NotSupportedException($"{change.Type} doesn't change quantity on hand; it arrives with reservations (P2-5)."),
         };
-
-        var movement = change.ToMovement(after.OnHand, after.Reserved);
-        db.StockMovements.Add(movement);
-        await db.SaveChangesAsync(cancellationToken);
-        if (owned is not null)
-            await owned.CommitAsync(cancellationToken);
-        return movement;
-    }
 
     public Task<bool> HoldsStockAsync(Guid warehouseId, CancellationToken cancellationToken) =>
         db.InventoryBalances.AnyAsync(x => x.WarehouseId == warehouseId && x.QuantityOnHand > 0, cancellationToken);

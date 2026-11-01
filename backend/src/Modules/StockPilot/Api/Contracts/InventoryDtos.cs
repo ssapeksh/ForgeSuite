@@ -27,7 +27,22 @@ public sealed record StockAdjustmentInputDto(
 public sealed record StockMovementDto(
     long Id, Guid ProductId, string Sku, Guid WarehouseId, string WarehouseCode, MovementType Type, decimal Quantity,
     decimal OnHandAfter, decimal ReservedAfter, decimal AvailableAfter, string? AdjustmentReasonCode,
-    string? Reference, string? Note, Guid ActorId, DateTimeOffset OccurredAtUtc);
+    string? Reference, string? Note, Guid ActorId, DateTimeOffset OccurredAtUtc, Guid? TransferId);
+
+/// <summary>Move stock from one warehouse to another (P2-4).</summary>
+public sealed record StockTransferInputDto(
+    Guid ProductId,
+    Guid FromWarehouseId,
+    Guid ToWarehouseId,
+    [Range(typeof(decimal), "0.001", "999999999999999.999")] decimal Quantity,
+    [StringLength(StockMovement.ReferenceMaxLength)] string? Reference,
+    [StringLength(StockMovement.NoteMaxLength)] string? Note);
+
+/// <summary>A transfer with its two ledger lines: what left the source and what arrived at the destination.</summary>
+public sealed record StockTransferDto(
+    Guid Id, Guid ProductId, string Sku, Guid FromWarehouseId, string FromWarehouseCode, Guid ToWarehouseId, string ToWarehouseCode,
+    decimal Quantity, string? Reference, string? Note, Guid ActorId, DateTimeOffset OccurredAtUtc,
+    StockMovementDto Out, StockMovementDto In);
 
 public sealed record InventoryBalanceDto(
     Guid ProductId, string Sku, string ProductName, string UnitOfMeasureCode, Guid WarehouseId, string WarehouseCode,

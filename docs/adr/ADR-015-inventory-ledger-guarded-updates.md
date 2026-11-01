@@ -1,6 +1,6 @@
 # ADR-015: Inventory ledger and concurrency: guarded atomic updates
 
-- **Status:** Accepted
+- **Status:** Accepted, amended 2026-11-01 (P2-4: lock order for changes that touch two balances)
 - **Date:** 2026-10-31
 - **Context slice:** Phase 2 · P2-2 (`feature/stockpilot-ledger`); used again by transfers (P2-4) and reservations (P2-5)
 - **Relates to:** [ADR-004](ADR-004-optimistic-concurrency.md) (row versions and ETags for edits), [ADR-005](ADR-005-idempotency-key.md) (idempotency, P2-3: the ledger joins the key's transaction)
@@ -46,3 +46,20 @@ WHERE ProductId = @productId AND WarehouseId = @warehouseId
 | **Pessimistic: `SELECT … WITH (UPDLOCK)` then `UPDATE`** | Also correct; holds the lock across a round trip, and every code path must remember the hint (see SQL L3-03) |
 | **Application lock per product** (as for org re-parenting, ADR-009) | Serialises *all* changes to a product, even in different warehouses; unnecessary when one row is the whole decision |
 | **Event-sourced balances** (balance = sum of movements, computed) | No separate balance row to keep in step, but "is there enough?" then needs a consistent read of the sum, which brings back the concurrency problem plus slower reads |
+
+## Amendment 2026-11-01 (P2-4 transfers): a fixed lock order for multi-row changes
+
+**Context.** A transfer changes two balance rows in one transaction: a guarded decrease at the source and an increase at the destination. Done in source-then-destination order, a transfer A→B locks A and waits for B while a transfer B→A locks B and waits for A. SQL Server detects the cycle and kills one of them (error **1205**, deadlock victim), which reaches the user as a 500.
+
+**Decision.** Any change that touches more than one balance row changes them **in warehouse-id order** (`Guid.CompareTo`), whatever the direction. When the destination sorts first, its increase runs first; if the source's guarded decrease then finds too little, the `409 stock.insufficient` exception rolls the increase back with the rest of the transaction. Any consistent total order works, because every transaction computes the same one. Reservations that touch several rows (P2-5) follow the same rule.
+
+**Consequences.**
+- Proven by `StockTransferTests.OppositeTransfers_AtTheSameTime_DontDeadlock_AndTheTotalStays`: 40 simultaneous transfers (20 each way) ×3 rounds all succeed and both balances end where they started. **With source-first order swapped in, the same test failed in 3 of 3 runs, with SQL Server error 1205 in the log.**
+- `StockTransferTests.TheDestinationFirstInLockOrder_StillRollsBack_WhenTheSourceFallsShort` covers the rollback path in both directions.
+- A transfer still holds its two row locks for milliseconds; the idempotency key's row (ADR-005) is always locked first, so it can't join a cycle.
+
+| Alternative | Why not |
+|---|---|
+| Catch 1205 and retry | Treats the symptom: the work is wasted and redone, and the retry must happen inside the idempotency transaction |
+| Application lock per product (`sp_getapplock`) | Serialises every transfer of the product, even between unrelated warehouses |
+| One `MERGE` for both rows | Hard to read, MERGE has a history of concurrency bugs, and it still needs the guard |

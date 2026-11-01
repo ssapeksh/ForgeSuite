@@ -74,6 +74,7 @@ public sealed class StockMovement
         Type = change.Type;
         Quantity = change.Quantity;
         AdjustmentReasonId = change.AdjustmentReasonId;
+        TransferId = change.TransferId;
         Reference = change.Reference;
         Note = change.Note;
         ActorId = change.ActorId;
@@ -90,6 +91,10 @@ public sealed class StockMovement
     public decimal OnHandAfter { get; private set; }
     public decimal ReservedAfter { get; private set; }
     public int? AdjustmentReasonId { get; private set; }
+
+    /// <summary>The transfer this line is one half of (TransferOut/TransferIn only, P2-4).</summary>
+    public Guid? TransferId { get; private set; }
+
     public string? Reference { get; private set; }
     public string? Note { get; private set; }
     public Guid ActorId { get; private set; }
@@ -103,13 +108,14 @@ public sealed class StockMovement
 public sealed record StockChange
 {
     private StockChange(Guid productId, Guid warehouseId, MovementType type, decimal quantity, int? adjustmentReasonId,
-        string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc)
+        Guid? transferId, string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc)
     {
         ProductId = productId;
         WarehouseId = warehouseId;
         Type = type;
         Quantity = quantity;
         AdjustmentReasonId = adjustmentReasonId;
+        TransferId = transferId;
         Reference = reference;
         Note = note;
         ActorId = actorId;
@@ -121,6 +127,7 @@ public sealed record StockChange
     public MovementType Type { get; }
     public decimal Quantity { get; }
     public int? AdjustmentReasonId { get; }
+    public Guid? TransferId { get; }
     public string? Reference { get; }
     public string? Note { get; }
     public Guid ActorId { get; }
@@ -131,12 +138,21 @@ public sealed record StockChange
 
     /// <summary>
     /// The rules every movement shares: positive quantity with at most 3 decimals, whole numbers for whole-number
-    /// units; an active warehouse; an active product for anything that ADDS stock (discontinued stock can still leave);
+    /// units; an active warehouse; an active product for anything that ADDS stock (discontinued stock can still leave,
+    /// and can be moved between warehouses: a TransferIn relocates stock, nothing new arrives, P2-4 decision 2a);
     /// a reason for adjustments; short reference and note.
     /// </summary>
     public static StockChange Create(Product product, UnitOfMeasure unit, Warehouse warehouse, MovementType type, decimal quantity,
-        AdjustmentReason? reason, string? reference, string? note, Guid actorId, TimeProvider clock)
+        AdjustmentReason? reason, string? reference, string? note, Guid actorId, TimeProvider clock) =>
+        Create(product, unit, warehouse, type, quantity, reason, reference, note, actorId, clock.GetUtcNow(), transferId: null);
+
+    /// <summary>The same rules, at a given moment and for a given transfer, so both halves of a transfer share them.</summary>
+    internal static StockChange Create(Product product, UnitOfMeasure unit, Warehouse warehouse, MovementType type, decimal quantity,
+        AdjustmentReason? reason, string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc, Guid? transferId)
     {
+        var isTransfer = type is MovementType.TransferOut or MovementType.TransferIn;
+        if (isTransfer != transferId.HasValue)
+            throw new ArgumentException("Transfer movements, and only they, belong to a transfer.", nameof(transferId));
         if (unit.Id != product.UnitOfMeasureId)
             throw new ArgumentException("Pass the product's own unit of measure.", nameof(unit));
         if (quantity <= 0 || decimal.Round(quantity, Product.QuantityScale) != quantity)
@@ -146,7 +162,7 @@ public sealed record StockChange
             throw new DomainValidationException("stock.quantity_invalid", $"{product.Sku} is counted in {unit.Code}: use a whole number.");
         if (!warehouse.IsActive)
             throw new DomainRuleViolationException("warehouse.inactive", $"Warehouse '{warehouse.Code}' is deactivated: no stock can move there.");
-        if (!product.IsActive && type.OnHandDirection() > 0)
+        if (!product.IsActive && type.OnHandDirection() > 0 && type != MovementType.TransferIn)
             throw new DomainRuleViolationException("product.inactive",
                 $"Product '{product.Sku}' is deactivated: its remaining stock can leave, but no new stock can arrive.");
 
@@ -156,9 +172,9 @@ public sealed record StockChange
         if (reason is { IsActive: false })
             throw new DomainRuleViolationException("stock.reason_inactive", $"Reason '{reason.Code}' is no longer in use.");
 
-        return new StockChange(product.Id, warehouse.Id, type, quantity, isAdjustment ? reason!.Id : null,
+        return new StockChange(product.Id, warehouse.Id, type, quantity, isAdjustment ? reason!.Id : null, transferId,
             Optional(reference, StockMovement.ReferenceMaxLength, "reference"), Optional(note, StockMovement.NoteMaxLength, "note"),
-            actorId, clock.GetUtcNow());
+            actorId, occurredAtUtc);
     }
 
     private static string? Optional(string? text, int maxLength, string what)
