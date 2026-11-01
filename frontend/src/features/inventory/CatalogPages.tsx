@@ -3,10 +3,16 @@ import { Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
 import { DataGrid, GridActionsCellItem, type GridColDef } from '@mui/x-data-grid';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { isConcurrencyConflict } from '../../api/problem';
 import { paths } from '../../auth/accountRouting';
+import { catalogEditors, hasAnyRole } from '../../auth/roles';
+import { useMe } from '../../auth/useMe';
 import { ErrorPanel } from '../../layout/ErrorPanel';
+import { ProductDialog, WarehouseDialog } from './CatalogDialogs';
+import { useCatalogChange, type CatalogChange } from './commands';
+import { inventoryMessage } from './errors';
 import { useProducts, useWarehouses, type Product, type Warehouse } from './queries';
-import { PagedGrid } from './shared';
+import { OutcomeSnackbar, PagedGrid, type Outcome } from './shared';
 import { formatQuantity, useUrlState } from './urlState';
 
 const statusColumn = <T extends { isActive: boolean }>(): GridColDef<T> => ({
@@ -21,13 +27,39 @@ const statusColumn = <T extends { isActive: boolean }>(): GridColDef<T> => ({
     ),
 });
 
-/** Inventory › Products: search by SKU or name (server-side, paged). "Stock" opens that product's balances. */
+/** Deactivate / reactivate straight from a row; the answer (or why not) goes to the snackbar. */
+function useActiveToggle(onOutcome: (outcome: Outcome) => void) {
+  const change = useCatalogChange();
+  return async (request: Extract<CatalogChange, { kind: 'product-active' | 'warehouse-active' }>, label: string) => {
+    try {
+      await change.mutateAsync(request);
+      onOutcome({ severity: 'success', message: `${label} was ${request.active ? 'reactivated' : 'deactivated'}.` });
+    } catch (error) {
+      onOutcome({
+        severity: 'warning',
+        message: isConcurrencyConflict(error)
+          ? `${label} was changed by someone else. The list has been refreshed.`
+          : inventoryMessage(error),
+      });
+    }
+  };
+}
+
+/**
+ * Inventory › Products: search by SKU or name (server-side, paged). "Stock" opens that product's balances. Operators
+ * and admins also create, edit and (de)activate products here (P2-6b).
+ */
 export function ProductsPage() {
   const navigate = useNavigate();
   const { page, pageSize, get, setFilters } = useUrlState();
   const search = get('search');
   const [draft, setDraft] = useState(search ?? '');
   const products = useProducts({ search, page, pageSize });
+  const { data: me } = useMe();
+  const canEdit = hasAnyRole(me, catalogEditors);
+  const [editing, setEditing] = useState<{ product?: Product } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const toggle = useActiveToggle(setOutcome);
 
   const columns = useMemo<GridColDef<Product>[]>(
     () => [
@@ -46,8 +78,8 @@ export function ProductsPage() {
       {
         field: 'actions',
         type: 'actions',
-        headerName: 'Stock',
-        width: 80,
+        headerName: 'Actions',
+        width: 100,
         getActions: ({ row }) => [
           <GridActionsCellItem
             key="stock"
@@ -55,10 +87,28 @@ export function ProductsPage() {
             label={`Stock of ${row.sku}`}
             onClick={() => void navigate(`${paths.stock}?productId=${row.id}`)}
           />,
+          ...(canEdit
+            ? [
+                <GridActionsCellItem
+                  key="edit"
+                  label={`Edit ${row.sku}`}
+                  showInMenu
+                  onClick={() => {
+                    setEditing({ product: row });
+                  }}
+                />,
+                <GridActionsCellItem
+                  key="active"
+                  label={`${row.isActive ? 'Deactivate' : 'Reactivate'} ${row.sku}`}
+                  showInMenu
+                  onClick={() => void toggle({ kind: 'product-active', product: row, active: !row.isActive }, row.sku)}
+                />,
+              ]
+            : []),
         ],
       },
     ],
-    [navigate],
+    [navigate, canEdit, toggle],
   );
 
   const submit = (event: SyntheticEvent) => {
@@ -68,9 +118,21 @@ export function ProductsPage() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h4" component="h1">
-        Products
-      </Typography>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography variant="h4" component="h1">
+          Products
+        </Typography>
+        {canEdit && (
+          <Button
+            variant="contained"
+            onClick={() => {
+              setEditing({});
+            }}
+          >
+            New product
+          </Button>
+        )}
+      </Stack>
       <Box component="form" role="search" onSubmit={submit} sx={{ display: 'flex', gap: 1 }}>
         <TextField
           size="small"
@@ -91,14 +153,40 @@ export function ProductsPage() {
         columns={columns}
         empty={search ? `No products match “${search}”.` : 'No products yet.'}
       />
+      {editing && (
+        <ProductDialog
+          product={editing.product}
+          onClose={() => {
+            setEditing(null);
+          }}
+          onDone={(result) => {
+            setEditing(null);
+            setOutcome(result);
+          }}
+        />
+      )}
+      <OutcomeSnackbar
+        outcome={outcome}
+        onClose={() => {
+          setOutcome(null);
+        }}
+      />
     </Stack>
   );
 }
 
-/** Inventory › Warehouses: the whole list (it's short and the API doesn't page it). "Stock" opens its balances. */
+/**
+ * Inventory › Warehouses: the whole list (it's short and the API doesn't page it). "Stock" opens its balances.
+ * Operators and admins also create, edit and (de)activate warehouses; one that holds stock can't be deactivated.
+ */
 export function WarehousesPage() {
   const navigate = useNavigate();
   const warehouses = useWarehouses();
+  const { data: me } = useMe();
+  const canEdit = hasAnyRole(me, catalogEditors);
+  const [editing, setEditing] = useState<{ warehouse?: Warehouse } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const toggle = useActiveToggle(setOutcome);
 
   const columns = useMemo<GridColDef<Warehouse>[]>(
     () => [
@@ -109,8 +197,8 @@ export function WarehousesPage() {
       {
         field: 'actions',
         type: 'actions',
-        headerName: 'Stock',
-        width: 80,
+        headerName: 'Actions',
+        width: 100,
         getActions: ({ row }) => [
           <GridActionsCellItem
             key="stock"
@@ -118,17 +206,49 @@ export function WarehousesPage() {
             label={`Stock in ${row.code}`}
             onClick={() => void navigate(`${paths.stock}?warehouseId=${row.id}`)}
           />,
+          ...(canEdit
+            ? [
+                <GridActionsCellItem
+                  key="edit"
+                  label={`Edit ${row.code}`}
+                  showInMenu
+                  onClick={() => {
+                    setEditing({ warehouse: row });
+                  }}
+                />,
+                <GridActionsCellItem
+                  key="active"
+                  label={`${row.isActive ? 'Deactivate' : 'Reactivate'} ${row.code}`}
+                  showInMenu
+                  onClick={() =>
+                    void toggle({ kind: 'warehouse-active', warehouse: row, active: !row.isActive }, row.code)
+                  }
+                />,
+              ]
+            : []),
         ],
       },
     ],
-    [navigate],
+    [navigate, canEdit, toggle],
   );
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h4" component="h1">
-        Warehouses
-      </Typography>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography variant="h4" component="h1">
+          Warehouses
+        </Typography>
+        {canEdit && (
+          <Button
+            variant="contained"
+            onClick={() => {
+              setEditing({});
+            }}
+          >
+            New warehouse
+          </Button>
+        )}
+      </Stack>
       {warehouses.isError ? (
         <ErrorPanel error={warehouses.error} onRetry={() => void warehouses.refetch()} />
       ) : (
@@ -144,6 +264,24 @@ export function WarehousesPage() {
           localeText={{ noRowsLabel: 'No warehouses yet.' }}
         />
       )}
+      {editing && (
+        <WarehouseDialog
+          warehouse={editing.warehouse}
+          onClose={() => {
+            setEditing(null);
+          }}
+          onDone={(result) => {
+            setEditing(null);
+            setOutcome(result);
+          }}
+        />
+      )}
+      <OutcomeSnackbar
+        outcome={outcome}
+        onClose={() => {
+          setOutcome(null);
+        }}
+      />
     </Stack>
   );
 }

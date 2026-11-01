@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Chip,
   Dialog,
@@ -13,9 +14,11 @@ import {
   Typography,
 } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { paths } from '../../auth/accountRouting';
+import { hasRole, Roles } from '../../auth/roles';
+import { useMe } from '../../auth/useMe';
 import { ErrorPanel } from '../../layout/ErrorPanel';
 import { PageLoading } from '../../layout/PageLoading';
 import {
@@ -29,7 +32,9 @@ import {
   type ReservationStatus,
   type Transfer,
 } from './queries';
-import { FilterChip, MovementLines, PagedGrid, WarehouseFilter } from './shared';
+import { useIdempotencyKey, useReservationAction } from './commands';
+import { inventoryMessage } from './errors';
+import { FilterChip, MovementLines, PagedGrid, WarehouseFilter, type Outcome } from './shared';
 import {
   dateTimeColumn,
   formatDateTime,
@@ -303,19 +308,49 @@ export function ReservationsPage() {
           setParam('open', row.id);
         }}
       />
-      <ReservationDialog
-        id={get('open')}
-        onClose={() => {
-          setParam('open', undefined);
-        }}
-      />
+      {/* Mounted per opening, so its Idempotency-Keys belong to this opening only (decision 2a). */}
+      {get('open') !== undefined && (
+        <ReservationDialog
+          key={get('open')}
+          id={get('open')}
+          onClose={() => {
+            setParam('open', undefined);
+          }}
+        />
+      )}
     </Stack>
   );
 }
 
+/**
+ * One reservation with its ledger lines. An inventory operator can release or consume it while it's Active; each button
+ * has its own Idempotency-Key for this opening, so a retried click can't apply twice.
+ */
 function ReservationDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const reservation = useReservation(id);
   const r = reservation.data;
+  const { data: me } = useMe();
+  const canAct = hasRole(me, Roles.InventoryOperator) && r?.status === 'Active';
+  const keys = { release: useIdempotencyKey(), consume: useIdempotencyKey() };
+  const action = useReservationAction();
+  const [result, setResult] = useState<Outcome | null>(null);
+
+  const act = async (which: 'release' | 'consume') => {
+    if (!r) return;
+    try {
+      const { replayed } = await action.mutateAsync({ id: r.id, action: which, key: keys[which] });
+      setResult({
+        severity: replayed ? 'info' : 'success',
+        message: replayed
+          ? 'This was already done: your earlier attempt went through.'
+          : which === 'release'
+            ? `Released: ${formatQuantity(r.quantity)} ${r.sku} is available again.`
+            : `Consumed: ${formatQuantity(r.quantity)} ${r.sku} has left the stock.`,
+      });
+    } catch (error) {
+      setResult({ severity: 'warning', message: inventoryMessage(error) });
+    }
+  };
   return (
     <Dialog open={id !== undefined} onClose={onClose} maxWidth="md" fullWidth aria-labelledby="reservation-title">
       <DialogTitle id="reservation-title">
@@ -334,12 +369,30 @@ function ReservationDialog({ id, onClose }: { id: string | undefined; onClose: (
               </Typography>
             </Stack>
             <MovementLines label="Ledger lines of this reservation" movements={r.movements} />
+            {result && <Alert severity={result.severity}>{result.message}</Alert>}
           </Stack>
         ) : (
           <PageLoading label="Loading the reservation" />
         )}
       </DialogContent>
       <DialogActions>
+        {canAct && (
+          <>
+            <Button
+              onClick={() => void act('release')}
+              loading={action.isPending && action.variables.action === 'release'}
+            >
+              Release
+            </Button>
+            <Button
+              variant="contained"
+              onClick={() => void act('consume')}
+              loading={action.isPending && action.variables.action === 'consume'}
+            >
+              Consume
+            </Button>
+          </>
+        )}
         <Button onClick={onClose}>Close</Button>
       </DialogActions>
     </Dialog>

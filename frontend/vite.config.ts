@@ -27,6 +27,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Page tests drive whole forms (typing, menus, the data grid) in jsdom, with test files running in parallel. Under
+    // that load one test can take several seconds; 5 s made the suite flaky (ISSUE-048). A real hang still fails.
+    testTimeout: 15_000,
     restoreMocks: true,
     // Tests never reach a real API or Keycloak: MSW answers http://api.test (src/test/server.ts).
     env: {
