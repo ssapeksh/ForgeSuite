@@ -1,10 +1,12 @@
 import {
+  Alert,
   Box,
   Chip,
   FormControl,
   InputLabel,
   MenuItem,
   Select,
+  Snackbar,
   Table,
   TableBody,
   TableCell,
@@ -140,5 +142,28 @@ export function MovementLines({ movements, label }: { movements: Movement[]; lab
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+/** What a dialog reports back to its page, shown in a snackbar. */
+export interface Outcome {
+  severity: 'success' | 'info' | 'warning';
+  message: string;
+}
+
+export function OutcomeSnackbar({ outcome, onClose }: { outcome: Outcome | null; onClose: () => void }) {
+  return (
+    <Snackbar
+      open={outcome !== null}
+      autoHideDuration={6000}
+      onClose={onClose}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+    >
+      {outcome ? (
+        <Alert severity={outcome.severity} variant="filled" onClose={onClose}>
+          {outcome.message}
+        </Alert>
+      ) : undefined}
+    </Snackbar>
   );
 }

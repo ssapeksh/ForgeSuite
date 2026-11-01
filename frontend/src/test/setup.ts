@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { server } from './server';
+
+// findBy*/waitFor give up after 3 s instead of 1 s: under parallel load a lazy page or a debounced search can need
+// more than a second to appear (ISSUE-039, ISSUE-048). A missing element still fails, just a little later.
+configure({ asyncUtilTimeout: 3_000 });
 
 /** Requests no handler answered during the current test. */
 const unhandled: string[] = [];
