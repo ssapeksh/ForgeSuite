@@ -1,0 +1,53 @@
+using ForgeSuite.Modules.StockPilot.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
+
+internal sealed class InventoryBalanceConfiguration : IEntityTypeConfiguration<InventoryBalance>
+{
+    public void Configure(EntityTypeBuilder<InventoryBalance> balance)
+    {
+        // The checks are the last line of defence (ADR-015): even a bug in the guarded updates can't store negative
+        // stock or reserve more than is on hand.
+        balance.ToTable("InventoryBalances", table =>
+        {
+            table.HasCheckConstraint("CK_InventoryBalances_OnHand", "[QuantityOnHand] >= 0");
+            table.HasCheckConstraint("CK_InventoryBalances_Reserved", "[QuantityReserved] >= 0 AND [QuantityReserved] <= [QuantityOnHand]");
+        });
+        balance.Property(x => x.Id).ValueGeneratedNever();
+        balance.Property(x => x.QuantityOnHand).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        balance.Property(x => x.QuantityReserved).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        balance.Ignore(x => x.QuantityAvailable);
+        balance.HasIndex(x => new { x.ProductId, x.WarehouseId }).IsUnique(); // one balance per product per warehouse
+        balance.HasIndex(x => x.WarehouseId);
+        balance.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        balance.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockMovement>
+{
+    public void Configure(EntityTypeBuilder<StockMovement> movement)
+    {
+        movement.ToTable("StockMovements", table =>
+        {
+            table.HasCheckConstraint("CK_StockMovements_Quantity", "[Quantity] > 0"); // the type gives the direction
+            table.HasCheckConstraint("CK_StockMovements_After", "[OnHandAfter] >= 0 AND [ReservedAfter] >= 0");
+        });
+        movement.Property(x => x.Id).UseIdentityColumn();
+        movement.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
+        movement.Property(x => x.Quantity).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        movement.Property(x => x.OnHandAfter).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        movement.Property(x => x.ReservedAfter).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        movement.Property(x => x.Reference).HasMaxLength(StockMovement.ReferenceMaxLength);
+        movement.Property(x => x.Note).HasMaxLength(StockMovement.NoteMaxLength);
+
+        // Movement history for one product in one warehouse, newest first.
+        movement.HasIndex(x => new { x.ProductId, x.WarehouseId, x.OccurredAtUtc }).IsDescending(false, false, true);
+        movement.HasIndex(x => x.WarehouseId);
+        movement.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        movement.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        movement.HasOne<AdjustmentReason>().WithMany().HasForeignKey(x => x.AdjustmentReasonId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

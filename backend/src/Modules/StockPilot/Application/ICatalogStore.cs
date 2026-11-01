@@ -12,6 +12,7 @@ public interface ICatalogStore
     Task<bool> WarehouseCodeExistsAsync(string code, CancellationToken cancellationToken);
     Task<ProductCategory?> FindCategoryAsync(int id, CancellationToken cancellationToken);
     Task<UnitOfMeasure?> FindUnitAsync(int id, CancellationToken cancellationToken);
+    Task<AdjustmentReason?> FindAdjustmentReasonAsync(int id, CancellationToken cancellationToken);
 
     /// <summary>412 concurrency.stale when <paramref name="ifMatch"/> is given and doesn't match (ADR-004).</summary>
     void EnsureVersion(Product product, IfMatch? ifMatch);

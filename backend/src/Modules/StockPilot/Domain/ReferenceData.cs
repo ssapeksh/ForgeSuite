@@ -79,12 +79,12 @@ public sealed class AdjustmentReason
         Name = string.Empty;
     }
 
-    internal AdjustmentReason(int id, string code, string name)
+    internal AdjustmentReason(int id, string code, string name, bool isActive = true)
     {
         Id = id;
         Code = code;
         Name = name;
-        IsActive = true;
+        IsActive = isActive;
     }
 
     public int Id { get; private set; }

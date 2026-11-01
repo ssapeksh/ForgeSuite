@@ -26,6 +26,9 @@ internal sealed class CatalogStore(StockPilotDbContext db) : ICatalogStore
     public Task<UnitOfMeasure?> FindUnitAsync(int id, CancellationToken cancellationToken) =>
         db.UnitsOfMeasure.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    public Task<AdjustmentReason?> FindAdjustmentReasonAsync(int id, CancellationToken cancellationToken) =>
+        db.AdjustmentReasons.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
     public void EnsureVersion(Product product, IfMatch? ifMatch) => db.EnsureMatches(product, ifMatch, $"product '{product.Sku}'");
 
     public void EnsureVersion(Warehouse warehouse, IfMatch? ifMatch) => db.EnsureMatches(warehouse, ifMatch, $"warehouse '{warehouse.Code}'");

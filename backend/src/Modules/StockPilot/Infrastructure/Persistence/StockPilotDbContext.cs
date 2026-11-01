@@ -12,6 +12,8 @@ public sealed class StockPilotDbContext(DbContextOptions<StockPilotDbContext> op
     public DbSet<AdjustmentReason> AdjustmentReasons => Set<AdjustmentReason>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

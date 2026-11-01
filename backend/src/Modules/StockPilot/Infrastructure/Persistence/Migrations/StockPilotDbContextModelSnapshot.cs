@@ -79,6 +79,43 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.InventoryBalance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("QuantityOnHand")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("QuantityReserved")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("ProductId", "WarehouseId")
+                        .IsUnique();
+
+                    b.ToTable("InventoryBalances", "stockpilot", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryBalances_OnHand", "[QuantityOnHand] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryBalances_Reserved", "[QuantityReserved] >= 0 AND [QuantityReserved] <= [QuantityOnHand]");
+                        });
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -189,6 +226,71 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.StockMovement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("AdjustmentReasonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("OnHandAfter")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("ReservedAfter")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdjustmentReasonId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("ProductId", "WarehouseId", "OccurredAtUtc")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("StockMovements", "stockpilot", t =>
+                        {
+                            t.HasCheckConstraint("CK_StockMovements_After", "[OnHandAfter] >= 0 AND [ReservedAfter] >= 0");
+
+                            t.HasCheckConstraint("CK_StockMovements_Quantity", "[Quantity] > 0");
+                        });
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.UnitOfMeasure", b =>
                 {
                     b.Property<int>("Id")
@@ -294,6 +396,21 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                     b.ToTable("Warehouses", "stockpilot");
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.InventoryBalance", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.Product", b =>
                 {
                     b.HasOne("ForgeSuite.Modules.StockPilot.Domain.ProductCategory", null)
@@ -305,6 +422,26 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                     b.HasOne("ForgeSuite.Modules.StockPilot.Domain.UnitOfMeasure", null)
                         .WithMany()
                         .HasForeignKey("UnitOfMeasureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.StockMovement", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.AdjustmentReason", null)
+                        .WithMany()
+                        .HasForeignKey("AdjustmentReasonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
