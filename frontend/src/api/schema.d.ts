@@ -3521,6 +3521,185 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/inventory/transfers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          productId?: string;
+          warehouseId?: string;
+          from?: string;
+          to?: string;
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['PagedResultOfStockTransferDto'];
+            'application/json': components['schemas']['PagedResultOfStockTransferDto'];
+            'text/json': components['schemas']['PagedResultOfStockTransferDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description A new unique value (e.g. a UUID) per action. Retrying with the same key replays the first response instead of applying the change again; reusing it for a different request is 422. */
+          'Idempotency-Key': string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['StockTransferInputDto'];
+          'text/json': components['schemas']['StockTransferInputDto'];
+          'application/*+json': components['schemas']['StockTransferInputDto'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['StockTransferDto'];
+            'application/json': components['schemas']['StockTransferDto'];
+            'text/json': components['schemas']['StockTransferDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Unprocessable Entity */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/inventory/transfers/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['StockTransferDto'];
+            'application/json': components['schemas']['StockTransferDto'];
+            'text/json': components['schemas']['StockTransferDto'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/warehouses': {
     parameters: {
       query?: never;
@@ -4159,6 +4338,17 @@ export interface components {
       /** Format: int32 */
       totalPages?: number;
     };
+    PagedResultOfStockTransferDto: {
+      items: components['schemas']['StockTransferDto'][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      pageSize: number;
+      /** Format: int32 */
+      totalCount: number;
+      /** Format: int32 */
+      totalPages?: number;
+    };
     PositionDto: {
       /** Format: int32 */
       id: number;
@@ -4298,12 +4488,49 @@ export interface components {
       actorId: string;
       /** Format: date-time */
       occurredAtUtc: string;
+      /** Format: uuid */
+      transferId: null | string;
     };
     StockMovementInputDto: {
       /** Format: uuid */
       productId: string;
       /** Format: uuid */
       warehouseId: string;
+      /** Format: double */
+      quantity: number;
+      reference: null | string;
+      note: null | string;
+    };
+    StockTransferDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      /** Format: uuid */
+      fromWarehouseId: string;
+      fromWarehouseCode: string;
+      /** Format: uuid */
+      toWarehouseId: string;
+      toWarehouseCode: string;
+      /** Format: double */
+      quantity: number;
+      reference: null | string;
+      note: null | string;
+      /** Format: uuid */
+      actorId: string;
+      /** Format: date-time */
+      occurredAtUtc: string;
+      out: components['schemas']['StockMovementDto'];
+      in: components['schemas']['StockMovementDto'];
+    };
+    StockTransferInputDto: {
+      /** Format: uuid */
+      productId: string;
+      /** Format: uuid */
+      fromWarehouseId: string;
+      /** Format: uuid */
+      toWarehouseId: string;
       /** Format: double */
       quantity: number;
       reference: null | string;

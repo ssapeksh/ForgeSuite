@@ -125,7 +125,7 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
         var movements = db.StockMovements.AsNoTracking()
             .Where(m => (productId == null || m.ProductId == productId) && (warehouseId == null || m.WarehouseId == warehouseId))
             .Where(m => (from == null || m.OccurredAtUtc >= from) && (to == null || m.OccurredAtUtc < to));
-        return await Project(movements.OrderByDescending(m => m.OccurredAtUtc).ThenByDescending(m => m.Id))
+        return await db.ProjectMovements(movements.OrderByDescending(m => m.OccurredAtUtc).ThenByDescending(m => m.Id))
             .ToPagedResultAsync(page, pageSize, cancellationToken);
     }
 
@@ -135,7 +135,7 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<StockMovementDto>> Movement(long id, CancellationToken cancellationToken)
     {
-        var movement = await Project(db.StockMovements.AsNoTracking().Where(m => m.Id == id)).SingleOrDefaultAsync(cancellationToken);
+        var movement = await db.ProjectMovements(db.StockMovements.AsNoTracking().Where(m => m.Id == id)).SingleOrDefaultAsync(cancellationToken);
         return movement is null ? NotFound() : movement;
     }
 
@@ -143,20 +143,11 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
 
     private async Task<ActionResult<StockMovementDto>> CreatedAsync(StockMovement movement, CancellationToken cancellationToken) =>
         CreatedAtAction(nameof(Movement), new { id = movement.Id },
-            await Project(db.StockMovements.AsNoTracking().Where(m => m.Id == movement.Id)).SingleAsync(cancellationToken));
+            await db.ProjectMovements(db.StockMovements.AsNoTracking().Where(m => m.Id == movement.Id)).SingleAsync(cancellationToken));
 
     private ActionResult InvalidPaging()
     {
         ModelState.AddModelError("pageSize", $"Page must be at least 1 and pageSize must be between 1 and {Paging.MaxPageSize}.");
         return ValidationProblem(ModelState);
     }
-
-    private IQueryable<StockMovementDto> Project(IQueryable<StockMovement> movements) =>
-        from m in movements
-        join p in db.Products on m.ProductId equals p.Id
-        join w in db.Warehouses on m.WarehouseId equals w.Id
-        select new StockMovementDto(m.Id, p.Id, p.Sku, w.Id, w.Code, m.Type, m.Quantity, m.OnHandAfter, m.ReservedAfter,
-            m.OnHandAfter - m.ReservedAfter,
-            db.AdjustmentReasons.Where(r => r.Id == m.AdjustmentReasonId).Select(r => r.Code).SingleOrDefault(),
-            m.Reference, m.Note, m.ActorId, m.OccurredAtUtc);
 }

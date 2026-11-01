@@ -34,6 +34,9 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         {
             table.HasCheckConstraint("CK_StockMovements_Quantity", "[Quantity] > 0"); // the type gives the direction
             table.HasCheckConstraint("CK_StockMovements_After", "[OnHandAfter] >= 0 AND [ReservedAfter] >= 0");
+            // Transfer halves always point at their transfer, and nothing else does (P2-4).
+            table.HasCheckConstraint("CK_StockMovements_Transfer",
+                "([Type] IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NOT NULL) OR ([Type] NOT IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NULL)");
         });
         movement.Property(x => x.Id).UseIdentityColumn();
         movement.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
@@ -49,5 +52,31 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         movement.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         movement.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         movement.HasOne<AdjustmentReason>().WithMany().HasForeignKey(x => x.AdjustmentReasonId).OnDelete(DeleteBehavior.Restrict);
+        movement.HasOne<StockTransfer>().WithMany().HasForeignKey(x => x.TransferId).OnDelete(DeleteBehavior.Restrict);
+        movement.HasIndex(x => x.TransferId).HasFilter("[TransferId] IS NOT NULL");
+    }
+}
+
+internal sealed class StockTransferConfiguration : IEntityTypeConfiguration<StockTransfer>
+{
+    public void Configure(EntityTypeBuilder<StockTransfer> transfer)
+    {
+        transfer.ToTable("StockTransfers", table =>
+        {
+            table.HasCheckConstraint("CK_StockTransfers_Quantity", "[Quantity] > 0");
+            table.HasCheckConstraint("CK_StockTransfers_Warehouses", "[FromWarehouseId] <> [ToWarehouseId]");
+        });
+        transfer.Property(x => x.Id).ValueGeneratedNever();
+        transfer.Property(x => x.Quantity).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        transfer.Property(x => x.Reference).HasMaxLength(StockMovement.ReferenceMaxLength);
+        transfer.Property(x => x.Note).HasMaxLength(StockMovement.NoteMaxLength);
+
+        // Newest first for one product; either side for one warehouse.
+        transfer.HasIndex(x => new { x.ProductId, x.OccurredAtUtc }).IsDescending(false, true);
+        transfer.HasIndex(x => x.FromWarehouseId);
+        transfer.HasIndex(x => x.ToWarehouseId);
+        transfer.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        transfer.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.FromWarehouseId).OnDelete(DeleteBehavior.Restrict);
+        transfer.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.ToWarehouseId).OnDelete(DeleteBehavior.Restrict);
     }
 }

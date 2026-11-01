@@ -14,11 +14,20 @@ public interface IStockLedger
     /// </summary>
     Task<StockMovement> RecordAsync(StockChange change, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Applies both halves of a transfer and stores it with its two movements, in one transaction: all or nothing.
+    /// The two balance rows are always changed in the same order, so opposite transfers can't deadlock. Throws 409
+    /// stock.insufficient when the source hasn't enough available.
+    /// </summary>
+    Task<(StockMovement Out, StockMovement In)> TransferAsync(TransferPlan plan, CancellationToken cancellationToken);
+
     /// <summary>True when any product has quantity on hand in the warehouse.</summary>
     Task<bool> HoldsStockAsync(Guid warehouseId, CancellationToken cancellationToken);
 }
 
 public sealed record StockCommand(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference, string? Note);
+
+public sealed record TransferCommand(Guid ProductId, Guid FromWarehouseId, Guid ToWarehouseId, decimal Quantity, string? Reference, string? Note);
 
 public enum AdjustmentDirection
 {
@@ -54,4 +63,26 @@ public sealed class RecordStockMovement(ICatalogStore catalog, IStockLedger ledg
             await currentUser.GetUserIdAsync(cancellationToken), clock);
         return await ledger.RecordAsync(change, cancellationToken);
     }
+}
+
+/// <summary>Moves stock between two warehouses (P2-4): one transfer, two movements, one transaction.</summary>
+public sealed class TransferStock(ICatalogStore catalog, IStockLedger ledger, ICurrentUser currentUser, TimeProvider clock)
+{
+    public async Task<StockTransfer> TransferAsync(TransferCommand command, CancellationToken cancellationToken)
+    {
+        var product = await catalog.FindProductAsync(command.ProductId, cancellationToken)
+            ?? throw new DomainNotFoundException("product.not_found", $"Product {command.ProductId} doesn't exist.");
+        var from = await FindWarehouseAsync(command.FromWarehouseId, cancellationToken);
+        var to = await FindWarehouseAsync(command.ToWarehouseId, cancellationToken);
+        var unit = (await catalog.FindUnitAsync(product.UnitOfMeasureId, cancellationToken))!;
+
+        var plan = StockTransfer.Plan(product, unit, from, to, command.Quantity, command.Reference, command.Note,
+            await currentUser.GetUserIdAsync(cancellationToken), clock);
+        await ledger.TransferAsync(plan, cancellationToken);
+        return plan.Transfer;
+    }
+
+    private async Task<Warehouse> FindWarehouseAsync(Guid id, CancellationToken cancellationToken) =>
+        await catalog.FindWarehouseAsync(id, cancellationToken)
+        ?? throw new DomainNotFoundException("warehouse.not_found", $"Warehouse {id} doesn't exist.");
 }
