@@ -136,7 +136,7 @@ Infrastructure ──┼──► Application ──► Domain
 | 6 | **Auditability** | ✅ **Fixed** (Phase 1 D): `RequestHistory` written by the domain with every change; per-step `DecidedBy`/`DecidedAtUtc`/`Comment`; reject needs a comment | — | — |
 | 7 | **DRY validation** | DataAnnotations *and* manual trimming checks in the controller | Rules can drift apart | One validation approach decided in Phase 0/1 |
 | 8 | **Observability** | Default console logging only; no structured log sink, metrics or tracing | Hard to diagnose problems outside the IDE | Structured logging + OpenTelemetry (Phase 7, basics in Phase 1) |
-| 9 | **Idempotency** | Not implemented | Retries could duplicate actions | ADR-005 (Phase 2) |
+| 9 | **Idempotency** | ✅ **Fixed** (Phase 2 P2-3): stock commands require `Idempotency-Key`; the key commits with the command, retries replay the stored response | — | — |
 | 10 | **Rate limiting** | Not implemented | External endpoints unprotected | DevGate (Phase 4) |
 | 11 | **Production hardening** | No HSTS or security headers; OpenAPI exposed only in Dev (good) | Weaker transport security when deployed | `UseHsts` + headers (Phase 7) |
 | 12 | **API versioning** | Routes are unversioned (`/api/requests`) | Breaking changes affect every client | Decide before the frontend (Phase 6) |
@@ -168,7 +168,7 @@ Infrastructure ──┼──► Application ──► Domain
 | **W3C Trace Context (`traceparent`)** | ASP.NET supports it natively, but we haven't tied it to our correlation ID or exported traces | ⚠️ Partial |
 | **Health endpoints (liveness/readiness)** | `/health/live` (no dependencies), `/health/ready` (database) | ✅ Followed |
 | **API versioning** | Not defined | ❌ Missing |
-| **Idempotency-Key header** | ADR-005 | 🗓️ Planned |
+| **Idempotency-Key header** | ADR-005: required on stock commands, replay + 422, IETF draft semantics | ✅ Done (Phase 2 P2-3) |
 | **Optimistic concurrency (ETag / If-Match)** | ADR-004 | ✅ Done (Phase 1 C) |
 
 ### 4.2 .NET and C# code

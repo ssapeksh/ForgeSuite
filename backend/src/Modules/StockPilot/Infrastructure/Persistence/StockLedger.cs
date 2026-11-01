@@ -25,7 +25,10 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
 
     public async Task<StockMovement> RecordAsync(StockChange change, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Join the caller's transaction when there is one (the Idempotency-Key filter's, ADR-005), so the movement and
+        // the key commit together. Otherwise this is the whole unit of work.
+        await using var owned = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var transaction = owned ?? db.Database.CurrentTransaction!;
 
         var after = change.OnHandDelta switch
         {
@@ -38,7 +41,8 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
         var movement = change.ToMovement(after.OnHand, after.Reserved);
         db.StockMovements.Add(movement);
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (owned is not null)
+            await owned.CommitAsync(cancellationToken);
         return movement;
     }
 

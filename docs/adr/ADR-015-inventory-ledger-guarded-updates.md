@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-31
 - **Context slice:** Phase 2 · P2-2 (`feature/stockpilot-ledger`); used again by transfers (P2-4) and reservations (P2-5)
-- **Relates to:** [ADR-004](ADR-004-optimistic-concurrency.md) (row versions and ETags for edits), ADR-005 (idempotency, P2-3)
+- **Relates to:** [ADR-004](ADR-004-optimistic-concurrency.md) (row versions and ETags for edits), [ADR-005](ADR-005-idempotency-key.md) (idempotency, P2-3: the ledger joins the key's transaction)
 
 ## Context
 

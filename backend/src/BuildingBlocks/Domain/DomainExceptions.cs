@@ -27,3 +27,6 @@ public sealed class DomainPreconditionFailedException(string code, string messag
 
 /// <summary>This change needs an If-Match header, so it can't silently overwrite a newer version (HTTP 428, ADR-004).</summary>
 public sealed class DomainPreconditionRequiredException(string code, string message) : DomainException(code, message);
+
+/// <summary>The request is well-formed but can't be processed as sent, e.g. an Idempotency-Key reused for a different request (HTTP 422, ADR-005).</summary>
+public sealed class DomainUnprocessableException(string code, string message) : DomainException(code, message);

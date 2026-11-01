@@ -209,7 +209,7 @@ The second command reports what it added (`"action": "ADDED"` for `grace`) and s
 
 ### Stock ledger ([ADR-015](../docs/adr/ADR-015-inventory-ledger-guarded-updates.md))
 
-`InventoryOperator` (grace) records stock with `POST /api/inventory/receipts`, `/issues` and `/adjustments` (direction `In`/`Out` plus a reason). An issue or adjustment out only succeeds while enough is available (on hand minus reserved); otherwise `409 stock.insufficient` says how much there is. Every change appends one line to the movement ledger with the balance right after it; nothing edits or deletes a line.
+`InventoryOperator` (grace) records stock with `POST /api/inventory/receipts`, `/issues` and `/adjustments` (direction `In`/`Out` plus a reason), each with an `Idempotency-Key` (below). An issue or adjustment out only succeeds while enough is available (on hand minus reserved); otherwise `409 stock.insufficient` says how much there is. Every change appends one line to the movement ledger with the balance right after it; nothing edits or deletes a line.
 
 | Read | Who |
 |---|---|
@@ -218,6 +218,18 @@ The second command reports what it added (`"action": "ADDED"` for `grace`) and s
 | `GET /api/inventory/movements?productId=&warehouseId=&from=&to=` | `InventoryOperator`, `Admin` |
 
 A warehouse can't be deactivated while it holds stock; a deactivated product can still be issued, but not received.
+
+### Idempotency-Key ([ADR-005](../docs/adr/ADR-005-idempotency-key.md))
+
+The three stock commands require an `Idempotency-Key` header: a new unique value (a UUID is the usual choice) per user action, reused only when **retrying** that action. A key is remembered for 24 hours, per user and per operation:
+
+| Request with a key that was already used | Response |
+|---|---|
+| the same request again (a retry) | the first response again (same status, body and `Location`), plus `Idempotent-Replayed: true`; nothing changes |
+| a different request | `422 idempotency.key_reused` |
+| while the first is still running | waits for it, then one of the above |
+
+No key, or one that isn't 1–100 printable ASCII characters without spaces: `400 idempotency.key_required` / `idempotency.key_invalid`. Only successes are remembered: after a `409 stock.insufficient`, the same key can be retried once stock has arrived. Requests 46–48 in `ForgeSuite.Api.http` show the replay and both errors.
 
 ## Tests
 

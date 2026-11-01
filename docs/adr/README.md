@@ -6,7 +6,7 @@
 | [002](ADR-002-module-layout.md) | Module layout and boundary enforcement | Accepted, amended 2026-10-19 (`ForgeSuite.Contracts`) |
 | [003](ADR-003-schema-per-module.md) | One DbContext and SQL schema per module | Accepted |
 | [004](ADR-004-optimistic-concurrency.md) | Optimistic concurrency: RowVersion, ETag, If-Match (412/428/409) | Accepted; `AppUser` uses a status counter instead (ADR-012) |
-| 005 | Idempotency-Key design | Planned (Phase 2) |
+| [005](ADR-005-idempotency-key.md) | Idempotency-Key for stock commands: key and command in one transaction, replay, 422 on reuse | Accepted |
 | 006 | API key format and hashing | Planned (Phase 4) |
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
 | 008 | Cross-module approval → reservation scenario | Planned (Phase 5) |
