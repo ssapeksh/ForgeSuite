@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Idempotency;
 using ForgeSuite.Modules.StockPilot.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,5 +20,6 @@ public sealed class StockPilotDbContext(DbContextOptions<StockPilotDbContext> op
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(StockPilotDbContext).Assembly);
+        modelBuilder.AddIdempotencyRecords(); // stock commands need an Idempotency-Key (ADR-005)
     }
 }

@@ -393,12 +393,16 @@ Content-Type: application/json
 
 ### ---------- StockPilot stock ledger (Phase 2 · P2-2) ----------
 # Uses the product from step 31 and a warehouse id: paste one from step 35 (needs Seed:DemoCatalog, or create one).
+# Every stock command needs an Idempotency-Key (ADR-005, P2-3): one key per action, kept for 24 hours. The keys below
+# include @run: bump it for a fresh walkthrough, or reusing a key for a different request gets 422.
 @warehouseId = paste-a-warehouse-id
+@run = 1
 
 ### 40. grace receives 20 (reactivate the product first if you ran step 34)
 POST {{host}}/api/inventory/receipts
 Authorization: Bearer {{graceToken}}
 Content-Type: application/json
+Idempotency-Key: receipt-po-1001-{{run}}
 
 { "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 20, "reference": "PO-1001" }
 
@@ -406,6 +410,7 @@ Content-Type: application/json
 POST {{host}}/api/inventory/issues
 Authorization: Bearer {{graceToken}}
 Content-Type: application/json
+Idempotency-Key: issue-25-{{run}}
 
 { "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 25 }
 
@@ -413,6 +418,7 @@ Content-Type: application/json
 POST {{host}}/api/inventory/adjustments
 Authorization: Bearer {{graceToken}}
 Content-Type: application/json
+Idempotency-Key: damaged-2-{{run}}
 
 { "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "direction": "Out", "quantity": 2, "reasonId": 1 }
 
@@ -427,6 +433,32 @@ Authorization: Bearer {{graceToken}}
 ### 45. Low stock: active products whose total available is at or below the reorder threshold
 GET {{host}}/api/inventory/low-stock
 Authorization: Bearer {{token}}
+
+### ---------- Idempotency-Key (Phase 2 · P2-3, ADR-005) ----------
+
+### 46. Step 40 again, as a retry after a timeout would be: the same 201 and body, plus "Idempotent-Replayed: true".
+# The balance (step 43) doesn't change: the receipt was applied once.
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: receipt-po-1001-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 20, "reference": "PO-1001" }
+
+### 47. The same key for a different request (21, not 20): 422 idempotency.key_reused
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: receipt-po-1001-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 21, "reference": "PO-1001" }
+
+### 48. No key: 400 idempotency.key_required
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 1 }
 
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

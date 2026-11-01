@@ -232,7 +232,12 @@ public sealed class StockLedgerTests(ForgeSuiteApiFactory factory)
     private static object Adjustment(Guid product, Guid warehouse, string direction, decimal quantity, int reasonId) =>
         new { productId = product, warehouseId = warehouse, direction, quantity, reasonId };
 
-    private Task<HttpResponseMessage> PostAsync(string command, object body) => _operator.PostAsJsonAsync($"/api/inventory/{command}", body);
+    // Each call is a new action, so a new Idempotency-Key (ADR-005; IdempotencyTests covers retries).
+    private Task<HttpResponseMessage> PostAsync(string command, object body) => _operator.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/inventory/{command}")
+    {
+        Content = JsonContent.Create(body),
+        Headers = { { "Idempotency-Key", Guid.NewGuid().ToString() } },
+    });
 
     private async Task ReceiveAsync(Guid product, Guid warehouse, decimal quantity) =>
         Assert.Equal(HttpStatusCode.Created, (await PostAsync("receipts", Movement(product, warehouse, quantity))).StatusCode);

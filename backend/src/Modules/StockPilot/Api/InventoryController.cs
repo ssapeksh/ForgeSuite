@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Idempotency;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.BuildingBlocks.Persistence;
@@ -15,6 +16,7 @@ namespace ForgeSuite.Modules.StockPilot.Api;
 /// <summary>
 /// The stock ledger (ADR-015). Moving stock is for inventory operators (Phase 2 decision 4a); balances and low stock are
 /// readable by any active account; movement history, which shows who moved what, by operators and admins (decision 3a).
+/// Every stock command needs an Idempotency-Key (ADR-005), so a retried request is applied once and answered the same.
 /// </summary>
 [ApiController]
 [Route("api/inventory")]
@@ -25,30 +27,36 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
     /// <summary>Stock arrives: quantity on hand goes up. 201 with the movement and the balance after it.</summary>
     [HttpPost("receipts")]
     [Authorize(Roles = Roles.InventoryOperator)]
+    [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<StockMovementDto>> Receive(StockMovementInputDto dto, [FromServices] RecordStockMovement useCase, CancellationToken cancellationToken) =>
         await CreatedAsync(await useCase.ReceiveAsync(ToCommand(dto), cancellationToken), cancellationToken);
 
     /// <summary>Stock leaves. Only what's available (on hand minus reserved) can be issued: otherwise 409 stock.insufficient.</summary>
     [HttpPost("issues")]
     [Authorize(Roles = Roles.InventoryOperator)]
+    [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<StockMovementDto>> Issue(StockMovementInputDto dto, [FromServices] RecordStockMovement useCase, CancellationToken cancellationToken) =>
         await CreatedAsync(await useCase.IssueAsync(ToCommand(dto), cancellationToken), cancellationToken);
 
     /// <summary>A correction with a reason. Out is limited to what's available, like an issue.</summary>
     [HttpPost("adjustments")]
     [Authorize(Roles = Roles.InventoryOperator)]
+    [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<StockMovementDto>> Adjust(StockAdjustmentInputDto dto, [FromServices] RecordStockMovement useCase, CancellationToken cancellationToken)
     {
         var movement = await useCase.AdjustAsync(new StockCommand(dto.ProductId, dto.WarehouseId, dto.Quantity, dto.Reference, dto.Note),

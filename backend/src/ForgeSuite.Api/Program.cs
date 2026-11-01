@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using ForgeSuite.Api;
 using ForgeSuite.BuildingBlocks.Http;
+using ForgeSuite.BuildingBlocks.Idempotency;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.Modules.Core;
 using ForgeSuite.Modules.DevGate;
@@ -14,9 +16,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404/400/412/428
+builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404/400/412/422/428
 builder.Services.AddExceptionHandler<PersistenceExceptionHandler>(); // races caught at SaveChanges → 409 (ADR-004)
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddOperationTransformer(IdempotencyKeyDocumentation.TransformAsync));
 builder.Services.AddHealthChecks();
 
 // The OpenAPI document reads these (minimal-API) JSON options, not MVC's below (ISSUE-032). Without them it showed
@@ -60,8 +62,10 @@ builder.Services
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    // ETag must be exposed explicitly or browser code can't read it (and so can't send If-Match back, ADR-004).
-    options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("ETag")));
+    // ETag must be exposed explicitly or browser code can't read it (and so can't send If-Match back, ADR-004); the same
+    // goes for the marker on a replayed idempotent response (ADR-005).
+    options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()
+        .WithExposedHeaders("ETag", IdempotencyKey.ReplayedHeaderName)));
 
 var app = builder.Build();
 

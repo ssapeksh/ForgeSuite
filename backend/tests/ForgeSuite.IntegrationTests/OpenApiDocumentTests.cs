@@ -41,12 +41,38 @@ public sealed class OpenApiDocumentTests(ForgeSuiteApiFactory factory)
         Assert.Empty(offenders);
     }
 
-    private async Task<JsonElement> GetSchemasAsync()
+    [Fact]
+    public async Task StockCommands_DescribeTheRequiredIdempotencyKey()
+    {
+        using var document = await GetDocumentAsync();
+        var paths = document.RootElement.GetProperty("paths");
+
+        static JsonElement? Header(JsonElement operation) =>
+            operation.TryGetProperty("parameters", out var parameters)
+                ? parameters.EnumerateArray().Cast<JsonElement?>().FirstOrDefault(p => p!.Value.GetProperty("name").GetString() == "Idempotency-Key")
+                : null;
+
+        foreach (var command in new[] { "receipts", "issues", "adjustments" })
+        {
+            var header = Header(paths.GetProperty($"/api/inventory/{command}").GetProperty("post"));
+            Assert.NotNull(header);
+            Assert.Equal("header", header.Value.GetProperty("in").GetString());
+            Assert.True(header.Value.GetProperty("required").GetBoolean());
+        }
+
+        Assert.Null(Header(paths.GetProperty("/api/inventory/balances").GetProperty("get")));
+    }
+
+    private async Task<JsonDocument> GetDocumentAsync()
     {
         var response = await _client.GetAsync("/openapi/v1.json");
         response.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    }
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    private async Task<JsonElement> GetSchemasAsync()
+    {
+        using var document = await GetDocumentAsync();
         return document.RootElement.GetProperty("components").GetProperty("schemas").Clone();
     }
 }

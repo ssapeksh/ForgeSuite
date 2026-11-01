@@ -115,7 +115,7 @@ These are written once in BuildingBlocks and created inside each module's schema
 | `EscalationTrigger` | System, Manual |
 | `RateLimitAlgorithm` | FixedWindow, SlidingWindow, TokenBucket |
 | `AdminAuditAction` | ClientCreated, ClientUpdated, KeyIssued, KeyRevoked, KeyRotated, ScopesChanged, PlanChanged |
-| `IdempotencyStatus` | InProgress, Completed |
+| ~~`IdempotencyStatus`~~ | Dropped by ADR-005: the record commits with the command, so a committed record is always complete |
 
 ---
 
@@ -603,10 +603,10 @@ erDiagram
         long Id PK
         string Scope "UK with Key: caller id plus operation"
         string Key "Idempotency-Key header"
-        binary RequestHash "SHA-256 of normalized body"
-        enum Status "IdempotencyStatus"
-        int ResponseStatusCode "nullable"
+        binary RequestHash "SHA-256 of path plus bound arguments"
+        int ResponseStatusCode "set before commit"
         string ResponseBody "nullable, JSON"
+        string ResponseLocation "nullable, replayed Location header"
         datetime CreatedAtUtc
         datetime ExpiresAtUtc "default 24h"
     }
@@ -622,7 +622,7 @@ erDiagram
     }
 ```
 
-Same key with the same `RequestHash`: replay the stored response. Same key with a different hash: return `422`. `InProgress` older than the timeout: allow a retry.
+Same key with the same `RequestHash`: replay the stored response. Same key with a different hash: return `422`. **Amended by [ADR-005](adr/ADR-005-idempotency-key.md):** the record is inserted and completed in the **same transaction** as the command, so there is no `InProgress` state (a crash rolls back both, and the retry runs again). A duplicate arriving mid-flight waits on the unique index, then replays. Only 2xx responses are stored.
 
 ---
 
