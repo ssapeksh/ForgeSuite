@@ -21,11 +21,28 @@ public interface IStockLedger
     /// </summary>
     Task<(StockMovement Out, StockMovement In)> TransferAsync(TransferPlan plan, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Holds the stock (quantity reserved goes up, only while enough is available) and stores the reservation with its
+    /// Reserve movement, in one transaction. Throws 409 stock.insufficient when there isn't enough.
+    /// </summary>
+    Task<StockMovement> ReserveAsync(ReservationPlan plan, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends an Active reservation as <paramref name="outcome"/> with one guarded update, then gives the hold back
+    /// (Released, Expired) or takes the stock out (Consumed), with its movement, in one transaction. 404
+    /// reservation.not_found; 409 reservation.not_active when it already ended (it lost a race, or it's a repeat);
+    /// 409 reservation.expired when consuming after its expiry time; 409 reservation.not_due when expiring too early.
+    /// </summary>
+    Task<StockMovement> CloseReservationAsync(Guid reservationId, ReservationStatus outcome, Guid actorId, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
     /// <summary>True when any product has quantity on hand in the warehouse.</summary>
     Task<bool> HoldsStockAsync(Guid warehouseId, CancellationToken cancellationToken);
 }
 
 public sealed record StockCommand(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference, string? Note);
+
+public sealed record ReserveCommand(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference, string? Note, DateTimeOffset? ExpiresAtUtc);
 
 public sealed record TransferCommand(Guid ProductId, Guid FromWarehouseId, Guid ToWarehouseId, decimal Quantity, string? Reference, string? Note);
 
@@ -85,4 +102,32 @@ public sealed class TransferStock(ICatalogStore catalog, IStockLedger ledger, IC
     private async Task<Warehouse> FindWarehouseAsync(Guid id, CancellationToken cancellationToken) =>
         await catalog.FindWarehouseAsync(id, cancellationToken)
         ?? throw new DomainNotFoundException("warehouse.not_found", $"Warehouse {id} doesn't exist.");
+}
+
+/// <summary>Reservations (P2-5): hold stock, then give it back or take it out.</summary>
+public sealed class ManageReservations(ICatalogStore catalog, IStockLedger ledger, ICurrentUser currentUser, TimeProvider clock)
+{
+    public async Task<StockReservation> ReserveAsync(ReserveCommand command, CancellationToken cancellationToken)
+    {
+        var product = await catalog.FindProductAsync(command.ProductId, cancellationToken)
+            ?? throw new DomainNotFoundException("product.not_found", $"Product {command.ProductId} doesn't exist.");
+        var warehouse = await catalog.FindWarehouseAsync(command.WarehouseId, cancellationToken)
+            ?? throw new DomainNotFoundException("warehouse.not_found", $"Warehouse {command.WarehouseId} doesn't exist.");
+        var unit = (await catalog.FindUnitAsync(product.UnitOfMeasureId, cancellationToken))!;
+
+        var plan = StockReservation.Plan(product, unit, warehouse, command.Quantity, command.Reference, command.Note,
+            command.ExpiresAtUtc, await currentUser.GetUserIdAsync(cancellationToken), clock);
+        await ledger.ReserveAsync(plan, cancellationToken);
+        return plan.Reservation;
+    }
+
+    /// <summary>Gives the held stock back to available. Allowed even past the expiry time (decision 4a).</summary>
+    public async Task ReleaseAsync(Guid reservationId, CancellationToken cancellationToken) =>
+        await ledger.CloseReservationAsync(reservationId, ReservationStatus.Released, await currentUser.GetUserIdAsync(cancellationToken),
+            clock.GetUtcNow(), cancellationToken);
+
+    /// <summary>Takes the whole reservation out of stock (decision 2a). Refused once it's past its expiry time.</summary>
+    public async Task ConsumeAsync(Guid reservationId, CancellationToken cancellationToken) =>
+        await ledger.CloseReservationAsync(reservationId, ReservationStatus.Consumed, await currentUser.GetUserIdAsync(cancellationToken),
+            clock.GetUtcNow(), cancellationToken);
 }

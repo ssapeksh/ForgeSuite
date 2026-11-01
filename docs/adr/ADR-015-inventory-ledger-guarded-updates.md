@@ -1,6 +1,6 @@
 # ADR-015: Inventory ledger and concurrency: guarded atomic updates
 
-- **Status:** Accepted, amended 2026-11-01 (P2-4: lock order for changes that touch two balances)
+- **Status:** Accepted, amended 2026-11-01 (P2-4: lock order for changes that touch two balances; P2-5: guarded reservation status)
 - **Date:** 2026-10-31
 - **Context slice:** Phase 2 · P2-2 (`feature/stockpilot-ledger`); used again by transfers (P2-4) and reservations (P2-5)
 - **Relates to:** [ADR-004](ADR-004-optimistic-concurrency.md) (row versions and ETags for edits), [ADR-005](ADR-005-idempotency-key.md) (idempotency, P2-3: the ledger joins the key's transaction)
@@ -63,3 +63,17 @@ WHERE ProductId = @productId AND WarehouseId = @warehouseId
 | Catch 1205 and retry | Treats the symptom: the work is wasted and redone, and the retry must happen inside the idempotency transaction |
 | Application lock per product (`sp_getapplock`) | Serialises every transfer of the product, even between unrelated warehouses |
 | One `MERGE` for both rows | Hard to read, MERGE has a history of concurrency bugs, and it still needs the guard |
+
+## Amendment 2026-11-01 (P2-5 reservations): guarded status transitions
+
+**Context.** A reservation ends exactly once: Released, Consumed or Expired. Release and consume come from people, expiry from a background job (P2-5b), and two of them can arrive at the same moment. The DB design sketched a row version with If-Match for this.
+
+**Decision.**
+- **The status change is itself a guarded statement:** `UPDATE StockReservations SET Status = @outcome, ClosedAtUtc = @now, ClosedById = @actor OUTPUT … WHERE Id = @id AND Status = 'Active'` (consume adds "not past its expiry", expire adds "past its expiry"). The winner gets the row back and changes the balance in the same transaction. A loser gets no row, and one read says why: `404 reservation.not_found`, `409 reservation.not_active` (already ended), `409 reservation.expired` (consume too late) or `409 reservation.not_due` (expire too early).
+- **Reserved quantity uses the same balance guards:** reserving takes from *available* (`OnHand - Reserved >= q`, like an issue, `409 stock.insufficient`); release, consume and expire take from *reserved* (`Reserved >= q`, there by construction; failing it is a bug and throws).
+- **Lock order:** closing locks the reservation row, then its balance; reserving locks the balance, then inserts the new reservation. Each touches one balance, so reservations can't deadlock with each other or with transfers.
+- No row version on reservations, and actions don't take If-Match: the guard makes a lost race a clear 409, not a 412 about an ETag the client never needed.
+
+**Consequences.**
+- Proven by `StockReservationTests.ReleaseAndConsume_AtTheSameMoment_ExactlyOneWins`: 10 reservations, each released and consumed at once. Exactly one of each pair succeeds, and the balance ends with nothing reserved and on hand reduced by exactly the number consumed. **With `AND Status = 'Active'` removed, the same test and the "release twice" test failed: the second close was no longer refused, and the reserved-quantity safety net threw 500s.**
+- `FiftyParallelReservations_AgainstTenAvailable_ExactlyTenHold` and `IssuesAndReservations_Racing…` show reserving can't oversell, alone or mixed with issues.

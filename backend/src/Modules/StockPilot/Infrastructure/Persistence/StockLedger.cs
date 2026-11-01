@@ -19,6 +19,7 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
 internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
 {
     private const string Balances = "[stockpilot].[InventoryBalances]";
+    private const string Reservations = "[stockpilot].[StockReservations]";
 
     // SQL Server: 2601 = duplicate key in a unique index, 2627 = unique constraint violation.
     private static readonly HashSet<int> UniqueViolations = [2601, 2627];
@@ -73,15 +74,110 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
         return result;
     }
 
-    /// <summary>One guarded statement for one change; 409 stock.insufficient when a decrease finds too little.</summary>
-    private async Task<BalanceAfter> ApplyAsync(IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken) =>
-        change.OnHandDelta switch
+    public Task<StockMovement> ReserveAsync(ReservationPlan plan, CancellationToken cancellationToken) =>
+        InTransactionAsync(async transaction =>
         {
-            > 0 => await IncreaseAsync(transaction, change, cancellationToken),
-            < 0 => await DecreaseAsync(transaction, change, cancellationToken)
+            var after = await ApplyAsync(transaction, plan.Change, cancellationToken);
+            var movement = plan.Change.ToMovement(after.OnHand, after.Reserved);
+            db.StockReservations.Add(plan.Reservation);
+            db.StockMovements.Add(movement);
+            await db.SaveChangesAsync(cancellationToken);
+            return movement;
+        }, cancellationToken);
+
+    public Task<StockMovement> CloseReservationAsync(Guid reservationId, ReservationStatus outcome, Guid actorId, DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        InTransactionAsync(async transaction =>
+        {
+            // Lock order: the reservation row first, then its balance. Every path that closes a reservation does the same,
+            // and each touches one balance, so they can't deadlock with each other or with transfers.
+            var closed = await CloseAsync(transaction, reservationId, outcome, actorId, now, cancellationToken)
+                ?? throw await WhyNotClosedAsync(transaction, reservationId, outcome, cancellationToken);
+
+            var change = StockChange.Closing(closed.ProductId, closed.WarehouseId, closed.Quantity, outcome.ClosingMovement(), reservationId,
+                closed.Reference, actorId, now);
+            var after = await ApplyAsync(transaction, change, cancellationToken);
+            var movement = change.ToMovement(after.OnHand, after.Reserved);
+            db.StockMovements.Add(movement);
+            await db.SaveChangesAsync(cancellationToken);
+            return movement;
+        }, cancellationToken);
+
+    /// <summary>
+    /// One guarded statement for one change:
+    /// <list type="bullet">
+    /// <item>stock in (receipt, adjustment in, transfer in): add, creating the row on first use;</item>
+    /// <item>out of AVAILABLE stock (issue, adjustment out, transfer out, reserve): only while available ≥ quantity,
+    /// else 409 stock.insufficient;</item>
+    /// <item>out of RESERVED stock (release, consume, expire): the reservation's own hold, there by construction.</item>
+    /// </list>
+    /// </summary>
+    private async Task<BalanceAfter> ApplyAsync(IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken) =>
+        (change.OnHandDelta, change.ReservedDelta) switch
+        {
+            ( > 0, 0) => await IncreaseAsync(transaction, change, cancellationToken),
+            ( < 0, 0) or (0, > 0) => await DecreaseAvailableAsync(transaction, change, cancellationToken)
                 ?? throw await InsufficientAsync(transaction, change, cancellationToken),
-            _ => throw new NotSupportedException($"{change.Type} doesn't change quantity on hand; it arrives with reservations (P2-5)."),
+            ( <= 0, < 0) => await UpdateAsync(transaction, change, "AND QuantityReserved >= @quantity", cancellationToken)
+                ?? throw new InvalidOperationException($"Reservation {change.ReservationId}: less is reserved than it holds."),
+            _ => throw new NotSupportedException($"{change.Type} isn't a balance change the ledger knows."),
         };
+
+    /// <summary>
+    /// Flips an Active reservation to <paramref name="outcome"/> and returns what it held; null when it isn't Active (or,
+    /// for consume, is past its expiry; for expire, isn't due yet). Only one of several racing closes can win.
+    /// </summary>
+    private async Task<ClosedReservation?> CloseAsync(IDbContextTransaction transaction, Guid reservationId, ReservationStatus outcome,
+        Guid actorId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var timeGuard = outcome switch
+        {
+            ReservationStatus.Consumed => "AND (ExpiresAtUtc IS NULL OR ExpiresAtUtc > @now)",
+            ReservationStatus.Expired => "AND ExpiresAtUtc <= @now",
+            _ => "",
+        };
+        await using var command = Command(transaction, $"""
+            UPDATE {Reservations}
+            SET Status = @outcome, ClosedAtUtc = @now, ClosedById = @actorId
+            OUTPUT inserted.ProductId, inserted.WarehouseId, inserted.Quantity, inserted.Reference
+            WHERE Id = @id AND Status = N'Active' {timeGuard};
+            """, ("@id", reservationId), ("@outcome", outcome.ToString()), ("@now", now), ("@actorId", actorId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken)
+            ? new ClosedReservation(reader.GetGuid(0), reader.GetGuid(1), reader.GetDecimal(2), reader.IsDBNull(3) ? null : reader.GetString(3))
+            : null;
+    }
+
+    private async Task<DomainException> WhyNotClosedAsync(IDbContextTransaction transaction, Guid reservationId, ReservationStatus outcome,
+        CancellationToken cancellationToken)
+    {
+        await using var command = Command(transaction, $"SELECT Status, ExpiresAtUtc FROM {Reservations} WHERE Id = @id;", ("@id", reservationId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            return new DomainNotFoundException("reservation.not_found", $"Reservation {reservationId} doesn't exist.");
+
+        var status = reader.GetString(0);
+        if (status != nameof(ReservationStatus.Active))
+            return new DomainRuleViolationException("reservation.not_active", $"This reservation has already ended ({status}).");
+
+        // Still Active, so the time guard said no: consuming too late, or expiring too early (or never: no expiry set).
+        DateTimeOffset? expires = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1);
+        return outcome == ReservationStatus.Consumed
+            ? new DomainRuleViolationException("reservation.expired",
+                $"This reservation expired at {expires:u}, so it can't be consumed. Release it, or reserve again.")
+            : new DomainRuleViolationException("reservation.not_due",
+                expires is null ? "This reservation has no expiry." : $"This reservation doesn't expire until {expires:u}.");
+    }
+
+    private DbCommand Command(IDbContextTransaction transaction, string sql, params (string Name, object Value)[] parameters)
+    {
+        var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = transaction.GetDbTransaction();
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+            Add(command, name, value);
+        return command;
+    }
 
     public Task<bool> HoldsStockAsync(Guid warehouseId, CancellationToken cancellationToken) =>
         db.InventoryBalances.AnyAsync(x => x.WarehouseId == warehouseId && x.QuantityOnHand > 0, cancellationToken);
@@ -108,14 +204,17 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
         }
     }
 
-    /// <summary>Removes stock only if that much is available (on hand minus reserved). Null when there isn't enough.</summary>
-    private Task<BalanceAfter?> DecreaseAsync(IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Takes stock out of what's available (on hand minus reserved): by issuing it, or by reserving it. Null when there
+    /// isn't enough.
+    /// </summary>
+    private Task<BalanceAfter?> DecreaseAvailableAsync(IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken) =>
         UpdateAsync(transaction, change, guard: "AND QuantityOnHand - QuantityReserved >= @quantity", cancellationToken);
 
     private Task<BalanceAfter?> UpdateAsync(IDbContextTransaction transaction, StockChange change, string? guard, CancellationToken cancellationToken) =>
         RunAsync(transaction, $"""
             UPDATE {Balances}
-            SET QuantityOnHand = QuantityOnHand + @delta, UpdatedAtUtc = @now
+            SET QuantityOnHand = QuantityOnHand + @delta, QuantityReserved = QuantityReserved + @reservedDelta, UpdatedAtUtc = @now
             OUTPUT inserted.QuantityOnHand, inserted.QuantityReserved
             WHERE ProductId = @productId AND WarehouseId = @warehouseId {guard};
             """, change, cancellationToken);
@@ -148,6 +247,7 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
         Add(command, "@warehouseId", change.WarehouseId);
         AddQuantity(command, "@quantity", change.Quantity);
         AddQuantity(command, "@delta", change.OnHandDelta);
+        AddQuantity(command, "@reservedDelta", change.ReservedDelta);
         Add(command, "@now", change.OccurredAtUtc);
         foreach (var (name, value) in extra)
             Add(command, name, value);
@@ -178,4 +278,6 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
     }
 
     private readonly record struct BalanceAfter(decimal OnHand, decimal Reserved);
+
+    private sealed record ClosedReservation(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference);
 }

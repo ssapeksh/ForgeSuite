@@ -228,6 +228,18 @@ A warehouse can't be deactivated while it holds stock; a deactivated product can
 | `GET /api/inventory/transfers?productId=&warehouseId=&from=&to=` (warehouse matches either side; newest first, paged) | `InventoryOperator`, `Admin` |
 | `GET /api/inventory/transfers/{id}`: the transfer with both ledger lines | `InventoryOperator`, `Admin` |
 
+### Reservations
+
+A reservation holds stock for someone: it stays on hand but can't be issued, transferred or reserved again. `InventoryOperator`, each with an `Idempotency-Key`:
+
+| Request | Effect |
+|---|---|
+| `POST /api/inventory/reservations` (`productId`, `warehouseId`, `quantity`, optional `reference`, `note`, `expiresAtUtc`) | reserved goes up, available goes down; `409 stock.insufficient` when not enough is available. `expiresAtUtc` must be in the future and at most 90 days ahead; leave it out to hold until released or consumed |
+| `POST /api/inventory/reservations/{id}/release` | gives the stock back to available (allowed even past its expiry time) |
+| `POST /api/inventory/reservations/{id}/consume` | takes the whole reservation out of stock (on hand and reserved both go down); refused past its expiry time (`409 reservation.expired`) |
+
+A reservation ends exactly once: a second release or consume, or one that lost a race, gets `409 reservation.not_active`. Each step is a ledger line (`Reserve`, `Release`, `Consume`). Operators and admins can read them: `GET /api/inventory/reservations?productId=&warehouseId=&status=` and `GET /api/inventory/reservations/{id}` (with its movements). Expiry runs as a background job from P2-5b.
+
 ### Idempotency-Key ([ADR-005](../docs/adr/ADR-005-idempotency-key.md))
 
 The three stock commands require an `Idempotency-Key` header: a new unique value (a UUID is the usual choice) per user action, reused only when **retrying** that action. A key is remembered for 24 hours, per user and per operation:

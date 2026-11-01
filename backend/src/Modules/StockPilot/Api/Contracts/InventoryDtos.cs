@@ -27,7 +27,22 @@ public sealed record StockAdjustmentInputDto(
 public sealed record StockMovementDto(
     long Id, Guid ProductId, string Sku, Guid WarehouseId, string WarehouseCode, MovementType Type, decimal Quantity,
     decimal OnHandAfter, decimal ReservedAfter, decimal AvailableAfter, string? AdjustmentReasonCode,
-    string? Reference, string? Note, Guid ActorId, DateTimeOffset OccurredAtUtc, Guid? TransferId);
+    string? Reference, string? Note, Guid ActorId, DateTimeOffset OccurredAtUtc, Guid? TransferId, Guid? ReservationId);
+
+/// <summary>Hold stock (P2-5). Leave <c>expiresAtUtc</c> out to hold until released or consumed (decision 1a).</summary>
+public sealed record StockReservationInputDto(
+    Guid ProductId,
+    Guid WarehouseId,
+    [Range(typeof(decimal), "0.001", "999999999999999.999")] decimal Quantity,
+    [StringLength(StockMovement.ReferenceMaxLength)] string? Reference,
+    [StringLength(StockMovement.NoteMaxLength)] string? Note,
+    DateTimeOffset? ExpiresAtUtc);
+
+/// <summary>A reservation and its ledger lines: the Reserve, then the Release, Consume or Expire that ended it.</summary>
+public sealed record StockReservationDto(
+    Guid Id, Guid ProductId, string Sku, Guid WarehouseId, string WarehouseCode, decimal Quantity, ReservationStatus Status,
+    string? Reference, string? Note, DateTimeOffset? ExpiresAtUtc, Guid ActorId, DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? ClosedAtUtc, Guid? ClosedById, IReadOnlyList<StockMovementDto> Movements);
 
 /// <summary>Move stock from one warehouse to another (P2-4).</summary>
 public sealed record StockTransferInputDto(
