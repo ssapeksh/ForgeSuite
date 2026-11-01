@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.BackgroundJobs;
 using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.Modules.StockPilot.Domain;
@@ -36,11 +37,17 @@ public interface IStockLedger
     Task<StockMovement> CloseReservationAsync(Guid reservationId, ReservationStatus outcome, Guid actorId, DateTimeOffset now,
         CancellationToken cancellationToken);
 
+    /// <summary>At most <paramref name="batchSize"/> Active reservations whose expiry is at or before now, oldest first.</summary>
+    Task<IReadOnlyList<DueReservation>> DueForExpiryAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken);
+
     /// <summary>True when any product has quantity on hand in the warehouse.</summary>
     Task<bool> HoldsStockAsync(Guid warehouseId, CancellationToken cancellationToken);
 }
 
 public sealed record StockCommand(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference, string? Note);
+
+/// <summary>A reservation the expiry job should end, and who made it (recorded as the one who closed it).</summary>
+public sealed record DueReservation(Guid Id, Guid ActorId);
 
 public sealed record ReserveCommand(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference, string? Note, DateTimeOffset? ExpiresAtUtc);
 
@@ -130,4 +137,46 @@ public sealed class ManageReservations(ICatalogStore catalog, IStockLedger ledge
     public async Task ConsumeAsync(Guid reservationId, CancellationToken cancellationToken) =>
         await ledger.CloseReservationAsync(reservationId, ReservationStatus.Consumed, await currentUser.GetUserIdAsync(cancellationToken),
             clock.GetUtcNow(), cancellationToken);
+}
+
+/// <summary>
+/// The reservation expiry job (P2-5b, ADR-016): ends every Active reservation past its expiry and gives its stock back,
+/// one small transaction each. It uses the same guarded close as release and consume, so when a person or another API
+/// instance gets there first, the job just skips that one: each reservation still ends exactly once.
+/// </summary>
+public sealed class ExpireReservations(IStockLedger ledger, TimeProvider clock) : IPeriodicJob
+{
+    /// <summary>The most batches one run works through; anything left waits for the next run.</summary>
+    public const int MaxBatchesPerRun = 10;
+
+    public async Task<int> RunOnceAsync(int batchSize, CancellationToken cancellationToken) =>
+        (await RunAsync(batchSize, cancellationToken)).Expired;
+
+    /// <summary>Expired: ended by this run. Skipped: someone else ended it between the read and the close.</summary>
+    public async Task<(int Expired, int Skipped)> RunAsync(int batchSize, CancellationToken cancellationToken)
+    {
+        var (expired, skipped) = (0, 0);
+        for (var batch = 0; batch < MaxBatchesPerRun; batch++)
+        {
+            var now = clock.GetUtcNow();
+            var due = await ledger.DueForExpiryAsync(now, batchSize, cancellationToken);
+            foreach (var reservation in due)
+            {
+                try
+                {
+                    await ledger.CloseReservationAsync(reservation.Id, ReservationStatus.Expired, reservation.ActorId, now, cancellationToken);
+                    expired++;
+                }
+                catch (DomainRuleViolationException e) when (e.Code == "reservation.not_active")
+                {
+                    skipped++; // released, consumed or expired by someone else first
+                }
+            }
+
+            if (due.Count < batchSize)
+                break;
+        }
+
+        return (expired, skipped);
+    }
 }

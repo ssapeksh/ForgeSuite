@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
+using ForgeSuite.Modules.StockPilot;
 using ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -67,6 +68,9 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:ForgeSuite", _connectionString);
+        // Background jobs (ADR-016) would race the tests; BackgroundJobTests runs them explicitly.
+        builder.UseSetting($"{StockPilotModule.ReservationExpirySection}:Enabled", "false");
+        builder.UseSetting($"{StockPilotModule.IdempotencyPurgeSection}:Enabled", "false");
         foreach (var (key, value) in Tokens.ApiSettings)
             builder.UseSetting(key, value);
     }

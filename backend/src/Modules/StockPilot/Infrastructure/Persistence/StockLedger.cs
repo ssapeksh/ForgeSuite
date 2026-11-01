@@ -179,6 +179,14 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
         return command;
     }
 
+    public async Task<IReadOnlyList<DueReservation>> DueForExpiryAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken) =>
+        await db.StockReservations.AsNoTracking()
+            .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAtUtc <= now) // the filtered index on ExpiresAtUtc
+            .OrderBy(r => r.ExpiresAtUtc)
+            .Take(batchSize)
+            .Select(r => new DueReservation(r.Id, r.ActorId))
+            .ToListAsync(cancellationToken);
+
     public Task<bool> HoldsStockAsync(Guid warehouseId, CancellationToken cancellationToken) =>
         db.InventoryBalances.AnyAsync(x => x.WarehouseId == warehouseId && x.QuantityOnHand > 0, cancellationToken);
 

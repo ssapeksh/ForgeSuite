@@ -36,7 +36,7 @@ The database design (§8) sketched an `IdempotencyRecords` table with an `InProg
 - **Scope = the caller's user id + method + route template** (e.g. `…:POST api/inventory/receipts`). Two users, or two operations, never collide on a key.
 - **"Same request"** means the same SHA-256 over the method, the path and the **bound arguments, re-serialised**. Whitespace and property order in the body don't matter.
 - **Only successes are stored.** A failure (`409 stock.insufficient`, `404`, an exception) rolls back with everything else, so the key is free again: retrying after stock arrives works.
-- **Retention: 24 hours** (`ExpiresAtUtc`). An expired row is deleted in the same transaction and the request runs as new. A purge job (index on `ExpiresAtUtc`) arrives with the first background service in P2-5.
+- **Retention: 24 hours** (`ExpiresAtUtc`). An expired row is deleted in the same transaction and the request runs as new. A purge job (`PurgeIdempotencyRecords`, every 15 minutes, batches of 1,000, [ADR-016](ADR-016-background-jobs-in-process.md)) deletes expired rows using the index on `ExpiresAtUtc`.
 - **Applied to** `POST /api/inventory/receipts`, `/issues` and `/adjustments`. The OpenAPI document lists the header as required (an operation transformer reads the attribute), so the web client's types do too.
 
 ## Consequences

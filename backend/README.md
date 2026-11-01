@@ -238,7 +238,18 @@ A reservation holds stock for someone: it stays on hand but can't be issued, tra
 | `POST /api/inventory/reservations/{id}/release` | gives the stock back to available (allowed even past its expiry time) |
 | `POST /api/inventory/reservations/{id}/consume` | takes the whole reservation out of stock (on hand and reserved both go down); refused past its expiry time (`409 reservation.expired`) |
 
-A reservation ends exactly once: a second release or consume, or one that lost a race, gets `409 reservation.not_active`. Each step is a ledger line (`Reserve`, `Release`, `Consume`). Operators and admins can read them: `GET /api/inventory/reservations?productId=&warehouseId=&status=` and `GET /api/inventory/reservations/{id}` (with its movements). Expiry runs as a background job from P2-5b.
+A reservation ends exactly once: a second release or consume, or one that lost a race, gets `409 reservation.not_active`. Each step is a ledger line (`Reserve`, `Release`, `Consume`). Operators and admins can read them: `GET /api/inventory/reservations?productId=&warehouseId=&status=` and `GET /api/inventory/reservations/{id}` (with its movements). A reservation past its `expiresAtUtc` is ended by the expiry job within about a minute (an `Expire` line), and its stock becomes available again.
+
+### Background jobs ([ADR-016](../docs/adr/ADR-016-background-jobs-in-process.md))
+
+Two jobs run inside the API, once at start and then on a timer. **Both write to whatever database the API uses, including your SQLEXPRESS in Development.**
+
+| Job | What it writes | Settings (defaults) |
+|---|---|---|
+| Reservation expiry | ends Active reservations past their expiry, gives the stock back | `StockPilot:ReservationExpiry`: `Enabled` (true), `Interval` (00:01:00), `BatchSize` (100) |
+| Idempotency purge | deletes `Idempotency-Key` records older than 24 h | `StockPilot:IdempotencyPurge`: `Enabled` (true), `Interval` (00:15:00), `BatchSize` (1000) |
+
+To switch one off locally: `dotnet user-secrets set "StockPilot:ReservationExpiry:Enabled" "false"` in `backend\src\ForgeSuite.Api`. Integration tests switch both off and run them explicitly.
 
 ### Idempotency-Key ([ADR-005](../docs/adr/ADR-005-idempotency-key.md))
 
