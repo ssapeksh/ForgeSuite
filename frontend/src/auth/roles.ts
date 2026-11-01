@@ -4,6 +4,7 @@ import type { Schemas } from '../api/client';
 export const Roles = {
   Admin: 'Admin',
   Requester: 'Requester',
+  InventoryOperator: 'InventoryOperator',
 } as const;
 
 export type Role = (typeof Roles)[keyof typeof Roles];
@@ -11,3 +12,11 @@ export type Role = (typeof Roles)[keyof typeof Roles];
 export function hasRole(me: Pick<Schemas['MeDto'], 'roles'> | undefined, role: Role): boolean {
   return me?.roles.includes(role) ?? false;
 }
+
+/** True when the user has at least one of <paramref name="roles"/>. */
+export function hasAnyRole(me: Pick<Schemas['MeDto'], 'roles'> | undefined, roles: readonly Role[]): boolean {
+  return roles.some((role) => hasRole(me, role));
+}
+
+/** Who may read stock history (movements, transfers, reservations): the API's rule (P2-2 decision 3a). */
+export const inventoryHistoryReaders = [Roles.InventoryOperator, Roles.Admin] as const;

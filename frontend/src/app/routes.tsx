@@ -2,7 +2,7 @@ import type { RouteObject } from 'react-router';
 import { AccountGate } from '../auth/AccountGate';
 import { AccountStatusRoute } from '../auth/AccountStatusRoute';
 import { RequireRole } from '../auth/RequireRole';
-import { Roles } from '../auth/roles';
+import { inventoryHistoryReaders, Roles } from '../auth/roles';
 import { AccountClosedPage } from '../features/account/AccountClosedPage';
 import { AwaitingApprovalPage } from '../features/account/AwaitingApprovalPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
@@ -11,9 +11,23 @@ import { NotFoundPage } from '../features/NotFoundPage';
 import { AppShell } from '../layout/AppShell';
 import { PageLoading } from '../layout/PageLoading';
 
+type InventoryPage =
+  'StockPage' | 'ProductsPage' | 'WarehousesPage' | 'MovementsPage' | 'TransfersPage' | 'ReservationsPage';
+
 /**
- * Public: Home. Active accounts only (AccountGate): Dashboard, and for Admins (RequireRole) Registrations. One page per
- * inactive status (AccountStatusRoute).
+ * An inventory page, loaded on first visit. All six live in one chunk (features/inventory/index.ts) with the data grid,
+ * so opening one makes the others instant, and nobody who never opens Inventory downloads it.
+ */
+const inventoryPage = (path: string, page: InventoryPage): RouteObject => ({
+  path,
+  hydrateFallbackElement: <PageLoading label="Loading the page" />,
+  lazy: async () => ({ Component: (await import('../features/inventory'))[page] }),
+});
+
+/**
+ * Public: Home. Active accounts only (AccountGate): Dashboard and Inventory (stock, products, warehouses); for Admins
+ * (RequireRole) Registrations; for inventory operators and admins the stock history. One page per inactive status
+ * (AccountStatusRoute).
  * Paths match accountRouting.paths.
  */
 export const routes: RouteObject[] = [
@@ -25,6 +39,18 @@ export const routes: RouteObject[] = [
         element: <AccountGate />,
         children: [
           { path: 'dashboard', element: <DashboardPage /> },
+          inventoryPage('inventory/stock', 'StockPage'),
+          inventoryPage('inventory/products', 'ProductsPage'),
+          inventoryPage('inventory/warehouses', 'WarehousesPage'),
+          {
+            // Who moved what: operators and admins, as in the API (P2-2 decision 3a).
+            element: <RequireRole role={inventoryHistoryReaders} />,
+            children: [
+              inventoryPage('inventory/movements', 'MovementsPage'),
+              inventoryPage('inventory/transfers', 'TransfersPage'),
+              inventoryPage('inventory/reservations', 'ReservationsPage'),
+            ],
+          },
           {
             element: <RequireRole role={Roles.Admin} />,
             children: [
