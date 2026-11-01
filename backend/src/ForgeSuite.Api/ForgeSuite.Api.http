@@ -497,5 +497,38 @@ Authorization: Bearer {{graceToken}}
 GET {{host}}/api/inventory/transfers/{{transfer.response.body.$.id}}
 Authorization: Bearer {{graceToken}}
 
+### ---------- Reservations (Phase 2 · P2-5) ----------
+
+### 54. grace holds 3 for a request: 201, reserved +3, available -3 (check with step 43)
+# @name reservation
+POST {{host}}/api/inventory/reservations
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: reserve-3-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 3, "reference": "REQ-1001" }
+
+### 55. Consume it: on hand -3 and reserved -3; the reservation is Consumed (Reserve + Consume lines)
+POST {{host}}/api/inventory/reservations/{{reservation.response.body.$.id}}/consume
+Authorization: Bearer {{graceToken}}
+Idempotency-Key: consume-{{run}}
+
+### 56. Release it now: 409 reservation.not_active (it already ended)
+POST {{host}}/api/inventory/reservations/{{reservation.response.body.$.id}}/release
+Authorization: Bearer {{graceToken}}
+Idempotency-Key: release-{{run}}
+
+### 57. Reserve more than is available: 409 stock.insufficient
+POST {{host}}/api/inventory/reservations
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: reserve-999-{{run}}
+
+{ "productId": "{{product.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 999 }
+
+### 58. Active reservations for the product
+GET {{host}}/api/inventory/reservations?productId={{product.response.body.$.id}}&status=Active
+Authorization: Bearer {{graceToken}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

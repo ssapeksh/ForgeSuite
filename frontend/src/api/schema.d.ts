@@ -3521,6 +3521,334 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/inventory/reservations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          productId?: string;
+          warehouseId?: string;
+          status?: components['schemas']['ReservationStatus'];
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['PagedResultOfStockReservationDto'];
+            'application/json': components['schemas']['PagedResultOfStockReservationDto'];
+            'text/json': components['schemas']['PagedResultOfStockReservationDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description A new unique value (e.g. a UUID) per action. Retrying with the same key replays the first response instead of applying the change again; reusing it for a different request is 422. */
+          'Idempotency-Key': string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['StockReservationInputDto'];
+          'text/json': components['schemas']['StockReservationInputDto'];
+          'application/*+json': components['schemas']['StockReservationInputDto'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['StockReservationDto'];
+            'application/json': components['schemas']['StockReservationDto'];
+            'text/json': components['schemas']['StockReservationDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Unprocessable Entity */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/inventory/reservations/{id}/release': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description A new unique value (e.g. a UUID) per action. Retrying with the same key replays the first response instead of applying the change again; reusing it for a different request is 422. */
+          'Idempotency-Key': string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['StockReservationDto'];
+            'application/json': components['schemas']['StockReservationDto'];
+            'text/json': components['schemas']['StockReservationDto'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Unprocessable Entity */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/inventory/reservations/{id}/consume': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description A new unique value (e.g. a UUID) per action. Retrying with the same key replays the first response instead of applying the change again; reusing it for a different request is 422. */
+          'Idempotency-Key': string;
+        };
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['StockReservationDto'];
+            'application/json': components['schemas']['StockReservationDto'];
+            'text/json': components['schemas']['StockReservationDto'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Unprocessable Entity */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/inventory/reservations/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['StockReservationDto'];
+            'application/json': components['schemas']['StockReservationDto'];
+            'text/json': components['schemas']['StockReservationDto'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/inventory/transfers': {
     parameters: {
       query?: never;
@@ -4338,6 +4666,17 @@ export interface components {
       /** Format: int32 */
       totalPages?: number;
     };
+    PagedResultOfStockReservationDto: {
+      items: components['schemas']['StockReservationDto'][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      pageSize: number;
+      /** Format: int32 */
+      totalCount: number;
+      /** Format: int32 */
+      totalPages?: number;
+    };
     PagedResultOfStockTransferDto: {
       items: components['schemas']['StockTransferDto'][];
       /** Format: int32 */
@@ -4450,6 +4789,8 @@ export interface components {
     };
     /** @enum {unknown} */
     RequestStatus: 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected';
+    /** @enum {unknown} */
+    ReservationStatus: 'Active' | 'Released' | 'Consumed' | 'Expired';
     StockAdjustmentInputDto: {
       /** Format: uuid */
       productId: string;
@@ -4490,6 +4831,8 @@ export interface components {
       occurredAtUtc: string;
       /** Format: uuid */
       transferId: null | string;
+      /** Format: uuid */
+      reservationId: null | string;
     };
     StockMovementInputDto: {
       /** Format: uuid */
@@ -4500,6 +4843,44 @@ export interface components {
       quantity: number;
       reference: null | string;
       note: null | string;
+    };
+    StockReservationDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      /** Format: uuid */
+      warehouseId: string;
+      warehouseCode: string;
+      /** Format: double */
+      quantity: number;
+      status: components['schemas']['ReservationStatus'];
+      reference: null | string;
+      note: null | string;
+      /** Format: date-time */
+      expiresAtUtc: null | string;
+      /** Format: uuid */
+      actorId: string;
+      /** Format: date-time */
+      createdAtUtc: string;
+      /** Format: date-time */
+      closedAtUtc: null | string;
+      /** Format: uuid */
+      closedById: null | string;
+      movements: components['schemas']['StockMovementDto'][];
+    };
+    StockReservationInputDto: {
+      /** Format: uuid */
+      productId: string;
+      /** Format: uuid */
+      warehouseId: string;
+      /** Format: double */
+      quantity: number;
+      reference: null | string;
+      note: null | string;
+      /** Format: date-time */
+      expiresAtUtc: null | string;
     };
     StockTransferDto: {
       /** Format: uuid */

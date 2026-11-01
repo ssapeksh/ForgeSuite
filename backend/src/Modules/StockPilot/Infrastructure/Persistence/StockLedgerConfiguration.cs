@@ -37,6 +37,9 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
             // Transfer halves always point at their transfer, and nothing else does (P2-4).
             table.HasCheckConstraint("CK_StockMovements_Transfer",
                 "([Type] IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NOT NULL) OR ([Type] NOT IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NULL)");
+            // Likewise for the four reservation movements (P2-5).
+            table.HasCheckConstraint("CK_StockMovements_Reservation",
+                "([Type] IN (N'Reserve', N'Release', N'Consume', N'Expire') AND [ReservationId] IS NOT NULL) OR ([Type] NOT IN (N'Reserve', N'Release', N'Consume', N'Expire') AND [ReservationId] IS NULL)");
         });
         movement.Property(x => x.Id).UseIdentityColumn();
         movement.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
@@ -54,6 +57,34 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         movement.HasOne<AdjustmentReason>().WithMany().HasForeignKey(x => x.AdjustmentReasonId).OnDelete(DeleteBehavior.Restrict);
         movement.HasOne<StockTransfer>().WithMany().HasForeignKey(x => x.TransferId).OnDelete(DeleteBehavior.Restrict);
         movement.HasIndex(x => x.TransferId).HasFilter("[TransferId] IS NOT NULL");
+        movement.HasOne<StockReservation>().WithMany().HasForeignKey(x => x.ReservationId).OnDelete(DeleteBehavior.Restrict);
+        movement.HasIndex(x => x.ReservationId).HasFilter("[ReservationId] IS NOT NULL");
+    }
+}
+
+internal sealed class StockReservationConfiguration : IEntityTypeConfiguration<StockReservation>
+{
+    public void Configure(EntityTypeBuilder<StockReservation> reservation)
+    {
+        reservation.ToTable("StockReservations", table =>
+        {
+            table.HasCheckConstraint("CK_StockReservations_Quantity", "[Quantity] > 0");
+            // Active means open; anything else has a closing time and person.
+            table.HasCheckConstraint("CK_StockReservations_Closed",
+                "([Status] = N'Active' AND [ClosedAtUtc] IS NULL AND [ClosedById] IS NULL) OR ([Status] <> N'Active' AND [ClosedAtUtc] IS NOT NULL AND [ClosedById] IS NOT NULL)");
+        });
+        reservation.Property(x => x.Id).ValueGeneratedNever();
+        reservation.Property(x => x.Quantity).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
+        reservation.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        reservation.Property(x => x.Reference).HasMaxLength(StockMovement.ReferenceMaxLength);
+        reservation.Property(x => x.Note).HasMaxLength(StockMovement.NoteMaxLength);
+
+        // The expiry job (P2-5b) looks only at active reservations that can expire.
+        reservation.HasIndex(x => x.ExpiresAtUtc).HasFilter("[Status] = N'Active' AND [ExpiresAtUtc] IS NOT NULL");
+        reservation.HasIndex(x => new { x.ProductId, x.CreatedAtUtc }).IsDescending(false, true);
+        reservation.HasIndex(x => x.WarehouseId);
+        reservation.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        reservation.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

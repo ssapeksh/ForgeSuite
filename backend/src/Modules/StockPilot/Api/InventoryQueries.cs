@@ -14,5 +14,5 @@ internal static class InventoryQueries
         select new StockMovementDto(m.Id, p.Id, p.Sku, w.Id, w.Code, m.Type, m.Quantity, m.OnHandAfter, m.ReservedAfter,
             m.OnHandAfter - m.ReservedAfter,
             db.AdjustmentReasons.Where(r => r.Id == m.AdjustmentReasonId).Select(r => r.Code).SingleOrDefault(),
-            m.Reference, m.Note, m.ActorId, m.OccurredAtUtc, m.TransferId);
+            m.Reference, m.Note, m.ActorId, m.OccurredAtUtc, m.TransferId, m.ReservationId);
 }

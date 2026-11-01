@@ -7,7 +7,7 @@ namespace ForgeSuite.Modules.StockPilot;
 
 /// <summary>
 /// Registers StockPilot (inventory) with the host. Owns the stockpilot schema: the catalog (products, warehouses,
-/// reference data, P2-1), the stock ledger (balances and movements, P2-2) and transfers (P2-4).
+/// reference data, P2-1), the stock ledger (balances and movements, P2-2), transfers (P2-4) and reservations (P2-5).
 /// </summary>
 public static class StockPilotModule
 {
@@ -33,6 +33,7 @@ public static class StockPilotModule
         services.AddScoped<IStockLedger, StockLedger>();
         services.AddScoped<RecordStockMovement>();
         services.AddScoped<TransferStock>();
+        services.AddScoped<ManageReservations>();
         services.AddScoped<DemoCatalogSeeder>();
 
         return mvc;

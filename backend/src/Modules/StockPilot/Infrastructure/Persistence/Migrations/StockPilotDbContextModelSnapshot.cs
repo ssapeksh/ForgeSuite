@@ -314,6 +314,9 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("ReservedAfter")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
@@ -333,6 +336,9 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AdjustmentReasonId");
 
+                    b.HasIndex("ReservationId")
+                        .HasFilter("[ReservationId] IS NOT NULL");
+
                     b.HasIndex("TransferId")
                         .HasFilter("[TransferId] IS NOT NULL");
 
@@ -347,7 +353,70 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_StockMovements_Quantity", "[Quantity] > 0");
 
+                            t.HasCheckConstraint("CK_StockMovements_Reservation", "([Type] IN (N'Reserve', N'Release', N'Consume', N'Expire') AND [ReservationId] IS NOT NULL) OR ([Type] NOT IN (N'Reserve', N'Release', N'Consume', N'Expire') AND [ReservationId] IS NULL)");
+
                             t.HasCheckConstraint("CK_StockMovements_Transfer", "([Type] IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NOT NULL) OR ([Type] NOT IN (N'TransferOut', N'TransferIn') AND [TransferId] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.StockReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ClosedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ClosedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasFilter("[Status] = N'Active' AND [ExpiresAtUtc] IS NOT NULL");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("ProductId", "CreatedAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("StockReservations", "stockpilot", t =>
+                        {
+                            t.HasCheckConstraint("CK_StockReservations_Closed", "([Status] = N'Active' AND [ClosedAtUtc] IS NULL AND [ClosedById] IS NULL) OR ([Status] <> N'Active' AND [ClosedAtUtc] IS NOT NULL AND [ClosedById] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_StockReservations_Quantity", "[Quantity] > 0");
                         });
                 });
 
@@ -548,10 +617,30 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.StockReservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ForgeSuite.Modules.StockPilot.Domain.StockTransfer", null)
                         .WithMany()
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.StockPilot.Domain.StockReservation", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("ForgeSuite.Modules.StockPilot.Domain.Warehouse", null)
                         .WithMany()

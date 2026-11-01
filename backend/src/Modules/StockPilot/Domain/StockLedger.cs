@@ -31,6 +31,18 @@ public static class MovementTypes
         MovementType.Reserve or MovementType.Release or MovementType.Expire => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
+
+    /// <summary>+1 when the movement adds to quantity reserved, -1 when it removes, 0 when it doesn't change it (P2-5).</summary>
+    public static int ReservedDirection(this MovementType type) => type switch
+    {
+        MovementType.Reserve => 1,
+        MovementType.Release or MovementType.Consume or MovementType.Expire => -1,
+        _ => 0,
+    };
+
+    /// <summary>The four movements that belong to a reservation: Reserve, Release, Consume, Expire.</summary>
+    public static bool IsReservation(this MovementType type) =>
+        type is MovementType.Reserve or MovementType.Release or MovementType.Consume or MovementType.Expire;
 }
 
 /// <summary>
@@ -75,6 +87,7 @@ public sealed class StockMovement
         Quantity = change.Quantity;
         AdjustmentReasonId = change.AdjustmentReasonId;
         TransferId = change.TransferId;
+        ReservationId = change.ReservationId;
         Reference = change.Reference;
         Note = change.Note;
         ActorId = change.ActorId;
@@ -95,6 +108,9 @@ public sealed class StockMovement
     /// <summary>The transfer this line is one half of (TransferOut/TransferIn only, P2-4).</summary>
     public Guid? TransferId { get; private set; }
 
+    /// <summary>The reservation this line belongs to (Reserve/Release/Consume/Expire only, P2-5).</summary>
+    public Guid? ReservationId { get; private set; }
+
     public string? Reference { get; private set; }
     public string? Note { get; private set; }
     public Guid ActorId { get; private set; }
@@ -108,7 +124,7 @@ public sealed class StockMovement
 public sealed record StockChange
 {
     private StockChange(Guid productId, Guid warehouseId, MovementType type, decimal quantity, int? adjustmentReasonId,
-        Guid? transferId, string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc)
+        Guid? transferId, Guid? reservationId, string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc)
     {
         ProductId = productId;
         WarehouseId = warehouseId;
@@ -116,6 +132,7 @@ public sealed record StockChange
         Quantity = quantity;
         AdjustmentReasonId = adjustmentReasonId;
         TransferId = transferId;
+        ReservationId = reservationId;
         Reference = reference;
         Note = note;
         ActorId = actorId;
@@ -128,6 +145,7 @@ public sealed record StockChange
     public decimal Quantity { get; }
     public int? AdjustmentReasonId { get; }
     public Guid? TransferId { get; }
+    public Guid? ReservationId { get; }
     public string? Reference { get; }
     public string? Note { get; }
     public Guid ActorId { get; }
@@ -135,6 +153,9 @@ public sealed record StockChange
 
     /// <summary>Signed effect on quantity on hand.</summary>
     public decimal OnHandDelta => Type.OnHandDirection() * Quantity;
+
+    /// <summary>Signed effect on quantity reserved.</summary>
+    public decimal ReservedDelta => Type.ReservedDirection() * Quantity;
 
     /// <summary>
     /// The rules every movement shares: positive quantity with at most 3 decimals, whole numbers for whole-number
@@ -144,15 +165,20 @@ public sealed record StockChange
     /// </summary>
     public static StockChange Create(Product product, UnitOfMeasure unit, Warehouse warehouse, MovementType type, decimal quantity,
         AdjustmentReason? reason, string? reference, string? note, Guid actorId, TimeProvider clock) =>
-        Create(product, unit, warehouse, type, quantity, reason, reference, note, actorId, clock.GetUtcNow(), transferId: null);
+        Create(product, unit, warehouse, type, quantity, reason, reference, note, actorId, clock.GetUtcNow());
 
-    /// <summary>The same rules, at a given moment and for a given transfer, so both halves of a transfer share them.</summary>
+    /// <summary>
+    /// The same rules, at a given moment and for a given transfer or reservation, so the parts of one event share them.
+    /// </summary>
     internal static StockChange Create(Product product, UnitOfMeasure unit, Warehouse warehouse, MovementType type, decimal quantity,
-        AdjustmentReason? reason, string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc, Guid? transferId)
+        AdjustmentReason? reason, string? reference, string? note, Guid actorId, DateTimeOffset occurredAtUtc,
+        Guid? transferId = null, Guid? reservationId = null)
     {
         var isTransfer = type is MovementType.TransferOut or MovementType.TransferIn;
         if (isTransfer != transferId.HasValue)
             throw new ArgumentException("Transfer movements, and only they, belong to a transfer.", nameof(transferId));
+        if (type.IsReservation() != reservationId.HasValue)
+            throw new ArgumentException("Reservation movements, and only they, belong to a reservation.", nameof(reservationId));
         if (unit.Id != product.UnitOfMeasureId)
             throw new ArgumentException("Pass the product's own unit of measure.", nameof(unit));
         if (quantity <= 0 || decimal.Round(quantity, Product.QuantityScale) != quantity)
@@ -172,7 +198,7 @@ public sealed record StockChange
         if (reason is { IsActive: false })
             throw new DomainRuleViolationException("stock.reason_inactive", $"Reason '{reason.Code}' is no longer in use.");
 
-        return new StockChange(product.Id, warehouse.Id, type, quantity, isAdjustment ? reason!.Id : null, transferId,
+        return new StockChange(product.Id, warehouse.Id, type, quantity, isAdjustment ? reason!.Id : null, transferId, reservationId,
             Optional(reference, StockMovement.ReferenceMaxLength, "reference"), Optional(note, StockMovement.NoteMaxLength, "note"),
             actorId, occurredAtUtc);
     }
@@ -183,6 +209,18 @@ public sealed record StockChange
         if (value?.Length > maxLength)
             throw new DomainValidationException("stock.text_too_long", $"Keep the {what} to {maxLength} characters.");
         return value;
+    }
+
+    /// <summary>
+    /// The movement that closes a reservation (Release, Consume, Expire). Its product, warehouse and quantity come from
+    /// the reservation, checked when it was made, so there is nothing left to validate.
+    /// </summary>
+    internal static StockChange Closing(Guid productId, Guid warehouseId, decimal quantity, MovementType type, Guid reservationId,
+        string? reference, Guid actorId, DateTimeOffset occurredAtUtc)
+    {
+        if (!type.IsReservation() || type == MovementType.Reserve)
+            throw new ArgumentException("Only Release, Consume and Expire close a reservation.", nameof(type));
+        return new StockChange(productId, warehouseId, type, quantity, null, null, reservationId, reference, null, actorId, occurredAtUtc);
     }
 
     internal StockMovement ToMovement(decimal onHandAfter, decimal reservedAfter) => new(this, onHandAfter, reservedAfter);
