@@ -338,6 +338,46 @@
         "default-roles-forgesuite",
         "InventoryOperator"
       ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000009",
+      "username": "heidi",
+      "email": "heidi@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Heidi",
+      "lastName": "Support Engineer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite",
+        "SupportAgent"
+      ]
+    },
+    {
+      "id": "de000000-0000-4000-8000-000000000010",
+      "username": "ivan",
+      "email": "ivan@forgesuite.local",
+      "emailVerified": true,
+      "firstName": "Ivan",
+      "lastName": "Support Lead",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ForgeSuite-Demo-1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-forgesuite",
+        "SupportAgent"
+      ]
     }
   ]
 }

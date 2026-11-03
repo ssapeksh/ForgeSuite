@@ -3,6 +3,15 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Lets unit tests build reference data (e.g. a disabled SLA policy) through the internal constructors. -->
+    <InternalsVisibleTo Include="IncidentHub.UnitTests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\ForgeSuite.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Contracts\ForgeSuite.Contracts.csproj" />
   </ItemGroup>
 </Project>

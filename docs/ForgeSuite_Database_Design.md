@@ -495,6 +495,14 @@ erDiagram
 
 **SLA snapshot:** the deadlines are copied onto the incident when it's created, so a later policy change doesn't move existing deadlines. If the priority changes, recalculate and log it in the status history.
 
+**Built in Phase 3 · P3-1a, decisions 2026-11-03 ([ADR-017](adr/ADR-017-incident-lifecycle-and-sla.md)):**
+- Tables so far: `IncidentCategories`, `SlaPolicies`, `EscalationLevels` (seeded, fixed ids), `Incidents`, `IncidentStatusHistory`. Comments, assignment history and escalation records arrive with P3-1b/P3-2.
+- `IncidentNumber` defaults to `NEXT VALUE FOR incidenthub.IncidentNumbers` (starts at 1001, unique index); EF reads it back after the insert.
+- **Deadlines are nullable:** with no applicable policy an incident has no SLA (`SlaPolicyId`, both deadlines null). `CK_Incidents_Deadlines`: both or neither, and resolution ≥ response. The check spells out `IS NOT NULL` on both, because a CHECK lets UNKNOWN through (`NULL >= x`).
+- `SlaPolicies` checks: response > 0, resolution ≥ response; filtered unique index `(Priority, CategoryId) WHERE IsEnabled = 1`. Seed: the four defaults above plus a Security override for P2 (15 min / 4 h).
+- `Incidents` also has `IAuditable` `CreatedBy`/`UpdatedBy`, `RowVersion`, and indexes `(ReportedBy, CreatedAtUtc DESC)`, `AssigneeId` (filtered), `(Status, ResolutionDueAtUtc)`.
+- `IncidentStatusHistory` is append-only (identity `Id`, `Restrict` FK); its first line is `null → New` ("Reported").
+
 ---
 
 ## 7. ER diagram — `devgate`

@@ -530,5 +530,51 @@ Idempotency-Key: reserve-999-{{run}}
 GET {{host}}/api/inventory/reservations?productId={{product.response.body.$.id}}&status=Active
 Authorization: Bearer {{graceToken}}
 
+### ---------- Incidents (Phase 3, ADR-017) ----------
+
+### Sign in as heidi, a support engineer (SupportAgent; IT-SUP department)
+# @name heidiLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=heidi&password={{demoPassword}}
+
+@heidiToken = {{heidiLogin.response.body.access_token}}
+
+### 59. Alice reports an incident: INC-n, status New, deadlines from the P1 policy (15 min / 4 h)
+# @name incident
+POST {{host}}/api/incidents
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "title": "Checkout is down", "description": "Every payment fails with 502 since 09:40.", "categoryId": 1, "priority": "P1Critical" }
+
+### 60. A Security incident at P2: the category's own policy (15 min / 4 h instead of 30 min / 8 h)
+POST {{host}}/api/incidents
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "title": "Phishing mail reached staff", "description": "Several people clicked the link.", "categoryId": 4, "priority": "P2High" }
+
+### 61. Alice's own incidents (she sees only those she reported or is assigned)
+GET {{host}}/api/incidents?reportedByMe=true
+Authorization: Bearer {{aliceToken}}
+
+### 62. Heidi (support) sees every incident; overdue=true for the open ones past a deadline
+GET {{host}}/api/incidents?overdue=true
+Authorization: Bearer {{heidiToken}}
+
+### 63. The incident's timeline: Reported (→ New)
+GET {{host}}/api/incidents/{{incident.response.body.$.id}}/history
+Authorization: Bearer {{heidiToken}}
+
+### 64. Who can be assigned: the IT-SUP team (support and admins only; Alice gets 403)
+GET {{host}}/api/incidents/assignees
+Authorization: Bearer {{heidiToken}}
+
+### 65. Reference lists: categories, SLA policies, escalation levels
+GET {{host}}/api/sla-policies
+Authorization: Bearer {{heidiToken}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

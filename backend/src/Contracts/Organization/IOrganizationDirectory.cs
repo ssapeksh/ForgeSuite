@@ -32,6 +32,15 @@ public interface IOrganizationDirectory
 
     /// <summary>One department, active or not; null if it doesn't exist.</summary>
     Task<DepartmentInfo?> GetDepartmentAsync(int departmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>One department by its code (as stored: trimmed, upper case), active or not; null if there is none.</summary>
+    Task<DepartmentInfo?> GetDepartmentByCodeAsync(string code, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Everyone with an Active account who currently holds an active position in the department or any department below
+    /// it, one entry per position held, ordered by name (e.g. IncidentHub's support team, ADR-017).
+    /// </summary>
+    Task<IReadOnlyList<MemberInfo>> GetActiveMembersAsync(int departmentId, CancellationToken cancellationToken = default);
 }
 
 public sealed record AssignmentInfo(int AssignmentId, Guid UserId, int PositionId, int DepartmentId, bool IsPrimary, bool IsActive);
@@ -44,3 +53,5 @@ public sealed record PositionInChain(int PositionId, string Title, int Rank, int
 public sealed record PositionInfo(int PositionId, string Title, int Rank, int DepartmentId, bool IsActive);
 
 public sealed record DepartmentInfo(int DepartmentId, string Code, string Name, int? ParentDepartmentId, bool IsActive);
+
+public sealed record MemberInfo(Guid UserId, string DisplayName, int PositionId, string PositionTitle, int DepartmentId);

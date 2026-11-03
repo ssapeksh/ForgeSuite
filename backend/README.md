@@ -59,6 +59,7 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet ef database update --context CoreDbContext --project src/Modules/Core --startup-project src/ForgeSuite.Api
 dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
 dotnet ef database update --context StockPilotDbContext --project src/Modules/StockPilot --startup-project src/ForgeSuite.Api
+dotnet ef database update --context IncidentHubDbContext --project src/Modules/IncidentHub --startup-project src/ForgeSuite.Api
 
 dotnet run --project src/ForgeSuite.Api
 ```
@@ -184,6 +185,8 @@ dotnet user-secrets set "Seed:DemoOrganization" "true"
 | FIN | Head of Finance (40) | erin |
 | FIN | Finance Analyst (10) → Head of Finance | frank |
 | OPS | Warehouse Operator (10) | grace (Keycloak role `InventoryOperator`) |
+| IT-SUP (child of IT) | Support Lead (20) → IT Manager | ivan (Keycloak role `SupportAgent`) |
+| IT-SUP | Support Engineer (10) → Support Lead | heidi (Keycloak role `SupportAgent`) |
 
 Sign in as one of them through Keycloak (above). The seeder links each one to the fixed Keycloak user id from `deploy/keycloak/forgesuite-realm.json`; a row created earlier under a `dotnet user-jwts` subject (`alice`) is re-linked, keeping its id, positions and requests.
 
@@ -262,6 +265,21 @@ The three stock commands require an `Idempotency-Key` header: a new unique value
 | while the first is still running | waits for it, then one of the above |
 
 No key, or one that isn't 1–100 printable ASCII characters without spaces: `400 idempotency.key_required` / `idempotency.key_invalid`. Only successes are remembered: after a `409 stock.insufficient`, the same key can be retried once stock has arrived. Requests 46–48 in `ForgeSuite.Api.http` show the replay and both errors.
+
+## Incidents (IncidentHub, Phase 3, [ADR-017](../docs/adr/ADR-017-incident-lifecycle-and-sla.md))
+
+Anyone signed in can **report** an incident (`POST /api/incidents`: title, description, `categoryId`, optional `priority` P1Critical…P4Low, default P3Medium). It gets a number from a SQL sequence (`INC-1001`, …) and two SLA deadlines copied from the policy that applies at that moment (24/7, UTC): the category's own policy for that priority if there is one, else the priority's default.
+
+| Priority | Respond within | Resolve within |
+|---|---|---|
+| P1Critical | 15 min | 4 h |
+| P2High | 30 min (Security: 15 min) | 8 h (Security: 4 h) |
+| P3Medium | 4 h | 3 days |
+| P4Low | 1 day | 5 days |
+
+Reporters see their own incidents, assignees theirs, `SupportAgent` and `Admin` see all; anyone else gets 404. `GET /api/incidents` filters by `status`, `priority`, `categoryId`, `assigneeId`, `unassigned`, `reportedByMe`, `assignedToMe` and `overdue`; `GET /api/incidents/{id}/history` is the status timeline. `GET /api/incidents/assignees` (support and admins) lists the support team: the members of the `IT-SUP` department and below (setting `IncidentHub:SupportDepartmentCode`). Reference lists: `/api/incident-categories`, `/api/sla-policies`, `/api/escalation-levels`. Assigning and the rest of the lifecycle arrive in P3-1b.
+
+**Demo support team:** `heidi` (Support Engineer) and `ivan` (Support Lead), both with the `SupportAgent` role, in department IT-SUP. On a Keycloak volume that predates them, add them with the same two `kcadm.sh` commands as `grace` (Inventory catalog, above); then start the API once with `Seed:DemoOrganization=true` for their positions.
 
 ## Tests
 
