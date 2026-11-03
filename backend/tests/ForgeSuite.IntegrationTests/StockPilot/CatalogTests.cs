@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
+using ForgeSuite.Modules.Core.Api.Contracts;
 using ForgeSuite.Modules.StockPilot.Api.Contracts;
 
 namespace ForgeSuite.IntegrationTests.StockPilot;
@@ -219,7 +220,38 @@ public sealed class CatalogTests(ForgeSuiteApiFactory factory)
             HttpStatusCode.NotFound, "warehouse.not_found");
     }
 
+    // ---------- Gate 2: every catalog change records who made it ----------
+
+    [Fact]
+    public async Task Audit_RecordsWhoCreated_AndWhoChangedLast()
+    {
+        var admin = factory.CreateClientAs("catalog-auditor", Roles.Admin);
+        var (operatorId, adminId) = (await MeAsync(_operator), await MeAsync(admin));
+
+        var product = await CreateAsync($"AUD-{Token()}");
+        Assert.Equal((operatorId, operatorId), (product.CreatedBy, product.UpdatedBy));
+
+        var edit = new HttpRequestMessage(HttpMethod.Put, $"/api/products/{product.Id}")
+        {
+            Content = JsonContent.Create(new { name = "Audited laptop", description = (string?)null, categoryId = 1, reorderThreshold = 5 }),
+        };
+        edit.Headers.TryAddWithoutValidation("If-Match", product.ETag);
+        var edited = (await (await admin.SendAsync(edit)).Content.ReadFromJsonAsync<ProductDto>(Json))!;
+        Assert.Equal((operatorId, adminId), (edited.CreatedBy, edited.UpdatedBy));
+
+        var created = await _operator.PostAsJsonAsync("/api/warehouses", new { code = $"WA-{Token()[..8]}", name = "Audited" });
+        var warehouse = (await created.Content.ReadFromJsonAsync<WarehouseDto>(Json))!;
+        var deactivated = (await (await admin.PostAsync($"/api/warehouses/{warehouse.Id}/deactivate", null))
+            .Content.ReadFromJsonAsync<WarehouseDto>(Json))!;
+        Assert.Equal((operatorId, operatorId), (warehouse.CreatedBy, warehouse.UpdatedBy));
+        Assert.Equal((operatorId, adminId), (deactivated.CreatedBy, deactivated.UpdatedBy));
+    }
+
     // ---------- helpers ----------
+
+    /// <summary>The caller's AppUser id (only the id: MeDto's enums need converters these options don't have).</summary>
+    private static async Task<Guid> MeAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<JsonElement>("/api/users/me", Json)).GetProperty(nameof(MeDto.Id).ToLowerInvariant()).GetGuid();
 
     private async Task<ProductDto> CreateAsync(string sku, string name = "Laptop")
     {

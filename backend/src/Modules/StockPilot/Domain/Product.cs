@@ -8,7 +8,7 @@ namespace ForgeSuite.Modules.StockPilot.Domain;
 /// and outside systems refer to the SKU, and changing the unit under existing stock would silently change what a
 /// quantity means. A wrong one is fixed by deactivating the product and creating another.
 /// </summary>
-public sealed class Product
+public sealed class Product : IAuditable
 {
     public const int SkuMaxLength = 32;
     public const int NameMaxLength = 200;
@@ -51,6 +51,10 @@ public sealed class Product
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
+
+    /// <summary>Who created it and who changed it last: filled when it's saved (IAuditable, Gate 2).</summary>
+    public Guid CreatedBy { get; private set; }
+    public Guid UpdatedBy { get; private set; }
 
     /// <summary>Everything editable. <paramref name="unit"/> is the product's own unit, needed to check the threshold.</summary>
     public void Update(string name, string? description, ProductCategory category, UnitOfMeasure unit,

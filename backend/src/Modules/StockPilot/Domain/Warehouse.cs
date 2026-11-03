@@ -4,7 +4,7 @@ using ForgeSuite.BuildingBlocks.Domain;
 namespace ForgeSuite.Modules.StockPilot.Domain;
 
 /// <summary>A stock location (DB design M8). The code is fixed at creation, like a product's SKU.</summary>
-public sealed class Warehouse
+public sealed class Warehouse : IAuditable
 {
     public const int CodeMaxLength = 16;
     public const int NameMaxLength = 200;
@@ -32,6 +32,10 @@ public sealed class Warehouse
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
+
+    /// <summary>Who created it and who changed it last: filled when it's saved (IAuditable, Gate 2).</summary>
+    public Guid CreatedBy { get; private set; }
+    public Guid UpdatedBy { get; private set; }
 
     [MemberNotNull(nameof(Name))]
     public void Update(string name, string? location, TimeProvider clock)

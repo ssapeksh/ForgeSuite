@@ -62,6 +62,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -107,6 +113,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -185,6 +197,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -284,6 +302,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -362,6 +386,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -437,6 +467,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -503,6 +539,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -560,6 +602,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -636,6 +684,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -714,6 +768,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -800,6 +860,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -865,6 +931,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -944,6 +1016,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -1019,6 +1097,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -1097,6 +1181,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -1182,6 +1272,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -1227,6 +1323,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "409": {
             "description": "Conflict",
@@ -1285,6 +1387,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -1383,6 +1491,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
           },
           "403": {
             "description": "Forbidden",
@@ -1562,6 +1673,9 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -1740,6 +1854,9 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -1858,6 +1975,9 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -1964,6 +2084,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
           }
         }
       }
@@ -2009,6 +2132,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -2075,6 +2204,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2132,6 +2267,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -2228,6 +2369,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -2347,6 +2494,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -2422,6 +2575,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -2488,6 +2647,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2544,6 +2709,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -2639,6 +2810,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -2766,6 +2943,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -2822,6 +3005,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -3062,6 +3251,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -3140,6 +3335,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
           },
           "403": {
             "description": "Forbidden",
@@ -3277,6 +3475,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -3334,6 +3538,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
           },
           "403": {
             "description": "Forbidden",
@@ -3492,6 +3699,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
           },
           "403": {
             "description": "Forbidden",
@@ -3671,6 +3881,9 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -3798,6 +4011,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -3884,6 +4103,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -3964,6 +4189,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -4105,6 +4336,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -4244,6 +4481,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -4387,6 +4630,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -4454,6 +4703,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -4553,6 +4808,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -4591,6 +4852,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -4700,6 +4967,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -4766,6 +5039,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -4823,6 +5102,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -4919,6 +5204,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -5038,6 +5329,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -5116,6 +5413,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -5191,6 +5494,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -5227,6 +5536,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -5263,6 +5578,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -5343,6 +5664,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -5491,6 +5818,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -5540,6 +5873,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -5650,6 +5989,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -5747,6 +6092,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -5847,6 +6198,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -6004,6 +6361,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       }
@@ -6042,6 +6405,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -6107,6 +6476,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           }
         }
       },
@@ -6173,6 +6548,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -6230,6 +6611,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -6326,6 +6713,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -6425,6 +6818,12 @@
               }
             }
           },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -6502,6 +6901,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
           },
           "404": {
             "description": "Not Found",
@@ -7497,6 +7902,8 @@
           "isActive",
           "createdAtUtc",
           "updatedAtUtc",
+          "createdBy",
+          "updatedBy",
           "eTag"
         ],
         "type": "object",
@@ -7542,6 +7949,14 @@
           "updatedAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid"
           },
           "eTag": {
             "type": "string"
@@ -8296,7 +8711,18 @@
         }
       },
       "WarehouseDto": {
-        "required": ["id", "code", "name", "location", "isActive", "createdAtUtc", "updatedAtUtc", "eTag"],
+        "required": [
+          "id",
+          "code",
+          "name",
+          "location",
+          "isActive",
+          "createdAtUtc",
+          "updatedAtUtc",
+          "createdBy",
+          "updatedBy",
+          "eTag"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -8322,6 +8748,14 @@
           "updatedAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid"
           },
           "eTag": {
             "type": "string"

@@ -189,7 +189,7 @@ Sign in as one of them through Keycloak (above). The seeder links each one to th
 
 ## Inventory catalog (StockPilot, Phase 2)
 
-Products (`/api/products`, searchable and paged), warehouses (`/api/warehouses`) and reference lists (`/api/units-of-measure`, `/api/product-categories`, `/api/adjustment-reasons`). Anyone signed in can read; `Admin` and `InventoryOperator` (the `grace` demo user) can create, change (with `If-Match`) and deactivate. A product's SKU and unit of measure are fixed once created; products and warehouses are deactivated, never deleted.
+Products (`/api/products`, searchable and paged), warehouses (`/api/warehouses`) and reference lists (`/api/units-of-measure`, `/api/product-categories`, `/api/adjustment-reasons`). Anyone signed in can read; `Admin` and `InventoryOperator` (the `grace` demo user) can create, change (with `If-Match`) and deactivate. A product's SKU and unit of measure are fixed once created; products and warehouses are deactivated, never deleted. Each records who created it and who changed it last (`createdBy`, `updatedBy`: AppUser ids; `00000000-…` means the seeder, or a row from before Gate 2).
 
 For demo products and warehouses in Development (LAP-001, MON-027, CHR-001, PPR-A4, CLN-001; WH-PUN, WH-MUM), enable the catalog seeder once. It is idempotent and needs the `stockpilot` migration applied:
 

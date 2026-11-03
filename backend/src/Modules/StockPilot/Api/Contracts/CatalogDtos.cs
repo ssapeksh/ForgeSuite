@@ -24,7 +24,8 @@ public sealed record UpdateProductDto(
 public sealed record ProductDto(
     Guid Id, string Sku, string Name, string? Description,
     int CategoryId, string CategoryName, int UnitOfMeasureId, string UnitOfMeasureCode,
-    decimal ReorderThreshold, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, string ETag);
+    decimal ReorderThreshold, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc,
+    Guid CreatedBy, Guid UpdatedBy, string ETag);
 
 public sealed record CreateWarehouseDto(
     [Required, StringLength(Warehouse.CodeMaxLength, MinimumLength = 2)] string Code,
@@ -37,7 +38,7 @@ public sealed record UpdateWarehouseDto(
 
 public sealed record WarehouseDto(
     Guid Id, string Code, string Name, string? Location, bool IsActive,
-    DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, string ETag);
+    DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, Guid CreatedBy, Guid UpdatedBy, string ETag);
 
 public sealed record UnitOfMeasureDto(int Id, string Code, string Name, bool AllowsFractions, bool IsActive);
 

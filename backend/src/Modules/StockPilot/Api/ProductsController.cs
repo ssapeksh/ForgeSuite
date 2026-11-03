@@ -126,5 +126,5 @@ public sealed class ProductsController(StockPilotDbContext db) : ControllerBase
         join u in db.UnitsOfMeasure on p.UnitOfMeasureId equals u.Id
         select new ProductDto(
             p.Id, p.Sku, p.Name, p.Description, c.Id, c.Name, u.Id, u.Code, p.ReorderThreshold, p.IsActive,
-            p.CreatedAtUtc, p.UpdatedAtUtc, EntityTag.Format(EF.Property<byte[]>(p, RowVersionExtensions.PropertyName)));
+            p.CreatedAtUtc, p.UpdatedAtUtc, p.CreatedBy, p.UpdatedBy, EntityTag.Format(EF.Property<byte[]>(p, RowVersionExtensions.PropertyName)));
 }

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.Modules.StockPilot;
@@ -25,6 +26,7 @@ public sealed class DemoCatalogSeederTests(ForgeSuiteApiFactory factory)
 
         var product = Assert.Single(paper!.Items);
         Assert.Equal(("BOX", "Consumables", 10m), (product.UnitOfMeasureCode, product.CategoryName, product.ReorderThreshold));
+        Assert.Equal((AuditActor.System, AuditActor.System), (product.CreatedBy, product.UpdatedBy)); // nobody signed in
         Assert.Single(warehouses!, w => w.Code == "WH-PUN");
         Assert.Single(warehouses!, w => w.Code == "WH-MUM");
     }
