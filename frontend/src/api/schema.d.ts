@@ -3097,6 +3097,474 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/incident-categories': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['IncidentCategoryDto'][];
+            'application/json': components['schemas']['IncidentCategoryDto'][];
+            'text/json': components['schemas']['IncidentCategoryDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sla-policies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['SlaPolicyDto'][];
+            'application/json': components['schemas']['SlaPolicyDto'][];
+            'text/json': components['schemas']['SlaPolicyDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/escalation-levels': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['EscalationLevelDto'][];
+            'application/json': components['schemas']['EscalationLevelDto'][];
+            'text/json': components['schemas']['EscalationLevelDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          status?: components['schemas']['IncidentStatus'];
+          priority?: components['schemas']['IncidentPriority'];
+          categoryId?: number;
+          assigneeId?: string;
+          unassigned?: boolean;
+          reportedByMe?: boolean;
+          assignedToMe?: boolean;
+          overdue?: boolean;
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['PagedResultOfIncidentDto'];
+            'application/json': components['schemas']['PagedResultOfIncidentDto'];
+            'text/json': components['schemas']['PagedResultOfIncidentDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ReportIncidentDto'];
+          'text/json': components['schemas']['ReportIncidentDto'];
+          'application/*+json': components['schemas']['ReportIncidentDto'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['IncidentDto'];
+            'application/json': components['schemas']['IncidentDto'];
+            'text/json': components['schemas']['IncidentDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['IncidentDto'];
+            'application/json': components['schemas']['IncidentDto'];
+            'text/json': components['schemas']['IncidentDto'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/{id}/history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['IncidentStatusChangeDto'][];
+            'application/json': components['schemas']['IncidentStatusChangeDto'][];
+            'text/json': components['schemas']['IncidentStatusChangeDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/assignees': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['AssigneeDto'][];
+            'application/json': components['schemas']['AssigneeDto'][];
+            'text/json': components['schemas']['AssigneeDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/inventory/receipts': {
     parameters: {
       query?: never;
@@ -5402,6 +5870,12 @@ export interface components {
       /** Format: int32 */
       positionId: null | number;
     };
+    AssigneeDto: {
+      /** Format: uuid */
+      userId: string;
+      displayName: string;
+      positionTitles: string[];
+    };
     AssignmentDto: {
       /** Format: int32 */
       id: number;
@@ -5493,6 +5967,70 @@ export interface components {
       /** Format: int32 */
       newPrimaryAssignmentId: null | number;
     };
+    EscalationLevelDto: {
+      /** Format: int32 */
+      id: number;
+      /** Format: int32 */
+      stage: number;
+      name: string;
+      /** Format: int32 */
+      triggerPercent: number;
+      isActive: boolean;
+    };
+    IncidentCategoryDto: {
+      /** Format: int32 */
+      id: number;
+      code: string;
+      name: string;
+      isActive: boolean;
+    };
+    IncidentDto: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      title: string;
+      description: string;
+      /** Format: int32 */
+      categoryId: number;
+      categoryName: string;
+      priority: components['schemas']['IncidentPriority'];
+      status: components['schemas']['IncidentStatus'];
+      /** Format: uuid */
+      reportedBy: string;
+      /** Format: uuid */
+      assigneeId: null | string;
+      /** Format: int32 */
+      slaPolicyId: null | number;
+      /** Format: date-time */
+      responseDueAtUtc: null | string;
+      /** Format: date-time */
+      resolutionDueAtUtc: null | string;
+      /** Format: date-time */
+      firstRespondedAtUtc: null | string;
+      /** Format: date-time */
+      resolvedAtUtc: null | string;
+      /** Format: date-time */
+      closedAtUtc: null | string;
+      isOverdue: boolean;
+      /** Format: date-time */
+      createdAtUtc: string;
+      /** Format: date-time */
+      updatedAtUtc: string;
+      eTag: string;
+    };
+    /** @enum {unknown} */
+    IncidentPriority: 'P1Critical' | 'P2High' | 'P3Medium' | 'P4Low';
+    /** @enum {unknown} */
+    IncidentStatus: 'New' | 'Assigned' | 'InProgress' | 'Resolved' | 'Closed';
+    IncidentStatusChangeDto: {
+      fromStatus: null | components['schemas']['IncidentStatus'];
+      toStatus: components['schemas']['IncidentStatus'];
+      /** Format: uuid */
+      actorId: string;
+      note: null | string;
+      /** Format: date-time */
+      occurredAtUtc: string;
+    };
     InventoryBalanceDto: {
       /** Format: uuid */
       productId: string;
@@ -5555,6 +6093,17 @@ export interface components {
       departmentId: number;
       departmentName: string;
       isPrimary: boolean;
+    };
+    PagedResultOfIncidentDto: {
+      items: components['schemas']['IncidentDto'][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      pageSize: number;
+      /** Format: int32 */
+      totalCount: number;
+      /** Format: int32 */
+      totalPages?: number;
     };
     PagedResultOfInventoryBalanceDto: {
       items: components['schemas']['InventoryBalanceDto'][];
@@ -5690,6 +6239,13 @@ export interface components {
       name: string;
       isActive: boolean;
     };
+    ReportIncidentDto: {
+      title: string;
+      description: string;
+      /** Format: int32 */
+      categoryId: number;
+      priority: null | components['schemas']['IncidentPriority'];
+    };
     /** @enum {unknown} */
     RequestAction: 'Created' | 'Updated' | 'Submitted' | 'StepApproved' | 'Approved' | 'Rejected';
     RequestHistoryEntryDto: {
@@ -5740,6 +6296,20 @@ export interface components {
     RequestStatus: 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected';
     /** @enum {unknown} */
     ReservationStatus: 'Active' | 'Released' | 'Consumed' | 'Expired';
+    SlaPolicyDto: {
+      /** Format: int32 */
+      id: number;
+      priority: components['schemas']['IncidentPriority'];
+      /** Format: int32 */
+      categoryId: null | number;
+      /** Format: int32 */
+      responseTargetMinutes: number;
+      /** Format: int32 */
+      resolutionTargetMinutes: number;
+      isEnabled: boolean;
+      /** Format: date-time */
+      effectiveFromUtc: string;
+    };
     StockAdjustmentInputDto: {
       /** Format: uuid */
       productId: string;

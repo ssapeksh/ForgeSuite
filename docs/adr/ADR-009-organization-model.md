@@ -1,6 +1,6 @@
 # ADR-009: Organisation model (departments, positions, assignments)
 
-- **Status:** Accepted, amended 2026-10-31 (re-parenting is serialised, ISSUE-024)
+- **Status:** Accepted, amended 2026-10-31 (re-parenting is serialised, ISSUE-024) and 2026-11-03 (directory reads for IncidentHub, ADR-017)
 - **Date:** 2026-10-19
 
 ## Context
@@ -52,6 +52,8 @@ Sources: [Workday primary position](https://doc.workday.com/admin-guide/en-us/hu
 - Pre-provisioning by `sub` works with dev tokens and providers where the `sub` is known in advance. With Keycloak or Entra ID, provisioning by verified email is the Phase 7 follow-up. **Never match on unverified email**: anyone could claim it.
 - Walk-up queries cost one round trip per level; fine for shallow trees.
 - **Re-parenting is serialised (amendment 2026-10-31, ISSUE-024).** A cycle check reads a chain of *other* rows, so two re-parentings at the same moment could each pass and together form a loop (write skew). Changing a position's `ReportsTo` or a department's parent now runs in one transaction holding an exclusive SQL Server application lock per tree (`sp_getapplock` on `core.reporting-lines` / `core.department-tree`), taken before the chain is read. The second change waits, then sees the new chain. If the lock isn't free within `Organization:StructureLockTimeout` (5 s), the API answers `409 org.change_in_progress`. Renames, rank changes and creates don't take the lock (a new node has nothing below it, so it can't close a loop). Rejected: `SERIALIZABLE` (range locks, deadlocks needing retries), `UPDLOCK, HOLDLOCK` hints (every reader must remember them), a closure table (much bigger change).
+
+- **Directory reads for IncidentHub (amendment 2026-11-03, ADR-017).** `IOrganizationDirectory` gained `GetDepartmentByCodeAsync` and `GetActiveMembersAsync` (Active users holding active positions in a department sub-tree), so IncidentHub can find its support team without reading the core schema.
 
 ## Alternatives considered
 

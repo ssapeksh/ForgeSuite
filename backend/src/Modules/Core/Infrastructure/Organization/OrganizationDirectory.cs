@@ -84,6 +84,38 @@ internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDir
             .Select(x => new DepartmentInfo(x.Id, x.Code, x.Name, x.ParentDepartmentId, x.IsActive))
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<DepartmentInfo?> GetDepartmentByCodeAsync(string code, CancellationToken cancellationToken = default)
+    {
+        var normalised = code.Trim().ToUpperInvariant(); // how Department stores its code
+        return db.Departments.AsNoTracking()
+            .Where(x => x.Code == normalised)
+            .Select(x => new DepartmentInfo(x.Id, x.Code, x.Name, x.ParentDepartmentId, x.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MemberInfo>> GetActiveMembersAsync(int departmentId, CancellationToken cancellationToken = default)
+    {
+        // The sub-tree, worked out in memory: org charts have tens of departments, so one small read beats a recursive CTE.
+        var parents = await db.Departments.AsNoTracking().Select(x => new { x.Id, x.ParentDepartmentId }).ToListAsync(cancellationToken);
+        var subtree = new HashSet<int> { departmentId };
+        var grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var child in parents.Where(d => d.ParentDepartmentId is { } parent && subtree.Contains(parent)))
+                grew |= subtree.Add(child.Id); // true only when the child is new
+        }
+
+        var departments = subtree.ToList();
+        return await (
+            from assignment in db.PositionAssignments.AsNoTracking()
+            join position in db.Positions.AsNoTracking() on assignment.PositionId equals position.Id
+            join user in db.AppUsers.AsNoTracking() on assignment.UserId equals user.Id
+            where assignment.EndsOnUtc == null && position.IsActive && user.Status == UserStatus.Active && departments.Contains(position.DepartmentId)
+            orderby user.DisplayName, position.Title
+            select new MemberInfo(user.Id, user.DisplayName, position.Id, position.Title, position.DepartmentId)).ToListAsync(cancellationToken);
+    }
+
     private IQueryable<AssignmentInfo> AssignmentInfos(IQueryable<Domain.PositionAssignment> assignments) =>
         from assignment in assignments.AsNoTracking()
         join position in db.Positions.AsNoTracking() on assignment.PositionId equals position.Id

@@ -287,5 +287,11 @@ public sealed class ApprovalRoutingTests
 
         public Task<DepartmentInfo?> GetDepartmentAsync(int departmentId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<DepartmentInfo?> GetDepartmentByCodeAsync(string code, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<MemberInfo>> GetActiveMembersAsync(int departmentId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }
