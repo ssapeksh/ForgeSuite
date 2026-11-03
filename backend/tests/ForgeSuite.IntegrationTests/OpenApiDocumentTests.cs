@@ -64,6 +64,24 @@ public sealed class OpenApiDocumentTests(ForgeSuiteApiFactory factory)
         Assert.Null(Header(paths.GetProperty("/api/inventory/balances").GetProperty("get")));
     }
 
+    /// <summary>Gate 2: every operation that needs sign-in says it can answer 401 and 403; /api/users/me can't be 403.</summary>
+    [Fact]
+    public async Task ProtectedOperations_DescribeUnauthorizedAndForbidden()
+    {
+        using var document = await GetDocumentAsync();
+
+        var operations = (
+            from path in document.RootElement.GetProperty("paths").EnumerateObject()
+            from operation in path.Value.EnumerateObject()
+            let responses = operation.Value.GetProperty("responses")
+            select (Name: $"{operation.Name.ToUpperInvariant()} {path.Name}", Has401: responses.TryGetProperty("401", out _),
+                Has403: responses.TryGetProperty("403", out _))).ToList();
+
+        Assert.NotEmpty(operations);
+        Assert.Empty(operations.Where(o => !o.Has401).Select(o => o.Name));
+        Assert.Equal(["GET /api/users/me"], operations.Where(o => !o.Has403).Select(o => o.Name));
+    }
+
     /// <summary>
     /// The contract snapshot (ISSUE-041): frontend/openapi.json must equal what the API serves, so the web client's
     /// generated types can't silently fall behind. CI's frontend job checks schema.d.ts against the same file.

@@ -15,6 +15,8 @@ export const pune: Schemas['WarehouseDto'] = {
   isActive: true,
   createdAtUtc: '2026-10-31T08:00:00Z',
   updatedAtUtc: '2026-10-31T08:00:00Z',
+  createdBy: 'u-grace',
+  updatedBy: 'u-grace',
   eTag: '"1"',
 };
 export const mumbai: Schemas['WarehouseDto'] = { ...pune, id: 'w-mum', code: 'WH-MUM', name: 'Mumbai' };

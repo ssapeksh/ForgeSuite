@@ -18,7 +18,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404/400/412/422/428
 builder.Services.AddExceptionHandler<PersistenceExceptionHandler>(); // races caught at SaveChanges → 409 (ADR-004)
-builder.Services.AddOpenApi(options => options.AddOperationTransformer(IdempotencyKeyDocumentation.TransformAsync));
+builder.Services.AddOpenApi(options => options
+    .AddOperationTransformer(IdempotencyKeyDocumentation.TransformAsync)
+    .AddOperationTransformer(AuthResponsesDocumentation.TransformAsync));
 builder.Services.AddHealthChecks();
 
 // The OpenAPI document reads these (minimal-API) JSON options, not MVC's below (ISSUE-032). Without them it showed

@@ -94,6 +94,6 @@ public sealed class WarehousesController(StockPilotDbContext db) : ControllerBas
     }
 
     private static IQueryable<WarehouseDto> Project(IQueryable<Warehouse> query) =>
-        query.Select(w => new WarehouseDto(w.Id, w.Code, w.Name, w.Location, w.IsActive, w.CreatedAtUtc, w.UpdatedAtUtc,
+        query.Select(w => new WarehouseDto(w.Id, w.Code, w.Name, w.Location, w.IsActive, w.CreatedAtUtc, w.UpdatedAtUtc, w.CreatedBy, w.UpdatedBy,
             EntityTag.Format(EF.Property<byte[]>(w, RowVersionExtensions.PropertyName))));
 }

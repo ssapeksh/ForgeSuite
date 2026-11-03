@@ -22,6 +22,8 @@ const laptop: Schemas['ProductDto'] = {
   isActive: true,
   createdAtUtc: '2026-10-31T08:00:00Z',
   updatedAtUtc: '2026-10-31T08:00:00Z',
+  createdBy: 'u-grace',
+  updatedBy: 'u-grace',
   eTag: '"7"',
 };
 

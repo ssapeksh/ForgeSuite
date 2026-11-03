@@ -35,6 +35,20 @@ export interface paths {
             'text/json': components['schemas']['AssignmentDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -63,6 +77,20 @@ export interface paths {
             'application/json': components['schemas']['AssignmentDto'];
             'text/json': components['schemas']['AssignmentDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -123,6 +151,20 @@ export interface paths {
             'text/json': components['schemas']['AssignmentDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -180,6 +222,20 @@ export interface paths {
             'application/json': components['schemas']['AssignmentDto'];
             'text/json': components['schemas']['AssignmentDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -242,6 +298,20 @@ export interface paths {
             'text/json': components['schemas']['AssignmentDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -299,6 +369,20 @@ export interface paths {
             'text/json': components['schemas']['DepartmentNodeDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -338,6 +422,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Conflict */
         409: {
@@ -387,6 +485,20 @@ export interface paths {
             'text/json': components['schemas']['DepartmentDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -427,6 +539,20 @@ export interface paths {
             'application/json': components['schemas']['DepartmentDto'];
             'text/json': components['schemas']['DepartmentDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -490,6 +616,20 @@ export interface paths {
             'text/json': components['schemas']['DepartmentDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -549,6 +689,20 @@ export interface paths {
             'text/json': components['schemas']['PositionDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -588,6 +742,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -648,6 +816,20 @@ export interface paths {
             'text/json': components['schemas']['PositionDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -688,6 +870,20 @@ export interface paths {
             'application/json': components['schemas']['PositionDto'];
             'text/json': components['schemas']['PositionDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -751,6 +947,20 @@ export interface paths {
             'text/json': components['schemas']['PositionDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -810,6 +1020,20 @@ export interface paths {
             'text/json': components['schemas']['UserDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -838,6 +1062,20 @@ export interface paths {
             'application/json': components['schemas']['UserDto'];
             'text/json': components['schemas']['UserDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Conflict */
         409: {
@@ -886,6 +1124,20 @@ export interface paths {
             'application/json': components['schemas']['UserDto'];
             'text/json': components['schemas']['UserDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -944,6 +1196,13 @@ export interface paths {
             'application/json': components['schemas']['UserDto'];
             'text/json': components['schemas']['UserDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Forbidden */
         403: {
@@ -1045,6 +1304,13 @@ export interface paths {
             'text/json': components['schemas']['ProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Forbidden */
         403: {
           headers: {
@@ -1145,6 +1411,13 @@ export interface paths {
             'text/json': components['schemas']['ProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Forbidden */
         403: {
           headers: {
@@ -1228,6 +1501,13 @@ export interface paths {
             'text/json': components['schemas']['UserDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Forbidden */
         403: {
           headers: {
@@ -1307,6 +1587,13 @@ export interface paths {
             'text/json': components['schemas']['MeDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -1345,6 +1632,20 @@ export interface paths {
             'application/json': components['schemas']['ApprovalFlowRuleDto'][];
             'text/json': components['schemas']['ApprovalFlowRuleDto'][];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
       };
     };
@@ -1385,6 +1686,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Conflict */
         409: {
@@ -1433,6 +1748,20 @@ export interface paths {
             'application/json': components['schemas']['ApprovalFlowRuleDto'];
             'text/json': components['schemas']['ApprovalFlowRuleDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -1485,6 +1814,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -1570,6 +1913,20 @@ export interface paths {
             'text/json': components['schemas']['ApprovalFlowRuleDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -1627,6 +1984,20 @@ export interface paths {
             'text/json': components['schemas']['ApprovalFlowDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -1666,6 +2037,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Conflict */
         409: {
@@ -1714,6 +2099,20 @@ export interface paths {
             'application/json': components['schemas']['ApprovalFlowDto'];
             'text/json': components['schemas']['ApprovalFlowDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -1766,6 +2165,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -1849,6 +2262,20 @@ export interface paths {
             'text/json': components['schemas']['ApprovalFlowDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -1900,6 +2327,20 @@ export interface paths {
             'application/json': components['schemas']['ApprovalFlowDto'];
             'text/json': components['schemas']['ApprovalFlowDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -1983,6 +2424,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
       };
     };
@@ -2083,6 +2538,20 @@ export interface paths {
             'text/json': components['schemas']['RequestResponseDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -2134,6 +2603,13 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Forbidden */
         403: {
@@ -2230,6 +2706,13 @@ export interface paths {
             'text/json': components['schemas']['RequestResponseDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Forbidden */
         403: {
           headers: {
@@ -2318,6 +2801,13 @@ export interface paths {
             'application/json': components['schemas']['RequestResponseDto'];
             'text/json': components['schemas']['RequestResponseDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Forbidden */
         403: {
@@ -2419,6 +2909,13 @@ export interface paths {
             'text/json': components['schemas']['ProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Forbidden */
         403: {
           headers: {
@@ -2500,6 +2997,20 @@ export interface paths {
             'text/json': components['schemas']['RequestHistoryEntryDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -2562,6 +3073,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -2620,6 +3145,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -2711,6 +3250,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -2801,6 +3354,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -2885,6 +3452,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -2935,6 +3516,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
       };
     };
@@ -2991,6 +3586,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -3029,6 +3638,20 @@ export interface paths {
             'application/json': components['schemas']['StockMovementDto'];
             'text/json': components['schemas']['StockMovementDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -3095,6 +3718,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -3134,6 +3771,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Conflict */
         409: {
@@ -3182,6 +3833,20 @@ export interface paths {
             'application/json': components['schemas']['ProductDto'];
             'text/json': components['schemas']['ProductDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -3234,6 +3899,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -3319,6 +3998,20 @@ export interface paths {
             'text/json': components['schemas']['ProductDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -3380,6 +4073,20 @@ export interface paths {
             'text/json': components['schemas']['ProductDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -3437,6 +4144,20 @@ export interface paths {
             'text/json': components['schemas']['UnitOfMeasureDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -3474,6 +4195,20 @@ export interface paths {
             'text/json': components['schemas']['ReferenceItemDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -3510,6 +4245,20 @@ export interface paths {
             'application/json': components['schemas']['ReferenceItemDto'][];
             'text/json': components['schemas']['ReferenceItemDto'][];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
       };
     };
@@ -3565,6 +4314,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -3607,6 +4370,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -3683,6 +4460,20 @@ export interface paths {
             'text/json': components['schemas']['StockReservationDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -3758,6 +4549,20 @@ export interface paths {
             'text/json': components['schemas']['StockReservationDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -3828,6 +4633,20 @@ export interface paths {
             'text/json': components['schemas']['StockReservationDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -3894,6 +4713,20 @@ export interface paths {
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -3936,6 +4769,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -4007,6 +4854,20 @@ export interface paths {
             'text/json': components['schemas']['StockTransferDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -4057,6 +4918,20 @@ export interface paths {
             'text/json': components['schemas']['WarehouseDto'][];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
       };
     };
     put?: never;
@@ -4096,6 +4971,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Conflict */
         409: {
@@ -4144,6 +5033,20 @@ export interface paths {
             'application/json': components['schemas']['WarehouseDto'];
             'text/json': components['schemas']['WarehouseDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -4196,6 +5099,20 @@ export interface paths {
             'application/json': components['schemas']['ValidationProblemDetails'];
             'text/json': components['schemas']['ValidationProblemDetails'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -4270,6 +5187,20 @@ export interface paths {
             'text/json': components['schemas']['WarehouseDto'];
           };
         };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
         /** @description Not Found */
         404: {
           headers: {
@@ -4330,6 +5261,20 @@ export interface paths {
             'application/json': components['schemas']['WarehouseDto'];
             'text/json': components['schemas']['WarehouseDto'];
           };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
         /** @description Not Found */
         404: {
@@ -4732,6 +5677,10 @@ export interface components {
       createdAtUtc: string;
       /** Format: date-time */
       updatedAtUtc: string;
+      /** Format: uuid */
+      createdBy: string;
+      /** Format: uuid */
+      updatedBy: string;
       eTag: string;
     };
     ReferenceItemDto: {
@@ -5008,6 +5957,10 @@ export interface components {
       createdAtUtc: string;
       /** Format: date-time */
       updatedAtUtc: string;
+      /** Format: uuid */
+      createdBy: string;
+      /** Format: uuid */
+      updatedBy: string;
       eTag: string;
     };
   };

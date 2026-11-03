@@ -11,7 +11,8 @@ public static class ModuleDbContextExtensions
 
     /// <summary>
     /// Registers a module DbContext against the shared ForgeSuite database and keeps the
-    /// module migrations history table in the module schema (see ADR-003).
+    /// module migrations history table in the module schema (see ADR-003). Every module context stamps its
+    /// <see cref="ForgeSuite.BuildingBlocks.Domain.IAuditable"/> entities with the current user.
     /// </summary>
     public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema)
         where TContext : DbContext
@@ -25,6 +26,9 @@ public static class ModuleDbContextExtensions
 
             options.UseSqlServer(connectionString,
                 sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, schema));
+
+            // CreatedBy/UpdatedBy on IAuditable entities (Gate 2). The provider is the request's scope.
+            options.AddInterceptors(new AuditingInterceptor(serviceProvider));
         });
 
         return services;

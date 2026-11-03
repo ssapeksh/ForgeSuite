@@ -342,6 +342,8 @@ gantt
 
 ## 9. Quality Gate Checklist (applies at every gate)
 
+Gate reports: [Gate 2 · StockPilot](gates/Gate-2-StockPilot.md) (2026-11-03). Gates 0 and 1 weren't written up as reports; Phase 1's evidence is in its ADRs and slice commits.
+
 - [ ] Business rules documented and enforced in domain/application code
 - [ ] Validation returns consistent ProblemDetails
 - [ ] Status codes are correct: 200 / 201 / 204 / 400 / 401 / 403 / 404 / 409 / 429
