@@ -292,6 +292,8 @@ Reporters see their own incidents, assignees theirs, `SupportAgent` and `Admin` 
 
 Anything else is `409 incident.invalid_transition`. Comments: `POST /api/incidents/{id}/comments` `{ body }` (anyone who can see it, not once Closed, no If-Match) and `GET …/comments`; assignee changes: `GET …/assignments`.
 
+**SLA queues and escalation** (P3-2, ADR-017 §7): `GET /api/incidents/sla/overdue` and `/sla/approaching?withinMinutes=60`. A background job (every minute; `IncidentHub:SlaEscalation:Enabled=false` to switch it off; **it writes to your database in Development**) records escalation stages at 80 % (Warning), 100 % (Breached) and 150 % (Critical) of each SLA target, up the assignee's reporting chain: stage 1 the assignee's position, then one and two filled positions above (Heidi → Ivan → Carol). Each stage is recorded once (unique index), even with several API instances. Whoever holds a position an incident was escalated to can see it: `GET /api/incidents/escalated-to-me`. `GET /api/incidents/{id}/escalations` lists the records; support can escalate by hand: `POST /api/incidents/{id}/escalate` `{ reason }`.
+
 **Demo support team:** `heidi` (Support Engineer) and `ivan` (Support Lead), both with the `SupportAgent` role, in department IT-SUP. On a Keycloak volume that predates them, add them with the same two `kcadm.sh` commands as `grace` (Inventory catalog, above); then start the API once with `Seed:DemoOrganization=true` for their positions.
 
 ## Tests

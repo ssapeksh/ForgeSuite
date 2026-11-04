@@ -27,6 +27,7 @@ public sealed class Incident : IAuditable
     private readonly List<IncidentStatusChange> _statusHistory = [];
     private readonly List<IncidentAssignmentChange> _assignmentHistory = [];
     private readonly List<IncidentComment> _comments = [];
+    private readonly List<EscalationRecord> _escalations = [];
 
     private Incident()
     {
@@ -76,6 +77,15 @@ public sealed class Incident : IAuditable
 
     /// <summary>Comments added through this instance (new ones only; the read side queries IncidentComments).</summary>
     public IReadOnlyList<IncidentComment> Comments => _comments;
+
+    /// <summary>
+    /// The escalation records (P3-2). Written by the job and the escalate command as rows of their own, never through
+    /// this list; it exists so queries can ask "escalated to one of my positions?" (visibility, ADR-017 §7).
+    /// </summary>
+    public IReadOnlyList<EscalationRecord> Escalations => _escalations;
+
+    /// <summary>Where the incident stands against its SLA, for <see cref="EscalationSchedule"/>.</summary>
+    public SlaProgress SlaProgress => new(CreatedAtUtc, ResponseDueAtUtc, ResolutionDueAtUtc, FirstRespondedAtUtc, ResolvedAtUtc);
 
     public string Number => FormatNumber(IncidentNumber);
 

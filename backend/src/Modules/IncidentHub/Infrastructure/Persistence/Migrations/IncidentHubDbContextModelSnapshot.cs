@@ -82,6 +82,68 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.EscalationRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("DueAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("EscalatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("EscalationLevelId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("TriggeredBy")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EscalationLevelId");
+
+                    b.HasIndex("TargetPositionId")
+                        .HasFilter("[TargetPositionId] IS NOT NULL");
+
+                    b.HasIndex("IncidentId", "TargetType", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("EscalationRecords", "incidenthub", t =>
+                        {
+                            t.HasCheckConstraint("CK_EscalationRecords_Actor", "([TriggeredBy] = N'System' AND [ActorId] IS NULL) OR ([TriggeredBy] = N'Manual' AND [ActorId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_EscalationRecords_Stage", "[Stage] > 0");
+                        });
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.Incident", b =>
                 {
                     b.Property<Guid>("Id")
@@ -432,6 +494,21 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.EscalationRecord", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.IncidentHub.Domain.EscalationLevel", null)
+                        .WithMany()
+                        .HasForeignKey("EscalationLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.IncidentHub.Domain.Incident", null)
+                        .WithMany("Escalations")
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.Incident", b =>
                 {
                     b.HasOne("ForgeSuite.Modules.IncidentHub.Domain.IncidentCategory", null)
@@ -486,6 +563,8 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                     b.Navigation("AssignmentHistory");
 
                     b.Navigation("Comments");
+
+                    b.Navigation("Escalations");
 
                     b.Navigation("StatusHistory");
                 });

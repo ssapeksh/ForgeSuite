@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03
-- **Context slice:** Phase 3 · P3-1a (`feature/incidenthub-core`), P3-1b (`feature/incidenthub-lifecycle`, §6); P3-2 (escalation) and P3-3 (web) build on it
+- **Context slice:** Phase 3 · P3-1a (`feature/incidenthub-core`), P3-1b (`feature/incidenthub-lifecycle`, §6), P3-2 (`feature/incidenthub-escalation`, §7); P3-3 (web) builds on it
 - **Relates to:** [ADR-001](ADR-001-identity-and-roles.md) (roles), [ADR-004](ADR-004-optimistic-concurrency.md) (If-Match), [ADR-009](ADR-009-organization-model.md) (organisation, contract amendment below), [ADR-013](ADR-013-request-visibility.md) (visibility pattern), [ADR-016](ADR-016-background-jobs-in-process.md) (escalation job host)
 
 ## Context
@@ -43,7 +43,7 @@ Escalation (P3-2) follows the assignee's reporting chain upwards, skipping vacan
 
 ### 4. Visibility (decision 4a)
 
-An incident is visible to its **reporter**, its **assignee**, and every **SupportAgent** and **Admin**. Everyone else gets the same 404 as for an id that doesn't exist; lists and counts are filtered in SQL (`IncidentVisibility.VisibleTo`, the ADR-013 pattern).
+An incident is visible to its **reporter**, its **assignee**, and every **SupportAgent** and **Admin**, and (since P3-2, §7) to the current holders of a **position it was escalated to**. Everyone else gets the same 404 as for an id that doesn't exist; lists and counts are filtered in SQL (`IncidentVisibility.VisibleTo`, the ADR-013 pattern).
 
 ### 5. Numbers and reference data
 
@@ -60,6 +60,18 @@ An incident is visible to its **reporter**, its **assignee**, and every **Suppor
 - **Comments:** plain text ≤ 4,000 characters, by anyone who can see the incident, refused once it's Closed (409 `incident.closed`). No internal notes yet.
 - **Who resolves:** the assignee or an Admin (another agent must reassign first). Start, resolve, assign and triage also need the `SupportAgent` or `Admin` role at the endpoint; reopen and close are open to the reporter.
 - Errors: wrong status 409 `incident.invalid_transition`; wrong person 403 `incident.support_only` / `incident.not_assignee` / `incident.not_allowed`; assignee outside the team 400 `incident.assignee_not_in_team`.
+
+### 7. SLA queues and escalation (P3-2, decisions 2026-11-04)
+
+- **Queues:** `GET /api/incidents/sla/overdue` (open, past an unmet deadline, most overdue first) and `/sla/approaching?withinMinutes=` (1–10080, default 60: an unmet deadline in the window, not yet passed, nearest first). Both are filtered by visibility and paged.
+- **Stages:** the escalation levels (Warning 80 %, Breached 100 %, Critical 150 % of a target's time) apply to **both** targets. A stage is due once its share of the time has passed and the target wasn't met before that moment (decision 1a); recorded escalations are never removed, and after a triage the remaining stages follow the new deadlines.
+- **Catch-up (2a):** every missed stage is recorded, each with the moment it really became due (`DueAtUtc`), so a run after downtime leaves an honest trail.
+- **Idempotency:** a unique index on `(IncidentId, TargetType, Stage)`; whoever inserts second (another run, another API instance, a person escalating by hand) gets a duplicate-key error and skips (the job) or a 409 `incident.escalation_race` (the command). No leader election (ADR-016).
+- **Targets (3a):** stage 1 → the assignee's support position; stage n → the (n−1)th **filled** position above it (vacant positions skipped), the top of the chain if it runs out; no assignee → the support queue (no target). Demo: Heidi → Ivan (Support Lead) → Carol (IT Manager).
+- **Visibility extended (4a), amending §4:** the current holders of a position an incident was escalated to can see it (read-only by the rules above). `GET /api/incidents/escalated-to-me` lists those incidents.
+- **The job (5a):** `EscalateIncidents` on the ADR-016 host, `IncidentHub:SlaEscalation` (every minute, batches of 100, at most 10 batches per run, keyset by incident number). A coarse SQL filter (integer arithmetic on `DATEDIFF` seconds: elapsed × 100 ≥ target × lowest %) finds candidates; `EscalationSchedule` (domain, C#) decides each stage. No stored "next escalation" column to keep in sync.
+- **By hand:** `POST /api/incidents/{id}/escalate {reason}` (support) records the next unrecorded stage of the **resolution** target now, `TriggeredBy = Manual`; 409 `incident.fully_escalated` when none is left. No If-Match: it adds a record and doesn't change the incident.
+- **Records only (6a):** no notifications yet; email (Mailpit in development) is a later slice.
 
 ### Amendment to ADR-009 / ADR-002: two read methods on `IOrganizationDirectory`
 
