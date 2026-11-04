@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { Outlet, Link as RouterLink } from 'react-router';
 import { paths } from '../auth/accountRouting';
-import { hasAnyRole, hasRole, inventoryHistoryReaders, Roles } from '../auth/roles';
+import { hasAnyRole, hasRole, incidentSupport, inventoryHistoryReaders, Roles } from '../auth/roles';
 import { useMe } from '../auth/useMe';
 import { useRegistrations } from '../features/admin/registrations/queries';
 import { accountConsoleUrl } from '../auth/oidc';
@@ -56,6 +56,7 @@ export function AppShell() {
             ForgeSuite
           </Typography>
           {auth.isAuthenticated && <InventoryMenu />}
+          {auth.isAuthenticated && <IncidentsMenu />}
           {auth.isAuthenticated && <AdminNav />}
           {auth.isAuthenticated ? <UserMenu /> : <SignedOutActions />}
         </Toolbar>
@@ -78,12 +79,8 @@ export function AppShell() {
  */
 function InventoryMenu() {
   const { data: me } = useMe();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (me?.status !== 'Active') return null;
 
-  const close = () => {
-    setAnchor(null);
-  };
   const items: { to: string; label: string }[] = [
     { to: paths.stock, label: 'Stock' },
     { to: paths.products, label: 'Products' },
@@ -96,12 +93,42 @@ function InventoryMenu() {
         ]
       : []),
   ];
+  return <NavMenu id="inventory-menu" label="Inventory" items={items} />;
+}
+
+/**
+ * Incidents, for every active account: All incidents (with "Report an incident" on the page) and Escalated to me.
+ * Support agents and admins also get the SLA queues, matching the API (ADR-017).
+ */
+function IncidentsMenu() {
+  const { data: me } = useMe();
+  if (me?.status !== 'Active') return null;
+
+  const items: { to: string; label: string }[] = [
+    { to: paths.incidents, label: 'All incidents' },
+    { to: paths.incidentsEscalated, label: 'Escalated to me' },
+    ...(hasAnyRole(me, incidentSupport)
+      ? [
+          { to: paths.incidentsOverdue, label: 'Overdue' },
+          { to: paths.incidentsApproaching, label: 'Deadlines coming up' },
+        ]
+      : []),
+  ];
+  return <NavMenu id="incidents-menu" label="Incidents" items={items} />;
+}
+
+/** A top-bar button that opens a menu of links. */
+function NavMenu({ id, label, items }: { id: string; label: string; items: { to: string; label: string }[] }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const close = () => {
+    setAnchor(null);
+  };
 
   return (
     <>
       <Button
         color="inherit"
-        aria-controls={anchor ? 'inventory-menu' : undefined}
+        aria-controls={anchor ? id : undefined}
         aria-haspopup="true"
         aria-expanded={anchor ? 'true' : undefined}
         onClick={(event) => {
@@ -109,9 +136,9 @@ function InventoryMenu() {
         }}
         sx={{ mr: 1 }}
       >
-        Inventory
+        {label}
       </Button>
-      <Menu id="inventory-menu" anchorEl={anchor} open={anchor !== null} onClose={close}>
+      <Menu id={id} anchorEl={anchor} open={anchor !== null} onClose={close}>
         {items.map((item) => (
           <MenuItem key={item.to} component={RouterLink} to={item.to} onClick={close}>
             {item.label}

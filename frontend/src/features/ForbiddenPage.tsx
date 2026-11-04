@@ -8,7 +8,9 @@ export function ForbiddenPage() {
       <Typography variant="h4" component="h1">
         You don&apos;t have access to this page
       </Typography>
-      <Typography>It&apos;s for administrators. If you need it, ask an administrator for the role.</Typography>
+      <Typography>
+        It needs a role your account doesn&apos;t have. If you need it, ask an administrator for the role.
+      </Typography>
       <div>
         <Button component={RouterLink} to={paths.dashboard} variant="contained">
           Go to your dashboard

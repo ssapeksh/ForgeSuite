@@ -116,6 +116,17 @@ internal sealed class OrganizationDirectory(CoreDbContext db) : IOrganizationDir
             select new MemberInfo(user.Id, user.DisplayName, position.Id, position.Title, position.DepartmentId)).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count == 0)
+            return new Dictionary<Guid, string>();
+
+        var ids = userIds.Distinct().ToList();
+        return await db.AppUsers.AsNoTracking().Where(x => ids.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
+    }
+
     private IQueryable<AssignmentInfo> AssignmentInfos(IQueryable<Domain.PositionAssignment> assignments) =>
         from assignment in assignments.AsNoTracking()
         join position in db.Positions.AsNoTracking() on assignment.PositionId equals position.Id

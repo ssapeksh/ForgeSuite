@@ -90,6 +90,16 @@ node scripts/fetch-openapi.mjs http://localhost:5199/openapi/v1.json; npx pretti
 
 **These dialogs write to whatever database your API uses**, including your SQLEXPRESS in Development.
 
+## Incident pages (P3-3)
+
+**Incidents** in the top bar, for every active account:
+
+- **All incidents** (`/incidents`): what you may see (your own, the ones assigned to you or escalated to your position; everything for support and admins), newest first. Views (_All_, _Reported by me_, _Assigned to me_, _Unassigned_, _Overdue_), status and priority live in the address. Each row has an **SLA badge**: _On track_, _At risk_ (80 % or more of the target's time used, when escalation warns), _Overdue_, _SLA met_ / _missed_, or _No SLA_. **Report an incident** opens a dialog (priority defaults to P3; support can change it).
+- **An incident** (`/incidents/{id}`): what it is, who reported it and who has it (by name), both SLA deadlines with time left, the actions you're allowed (support: _Assign_ / _Reassign_, _Triage_, _Escalate_; the assignee: _Start work_, _Resolve_; the reporter or support: _Reopen_, _Close_), and one **timeline** of status changes, assignments, escalations and comments, with a comment box until it's closed. Every action sends the incident's version (`If-Match`); if someone else acted first, the dialog closes with a warning and the page reloads.
+- **Escalated to me**: incidents escalated to a position you hold. **Overdue** and **Deadlines coming up** (window 30 min to 24 h) for support agents and admins.
+
+Badges and countdowns tick every 30 seconds; the incident and the queues refetch every minute and when the window gets focus again. The pages are one lazy chunk (about 7 kB gzip), downloaded on the first visit to any of them. **Actions write to whatever database your API uses.**
+
 ## Layout
 
 ```

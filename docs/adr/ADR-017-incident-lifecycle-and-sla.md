@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03
-- **Context slice:** Phase 3 · P3-1a (`feature/incidenthub-core`), P3-1b (`feature/incidenthub-lifecycle`, §6), P3-2 (`feature/incidenthub-escalation`, §7); P3-3 (web) builds on it
+- **Context slice:** Phase 3 · P3-1a (`feature/incidenthub-core`), P3-1b (`feature/incidenthub-lifecycle`, §6), P3-2 (`feature/incidenthub-escalation`, §7), P3-3 (`feature/web-incidents`, §8 names; the screens)
 - **Relates to:** [ADR-001](ADR-001-identity-and-roles.md) (roles), [ADR-004](ADR-004-optimistic-concurrency.md) (If-Match), [ADR-009](ADR-009-organization-model.md) (organisation, contract amendment below), [ADR-013](ADR-013-request-visibility.md) (visibility pattern), [ADR-016](ADR-016-background-jobs-in-process.md) (escalation job host)
 
 ## Context
@@ -73,7 +73,11 @@ An incident is visible to its **reporter**, its **assignee**, and every **Suppor
 - **By hand:** `POST /api/incidents/{id}/escalate {reason}` (support) records the next unrecorded stage of the **resolution** target now, `TriggeredBy = Manual`; 409 `incident.fully_escalated` when none is left. No If-Match: it adds a record and doesn't change the incident.
 - **Records only (6a):** no notifications yet; email (Mailpit in development) is a later slice.
 
-### Amendment to ADR-009 / ADR-002: two read methods on `IOrganizationDirectory`
+### 8. Names in responses (P3-3, 2026-11-04)
+
+The web screens show people, not ids. IncidentHub stores user ids only; after each query it asks Core's directory once for the display names of every id in the response (`GetDisplayNamesAsync`), and the DTOs carry them as optional extra fields: `reportedByName`, `assigneeName`, and `actorName` / `authorName` / `previousAssigneeName` / `newAssigneeName` on the histories. An unknown id gives null. Rejected: copying names into IncidentHub's tables (they go stale when someone is renamed), or leaving it to the browser (only admins can list users).
+
+### Amendment to ADR-009 / ADR-002: read methods on `IOrganizationDirectory`
 
 `GetDepartmentByCodeAsync(code)` and `GetActiveMembersAsync(departmentId)` (Active users holding active positions in the department sub-tree). Still read-only, still no module reads the core schema directly.
 

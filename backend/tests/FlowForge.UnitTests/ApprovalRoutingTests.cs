@@ -293,5 +293,9 @@ public sealed class ApprovalRoutingTests
 
         public Task<IReadOnlyList<MemberInfo>> GetActiveMembersAsync(int departmentId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

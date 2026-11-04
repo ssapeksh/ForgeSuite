@@ -21,7 +21,13 @@ public sealed record IncidentDto(
     IncidentPriority Priority, IncidentStatus Status, Guid ReportedBy, Guid? AssigneeId, int? SlaPolicyId,
     DateTimeOffset? ResponseDueAtUtc, DateTimeOffset? ResolutionDueAtUtc, DateTimeOffset? FirstRespondedAtUtc,
     DateTimeOffset? ResolvedAtUtc, DateTimeOffset? ClosedAtUtc, bool IsOverdue,
-    DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, string ETag);
+    DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, string ETag)
+{
+    /// <summary>Display names (P3-3), filled in after the query from Core's directory; null if the user is unknown.</summary>
+    public string? ReportedByName { get; init; }
+
+    public string? AssigneeName { get; init; }
+}
 
 // ---------- Lifecycle (P3-1b) ----------
 
@@ -38,9 +44,17 @@ public sealed record TriageIncidentDto(
 
 public sealed record AddIncidentCommentDto([Required, StringLength(IncidentComment.BodyMaxLength, MinimumLength = 1)] string Body);
 
-public sealed record IncidentCommentDto(long Id, Guid AuthorId, string Body, DateTimeOffset CreatedAtUtc);
+public sealed record IncidentCommentDto(long Id, Guid AuthorId, string Body, DateTimeOffset CreatedAtUtc)
+{
+    public string? AuthorName { get; init; }
+}
 
-public sealed record IncidentAssignmentChangeDto(Guid? PreviousAssigneeId, Guid NewAssigneeId, Guid ActorId, DateTimeOffset OccurredAtUtc);
+public sealed record IncidentAssignmentChangeDto(Guid? PreviousAssigneeId, Guid NewAssigneeId, Guid ActorId, DateTimeOffset OccurredAtUtc)
+{
+    public string? PreviousAssigneeName { get; init; }
+    public string? NewAssigneeName { get; init; }
+    public string? ActorName { get; init; }
+}
 
 // ---------- Escalation (P3-2) ----------
 
@@ -48,9 +62,15 @@ public sealed record EscalateIncidentDto([Required, StringLength(300, MinimumLen
 
 /// <summary>One recorded escalation stage. <c>targetPositionId</c> null means the support queue (no assignee).</summary>
 public sealed record EscalationRecordDto(long Id, SlaTargetType TargetType, int Stage, DateTimeOffset? DueAtUtc, DateTimeOffset EscalatedAtUtc,
-    EscalationTrigger TriggeredBy, Guid? ActorId, int? TargetPositionId, string Action);
+    EscalationTrigger TriggeredBy, Guid? ActorId, int? TargetPositionId, string Action)
+{
+    public string? ActorName { get; init; }
+}
 
-public sealed record IncidentStatusChangeDto(IncidentStatus? FromStatus, IncidentStatus ToStatus, Guid ActorId, string? Note, DateTimeOffset OccurredAtUtc);
+public sealed record IncidentStatusChangeDto(IncidentStatus? FromStatus, IncidentStatus ToStatus, Guid ActorId, string? Note, DateTimeOffset OccurredAtUtc)
+{
+    public string? ActorName { get; init; }
+}
 
 /// <summary>Someone incidents can be assigned to: a member of the support department (ADR-017 decision 3a).</summary>
 public sealed record AssigneeDto(Guid UserId, string DisplayName, IReadOnlyList<string> PositionTitles);

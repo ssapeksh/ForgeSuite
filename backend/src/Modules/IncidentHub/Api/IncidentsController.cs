@@ -21,7 +21,8 @@ namespace ForgeSuite.Modules.IncidentHub.Api;
 /// </summary>
 [ApiController]
 [Route("api/incidents")]
-public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncidentViewer viewer, TimeProvider clock) : ControllerBase
+public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncidentViewer viewer, PeopleNames people, TimeProvider clock)
+    : ControllerBase
 {
     private async Task<IQueryable<Incident>> Visible(CancellationToken cancellationToken) =>
         db.Incidents.VisibleTo(await viewer.GetAsync(cancellationToken));
@@ -36,7 +37,8 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
     {
         var incident = await useCase.HandleAsync(
             new ReportIncidentCommand(dto.Title, dto.Description, dto.CategoryId, dto.Priority ?? IncidentPriority.P3Medium), cancellationToken);
-        var created = await Project((await Visible(cancellationToken)).Where(x => x.Id == incident.Id)).SingleAsync(cancellationToken);
+        var created = await NamedAsync(
+            await Project((await Visible(cancellationToken)).Where(x => x.Id == incident.Id)).SingleAsync(cancellationToken), cancellationToken);
         Response.SetETag(created.ETag);
         return CreatedAtAction(nameof(GetById), new { id = incident.Id }, created);
     }
@@ -50,7 +52,7 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         if (dto is null)
             return NotFound();
         Response.SetETag(dto.ETag);
-        return dto;
+        return await NamedAsync(dto, cancellationToken);
     }
 
     /// <summary>
@@ -88,7 +90,8 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         if (overdue)
             query = query.Where(IncidentQueries.OverdueAt(clock.GetUtcNow()));
 
-        return await Project(query.OrderByDescending(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken);
+        return await NamedAsync(await Project(query.OrderByDescending(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken),
+            cancellationToken);
     }
 
     // ---------- SLA queues and escalation (P3-2, ADR-017 §7) ----------
@@ -105,7 +108,9 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
 
         var now = clock.GetUtcNow();
         var query = (await Visible(cancellationToken)).Where(IncidentQueries.OverdueAt(now));
-        return await Project(query.OrderBy(IncidentQueries.NextDeadline()).ThenBy(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken);
+        return await NamedAsync(
+            await Project(query.OrderBy(IncidentQueries.NextDeadline()).ThenBy(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>Open incidents with a deadline in the next <c>withinMinutes</c> (1–10080, default 60) that hasn't passed yet, nearest first.</summary>
@@ -125,7 +130,9 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
 
         var now = clock.GetUtcNow();
         var query = (await Visible(cancellationToken)).Where(IncidentQueries.ApproachingAt(now, now.AddMinutes(withinMinutes)));
-        return await Project(query.OrderBy(IncidentQueries.NextDeadline()).ThenBy(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken);
+        return await NamedAsync(
+            await Project(query.OrderBy(IncidentQueries.NextDeadline()).ThenBy(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>Incidents escalated to a position you hold now, the most recently escalated first.</summary>
@@ -144,7 +151,7 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
             .OrderByDescending(x => x.Escalations.Where(e => e.TargetPositionId != null && myPositions.Contains(e.TargetPositionId.Value))
                 .Max(e => e.EscalatedAtUtc))
             .ThenByDescending(x => x.IncidentNumber);
-        return await Project(query).ToPagedResultAsync(page, pageSize, cancellationToken);
+        return await NamedAsync(await Project(query).ToPagedResultAsync(page, pageSize, cancellationToken), cancellationToken);
     }
 
     /// <summary>The incident's escalation records, oldest first (the same visibility as the incident).</summary>
@@ -156,11 +163,13 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
-        return await db.EscalationRecords.AsNoTracking().Where(x => x.IncidentId == id)
+        var records = await db.EscalationRecords.AsNoTracking().Where(x => x.IncidentId == id)
             .OrderBy(x => x.EscalatedAtUtc).ThenBy(x => x.Id)
             .Select(x => new EscalationRecordDto(x.Id, x.TargetType, x.Stage, x.DueAtUtc, x.EscalatedAtUtc, x.TriggeredBy, x.ActorId,
                 x.TargetPositionId, x.Action))
             .ToListAsync(cancellationToken);
+        var name = await people.ForAsync(records.Select(r => r.ActorId), cancellationToken);
+        return records.Select(r => r with { ActorName = name(r.ActorId) }).ToList();
     }
 
     /// <summary>Escalate by hand (support): records the next stage of the resolution target now. 409 when every stage is recorded.</summary>
@@ -174,8 +183,12 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         CancellationToken cancellationToken)
     {
         var x = await useCase.HandleAsync(id, dto.Reason, cancellationToken);
+        var name = await people.ForAsync([x.ActorId], cancellationToken);
         return CreatedAtAction(nameof(Escalations), new { id },
-            new EscalationRecordDto(x.Id, x.TargetType, x.Stage, x.DueAtUtc, x.EscalatedAtUtc, x.TriggeredBy, x.ActorId, x.TargetPositionId, x.Action));
+            new EscalationRecordDto(x.Id, x.TargetType, x.Stage, x.DueAtUtc, x.EscalatedAtUtc, x.TriggeredBy, x.ActorId, x.TargetPositionId, x.Action)
+            {
+                ActorName = name(x.ActorId),
+            });
     }
 
     private ActionResult InvalidPaging()
@@ -193,11 +206,13 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
-        return await db.IncidentStatusHistory.AsNoTracking()
+        var changes = await db.IncidentStatusHistory.AsNoTracking()
             .Where(x => x.IncidentId == id)
             .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
             .Select(x => new IncidentStatusChangeDto(x.FromStatus, x.ToStatus, x.ActorId, x.Note, x.OccurredAtUtc))
             .ToListAsync(cancellationToken);
+        var name = await people.ForAsync(changes.Select(c => (Guid?)c.ActorId), cancellationToken);
+        return changes.Select(c => c with { ActorName = name(c.ActorId) }).ToList();
     }
 
     // ---------- Lifecycle (P3-1b, ADR-017 transition table). Every command needs If-Match: 428 without, 412 stale. ----------
@@ -283,7 +298,9 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         [FromServices] CommentOnIncident useCase, CancellationToken cancellationToken)
     {
         var comment = await useCase.HandleAsync(id, dto.Body, cancellationToken);
-        return CreatedAtAction(nameof(Comments), new { id }, new IncidentCommentDto(comment.Id, comment.AuthorId, comment.Body, comment.CreatedAtUtc));
+        var name = await people.ForAsync([comment.AuthorId], cancellationToken);
+        return CreatedAtAction(nameof(Comments), new { id },
+            new IncidentCommentDto(comment.Id, comment.AuthorId, comment.Body, comment.CreatedAtUtc) { AuthorName = name(comment.AuthorId) });
     }
 
     /// <summary>The incident's comments, oldest first.</summary>
@@ -295,10 +312,12 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
-        return await db.IncidentComments.AsNoTracking().Where(x => x.IncidentId == id)
+        var comments = await db.IncidentComments.AsNoTracking().Where(x => x.IncidentId == id)
             .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id)
             .Select(x => new IncidentCommentDto(x.Id, x.AuthorId, x.Body, x.CreatedAtUtc))
             .ToListAsync(cancellationToken);
+        var name = await people.ForAsync(comments.Select(c => (Guid?)c.AuthorId), cancellationToken);
+        return comments.Select(c => c with { AuthorName = name(c.AuthorId) }).ToList();
     }
 
     /// <summary>Who the incident was assigned to, and by whom, oldest first.</summary>
@@ -310,10 +329,15 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
-        return await db.IncidentAssignmentHistory.AsNoTracking().Where(x => x.IncidentId == id)
+        var changes = await db.IncidentAssignmentHistory.AsNoTracking().Where(x => x.IncidentId == id)
             .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
             .Select(x => new IncidentAssignmentChangeDto(x.PreviousAssigneeId, x.NewAssigneeId, x.ActorId, x.OccurredAtUtc))
             .ToListAsync(cancellationToken);
+        var name = await people.ForAsync(changes.SelectMany(c => new[] { c.PreviousAssigneeId, c.NewAssigneeId, c.ActorId }), cancellationToken);
+        return changes.Select(c => c with
+        {
+            PreviousAssigneeName = name(c.PreviousAssigneeId), NewAssigneeName = name(c.NewAssigneeId), ActorName = name(c.ActorId),
+        }).ToList();
     }
 
     /// <summary>
@@ -325,7 +349,21 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         await useCase.HandleAsync(id, command, Request.RequiredIfMatch(), cancellationToken);
         var dto = await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleAsync(cancellationToken);
         Response.SetETag(dto.ETag);
-        return dto;
+        return await NamedAsync(dto, cancellationToken);
+    }
+
+    // ---------- Names (P3-3 decision 1a): one directory call per response, after the query ----------
+
+    private async Task<IncidentDto> NamedAsync(IncidentDto dto, CancellationToken cancellationToken) =>
+        (await NamedAsync([dto], cancellationToken))[0];
+
+    private async Task<PagedResult<IncidentDto>> NamedAsync(PagedResult<IncidentDto> page, CancellationToken cancellationToken) =>
+        page with { Items = await NamedAsync(page.Items, cancellationToken) };
+
+    private async Task<IReadOnlyList<IncidentDto>> NamedAsync(IReadOnlyList<IncidentDto> items, CancellationToken cancellationToken)
+    {
+        var name = await people.ForAsync(items.SelectMany(i => new[] { (Guid?)i.ReportedBy, i.AssigneeId }), cancellationToken);
+        return items.Select(i => i with { ReportedByName = name(i.ReportedBy), AssigneeName = name(i.AssigneeId) }).ToList();
     }
 
     /// <summary>Who incidents can be assigned to: the support department's members (ADR-017 decision 3a).</summary>
