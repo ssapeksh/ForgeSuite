@@ -110,6 +110,134 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
             .ToListAsync(cancellationToken);
     }
 
+    // ---------- Lifecycle (P3-1b, ADR-017 transition table). Every command needs If-Match: 428 without, 412 stale. ----------
+
+    /// <summary>Assign or reassign to a member of the support team. The first assignment meets the response target.</summary>
+    [HttpPost("{id:guid}/assign")]
+    [Authorize(Roles = IncidentAccess.Support)]
+    [ProducesResponseType(typeof(IncidentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
+    public Task<IncidentDto> Assign(Guid id, [FromBody] AssignIncidentDto dto, [FromServices] ChangeIncident useCase, CancellationToken cancellationToken) =>
+        ChangeAsync(id, new AssignIncident(dto.AssigneeId!.Value), useCase, cancellationToken);
+
+    /// <summary>Start work: Assigned → InProgress. The assignee (or an Admin).</summary>
+    [HttpPost("{id:guid}/start")]
+    [Authorize(Roles = IncidentAccess.Support)]
+    [ProducesResponseType(typeof(IncidentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
+    public Task<IncidentDto> Start(Guid id, [FromServices] ChangeIncident useCase, CancellationToken cancellationToken) =>
+        ChangeAsync(id, new StartIncident(), useCase, cancellationToken);
+
+    /// <summary>Resolve: InProgress → Resolved, saying what fixed it. The assignee (or an Admin).</summary>
+    [HttpPost("{id:guid}/resolve")]
+    [Authorize(Roles = IncidentAccess.Support)]
+    [ProducesResponseType(typeof(IncidentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
+    public Task<IncidentDto> Resolve(Guid id, [FromBody] IncidentNoteDto dto, [FromServices] ChangeIncident useCase, CancellationToken cancellationToken) =>
+        ChangeAsync(id, new ResolveIncident(dto.Note), useCase, cancellationToken);
+
+    /// <summary>Reopen: Resolved → InProgress, saying why. The reporter or support. The deadline doesn't move.</summary>
+    [HttpPost("{id:guid}/reopen")]
+    [ProducesResponseType(typeof(IncidentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
+    public Task<IncidentDto> Reopen(Guid id, [FromBody] IncidentNoteDto dto, [FromServices] ChangeIncident useCase, CancellationToken cancellationToken) =>
+        ChangeAsync(id, new ReopenIncident(dto.Note), useCase, cancellationToken);
+
+    /// <summary>Close: Resolved → Closed (final). The reporter or support.</summary>
+    [HttpPost("{id:guid}/close")]
+    [ProducesResponseType(typeof(IncidentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
+    public Task<IncidentDto> Close(Guid id, [FromServices] ChangeIncident useCase, CancellationToken cancellationToken) =>
+        ChangeAsync(id, new CloseIncident(), useCase, cancellationToken);
+
+    /// <summary>
+    /// Change priority and category (support, while open). Both deadlines are recalculated from the report time under
+    /// the policy that applies, which can make the incident overdue at once.
+    /// </summary>
+    [HttpPost("{id:guid}/triage")]
+    [Authorize(Roles = IncidentAccess.Support)]
+    [ProducesResponseType(typeof(IncidentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
+    public Task<IncidentDto> Triage(Guid id, [FromBody] TriageIncidentDto dto, [FromServices] ChangeIncident useCase, CancellationToken cancellationToken) =>
+        ChangeAsync(id, new TriageIncident(dto.Priority!.Value, dto.CategoryId, dto.Note), useCase, cancellationToken);
+
+    /// <summary>Add a comment: anyone who can see the incident, until it's closed. No If-Match (append-only).</summary>
+    [HttpPost("{id:guid}/comments")]
+    [ProducesResponseType(typeof(IncidentCommentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<IncidentCommentDto>> AddComment(Guid id, [FromBody] AddIncidentCommentDto dto,
+        [FromServices] CommentOnIncident useCase, CancellationToken cancellationToken)
+    {
+        var comment = await useCase.HandleAsync(id, dto.Body, cancellationToken);
+        return CreatedAtAction(nameof(Comments), new { id }, new IncidentCommentDto(comment.Id, comment.AuthorId, comment.Body, comment.CreatedAtUtc));
+    }
+
+    /// <summary>The incident's comments, oldest first.</summary>
+    [HttpGet("{id:guid}/comments")]
+    [ProducesResponseType(typeof(IReadOnlyList<IncidentCommentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<IncidentCommentDto>>> Comments(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+
+        return await db.IncidentComments.AsNoTracking().Where(x => x.IncidentId == id)
+            .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id)
+            .Select(x => new IncidentCommentDto(x.Id, x.AuthorId, x.Body, x.CreatedAtUtc))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Who the incident was assigned to, and by whom, oldest first.</summary>
+    [HttpGet("{id:guid}/assignments")]
+    [ProducesResponseType(typeof(IReadOnlyList<IncidentAssignmentChangeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<IncidentAssignmentChangeDto>>> Assignments(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+
+        return await db.IncidentAssignmentHistory.AsNoTracking().Where(x => x.IncidentId == id)
+            .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
+            .Select(x => new IncidentAssignmentChangeDto(x.PreviousAssigneeId, x.NewAssigneeId, x.ActorId, x.OccurredAtUtc))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs one command, then answers with the incident as it is now and its new ETag. The caller can still see it:
+    /// they could before, and no command takes visibility away (support sees all; reporters stay reporters).
+    /// </summary>
+    private async Task<IncidentDto> ChangeAsync(Guid id, IncidentCommand command, ChangeIncident useCase, CancellationToken cancellationToken)
+    {
+        await useCase.HandleAsync(id, command, Request.RequiredIfMatch(), cancellationToken);
+        var dto = await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleAsync(cancellationToken);
+        Response.SetETag(dto.ETag);
+        return dto;
+    }
+
     /// <summary>Who incidents can be assigned to: the support department's members (ADR-017 decision 3a).</summary>
     [HttpGet("assignees")]
     [Authorize(Roles = IncidentAccess.Support)]

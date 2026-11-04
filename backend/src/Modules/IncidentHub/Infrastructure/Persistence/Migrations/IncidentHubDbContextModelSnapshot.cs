@@ -188,6 +188,36 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.IncidentAssignmentChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("NewAssigneeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("PreviousAssigneeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId", "OccurredAtUtc");
+
+                    b.ToTable("IncidentAssignmentHistory", "incidenthub");
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.IncidentCategory", b =>
                 {
                     b.Property<int>("Id")
@@ -241,6 +271,38 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                             Code = "SEC",
                             IsActive = true,
                             Name = "Security"
+                        });
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.IncidentComment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId", "CreatedAtUtc");
+
+                    b.ToTable("IncidentComments", "incidenthub", t =>
+                        {
+                            t.HasCheckConstraint("CK_IncidentComments_Body", "LEN([Body]) > 0");
                         });
                 });
 
@@ -384,6 +446,24 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.IncidentAssignmentChange", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.IncidentHub.Domain.Incident", null)
+                        .WithMany("AssignmentHistory")
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.IncidentComment", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.IncidentHub.Domain.Incident", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.IncidentStatusChange", b =>
                 {
                     b.HasOne("ForgeSuite.Modules.IncidentHub.Domain.Incident", null)
@@ -403,6 +483,10 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ForgeSuite.Modules.IncidentHub.Domain.Incident", b =>
                 {
+                    b.Navigation("AssignmentHistory");
+
+                    b.Navigation("Comments");
+
                     b.Navigation("StatusHistory");
                 });
 #pragma warning restore 612, 618

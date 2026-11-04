@@ -576,5 +576,46 @@ Authorization: Bearer {{heidiToken}}
 GET {{host}}/api/sla-policies
 Authorization: Bearer {{heidiToken}}
 
+### ---------- Incident lifecycle (P3-1b). Copy the ETag of the last response into @etag before each step. ----------
+@etag = "paste-the-ETag-header-here"
+@heidiId = paste-Heidi's-userId-from-step-64
+
+### 66. Heidi takes it: New → Assigned; firstRespondedAtUtc is set (response met)
+POST {{host}}/api/incidents/{{incident.response.body.$.id}}/assign
+Authorization: Bearer {{heidiToken}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "assigneeId": "{{heidiId}}" }
+
+### 67. Start work: Assigned → InProgress (only the assignee or an Admin)
+POST {{host}}/api/incidents/{{incident.response.body.$.id}}/start
+Authorization: Bearer {{heidiToken}}
+If-Match: {{etag}}
+
+### 68. Resolve with a note: InProgress → Resolved
+POST {{host}}/api/incidents/{{incident.response.body.$.id}}/resolve
+Authorization: Bearer {{heidiToken}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "note": "Restarted the payment gateway." }
+
+### 69. Alice comments (no If-Match: comments are append-only)
+POST {{host}}/api/incidents/{{incident.response.body.$.id}}/comments
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "body": "Works for me now, thanks." }
+
+### 70. Alice closes it: Resolved → Closed (final). Then try step 67 again: 409 incident.invalid_transition
+POST {{host}}/api/incidents/{{incident.response.body.$.id}}/close
+Authorization: Bearer {{aliceToken}}
+If-Match: {{etag}}
+
+### 71. The whole story: status history, assignments, comments
+GET {{host}}/api/incidents/{{incident.response.body.$.id}}/history
+Authorization: Bearer {{aliceToken}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

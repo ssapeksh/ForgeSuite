@@ -18,6 +18,6 @@
 | [014](ADR-014-spa-authentication-and-tokens.md) | Web app sign-in and token handling: public PKCE client, sessionStorage, refresh-token renewal | Accepted (BFF to revisit in Phase 7) |
 | [015](ADR-015-inventory-ledger-guarded-updates.md) | Inventory ledger and concurrency: guarded atomic updates, append-only movements | Accepted, amended 2026-11-01 (lock order for transfers, P2-4; guarded reservation status, P2-5) |
 | [016](ADR-016-background-jobs-in-process.md) | Background jobs inside the API process: periodic-job host, guarded writes instead of leader election | Accepted |
-| [017](ADR-017-incident-lifecycle-and-sla.md) | Incident lifecycle, SLA semantics (24/7 snapshot, response = first assignment, reopen), support team from the organisation, visibility | Accepted |
+| [017](ADR-017-incident-lifecycle-and-sla.md) | Incident lifecycle, SLA semantics (24/7 snapshot, response = first assignment, reopen), support team from the organisation, visibility; lifecycle commands (P3-1b) | Accepted, extended 2026-11-04 (§6 lifecycle commands) |
 
 Template: Context → Decision → Consequences → Alternatives considered.

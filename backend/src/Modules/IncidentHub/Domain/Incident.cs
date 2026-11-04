@@ -25,6 +25,8 @@ public sealed class Incident : IAuditable
     public const string NumberPrefix = "INC-";
 
     private readonly List<IncidentStatusChange> _statusHistory = [];
+    private readonly List<IncidentAssignmentChange> _assignmentHistory = [];
+    private readonly List<IncidentComment> _comments = [];
 
     private Incident()
     {
@@ -68,6 +70,12 @@ public sealed class Incident : IAuditable
 
     /// <summary>Changes recorded by this instance (new ones only: commands never load the timeline).</summary>
     public IReadOnlyList<IncidentStatusChange> StatusHistory => _statusHistory;
+
+    /// <summary>Assignee changes recorded by this instance (new ones only).</summary>
+    public IReadOnlyList<IncidentAssignmentChange> AssignmentHistory => _assignmentHistory;
+
+    /// <summary>Comments added through this instance (new ones only; the read side queries IncidentComments).</summary>
+    public IReadOnlyList<IncidentComment> Comments => _comments;
 
     public string Number => FormatNumber(IncidentNumber);
 
@@ -116,6 +124,151 @@ public sealed class Incident : IAuditable
         return incident;
     }
 
+    // ---------- Lifecycle (ADR-017 transition table) ----------
+
+    /// <summary>
+    /// New, Assigned or InProgress → Assigned. Support only (the endpoint's role check; the assignee's support-team
+    /// membership is checked by the use case). The first assignment meets the response target (decision 2a).
+    /// </summary>
+    public void Assign(Guid assigneeId, IncidentActor actor, TimeProvider clock)
+    {
+        RequireSupport(actor, "assign incidents");
+        RequireStatus("assign", IncidentStatus.New, IncidentStatus.Assigned, IncidentStatus.InProgress);
+        if (AssigneeId == assigneeId)
+            throw new DomainRuleViolationException("incident.already_assigned", "The incident is already assigned to that person.");
+
+        var now = clock.GetUtcNow();
+        _assignmentHistory.Add(new IncidentAssignmentChange(Id, AssigneeId, assigneeId, actor.UserId, now));
+        AssigneeId = assigneeId;
+        FirstRespondedAtUtc ??= now;
+        Move(IncidentStatus.Assigned, actor, now, note: null);
+    }
+
+    /// <summary>Assigned → InProgress, by the assignee (or an Admin).</summary>
+    public void Start(IncidentActor actor, TimeProvider clock)
+    {
+        RequireStatus("start", IncidentStatus.Assigned);
+        RequireAssignee(actor, "start");
+        Move(IncidentStatus.InProgress, actor, clock.GetUtcNow(), note: null);
+    }
+
+    /// <summary>InProgress → Resolved, by the assignee (or an Admin), saying what fixed it.</summary>
+    public void Resolve(string note, IncidentActor actor, TimeProvider clock)
+    {
+        RequireStatus("resolve", IncidentStatus.InProgress);
+        RequireAssignee(actor, "resolve");
+        var text = Note(note, "resolution");
+        var now = clock.GetUtcNow();
+        ResolvedAtUtc = now;
+        Move(IncidentStatus.Resolved, actor, now, text);
+    }
+
+    /// <summary>
+    /// Resolved → InProgress, by the reporter or support, saying why. The resolution deadline stays where it was: a
+    /// reopened incident that's past it is overdue at once (decision 1a).
+    /// </summary>
+    public void Reopen(string note, IncidentActor actor, TimeProvider clock)
+    {
+        RequireStatus("reopen", IncidentStatus.Resolved);
+        RequireReporterOrSupport(actor, "reopen");
+        var text = Note(note, "reason");
+        ResolvedAtUtc = null;
+        Move(IncidentStatus.InProgress, actor, clock.GetUtcNow(), text);
+    }
+
+    /// <summary>Resolved → Closed, by the reporter or support. Final.</summary>
+    public void Close(IncidentActor actor, TimeProvider clock)
+    {
+        RequireStatus("close", IncidentStatus.Resolved);
+        RequireReporterOrSupport(actor, "close");
+        var now = clock.GetUtcNow();
+        ClosedAtUtc = now;
+        Move(IncidentStatus.Closed, actor, now, note: null);
+    }
+
+    /// <summary>
+    /// Changes priority and category while the incident is open (support only), and recalculates both deadlines from
+    /// when it was REPORTED under the policy that now applies (decision 6a, ADR-017). That can make it overdue at once.
+    /// </summary>
+    public void Triage(IncidentPriority priority, IncidentCategory category, SlaPolicy? policy, string note, IncidentActor actor,
+        TimeProvider clock)
+    {
+        RequireSupport(actor, "triage incidents");
+        RequireStatus("triage", IncidentStatus.New, IncidentStatus.Assigned, IncidentStatus.InProgress);
+        if (policy is not null && policy.Priority != priority)
+            throw new ArgumentException("Pass the policy chosen for this priority.", nameof(policy));
+        if (!category.IsActive && category.Id != CategoryId)
+            throw new DomainRuleViolationException("incident.category_inactive", $"Category '{category.Name}' is no longer in use.");
+        if (priority == Priority && category.Id == CategoryId)
+            throw new DomainRuleViolationException("incident.triage_unchanged", "Priority and category are already set to these values.");
+
+        var text = Note(note, "triage note");
+        var change = $"Triaged: {Priority} → {priority}" + (category.Id == CategoryId ? "" : $", category → {category.Name}");
+        var deadlines = policy?.DeadlinesFrom(CreatedAtUtc);
+        Priority = priority;
+        CategoryId = category.Id;
+        SlaPolicyId = policy?.Id;
+        ResponseDueAtUtc = deadlines?.ResponseDueAtUtc;
+        ResolutionDueAtUtc = deadlines?.ResolutionDueAtUtc;
+        var now = clock.GetUtcNow();
+        UpdatedAtUtc = now;
+        Record(Status, actor.UserId, now, $"{change}. {text}");
+    }
+
+    /// <summary>A comment by anyone who can see the incident; not once it's Closed (decision 6a). Append-only.</summary>
+    public IncidentComment Comment(string body, IncidentActor author, TimeProvider clock)
+    {
+        if (Status == IncidentStatus.Closed)
+            throw new DomainRuleViolationException("incident.closed", "This incident is closed; raise a new one instead.");
+        var comment = new IncidentComment(Id, author.UserId, Text(body, 1, IncidentComment.BodyMaxLength, "incident.comment_invalid", "comment"),
+            clock.GetUtcNow());
+        _comments.Add(comment);
+        return comment;
+    }
+
+    private void Move(IncidentStatus to, IncidentActor actor, DateTimeOffset at, string? note)
+    {
+        var from = Status;
+        Status = to;
+        UpdatedAtUtc = at;
+        Record(from, actor.UserId, at, note);
+    }
+
+    private void RequireStatus(string action, params IncidentStatus[] allowed)
+    {
+        if (!allowed.Contains(Status))
+            throw new DomainRuleViolationException("incident.invalid_transition", $"An incident that is {Status} can't be {Past(action)}.");
+    }
+
+    private static string Past(string action) => action switch
+    {
+        "start" => "started",
+        "assign" => "assigned",
+        "triage" => "triaged",
+        _ => $"{action}d",
+    };
+
+    private static void RequireSupport(IncidentActor actor, string what)
+    {
+        if (!actor.IsSupport && !actor.IsAdmin)
+            throw new DomainForbiddenException("incident.support_only", $"Only support agents and admins can {what}.");
+    }
+
+    private void RequireAssignee(IncidentActor actor, string action)
+    {
+        if (actor.UserId != AssigneeId && !actor.IsAdmin)
+            throw new DomainForbiddenException("incident.not_assignee", $"Only the assignee (or an admin) can {action} this incident.");
+    }
+
+    private void RequireReporterOrSupport(IncidentActor actor, string action)
+    {
+        if (actor.UserId != ReportedBy && !actor.IsSupport && !actor.IsAdmin)
+            throw new DomainForbiddenException("incident.not_allowed", $"Only the reporter or support can {action} this incident.");
+    }
+
+    private static string Note(string? note, string what) =>
+        Text(note, 1, IncidentStatusChange.NoteMaxLength, "incident.note_required", what);
+
     private void Record(IncidentStatus? from, Guid actorId, DateTimeOffset at, string? note) =>
         _statusHistory.Add(new IncidentStatusChange(Id, from, Status, actorId, note, at));
 
@@ -126,6 +279,61 @@ public sealed class Incident : IAuditable
             throw new DomainValidationException(code, $"The {what} must be {minLength}–{maxLength} characters.");
         return text;
     }
+}
+
+/// <summary>
+/// Who is acting, as the domain needs it: their user id, whether they are support (the SupportAgent role) and whether
+/// they are an Admin. Built from the token by the Application layer.
+/// </summary>
+public sealed record IncidentActor(Guid UserId, bool IsSupport, bool IsAdmin);
+
+/// <summary>One change of assignee. Append-only.</summary>
+public sealed class IncidentAssignmentChange
+{
+    private IncidentAssignmentChange()
+    {
+    }
+
+    internal IncidentAssignmentChange(Guid incidentId, Guid? previousAssigneeId, Guid newAssigneeId, Guid actorId, DateTimeOffset occurredAtUtc)
+    {
+        IncidentId = incidentId;
+        PreviousAssigneeId = previousAssigneeId;
+        NewAssigneeId = newAssigneeId;
+        ActorId = actorId;
+        OccurredAtUtc = occurredAtUtc;
+    }
+
+    public long Id { get; private set; }
+    public Guid IncidentId { get; private set; }
+    public Guid? PreviousAssigneeId { get; private set; }
+    public Guid NewAssigneeId { get; private set; }
+    public Guid ActorId { get; private set; }
+    public DateTimeOffset OccurredAtUtc { get; private set; }
+}
+
+/// <summary>A comment on an incident. Append-only: no edits, no deletes.</summary>
+public sealed class IncidentComment
+{
+    public const int BodyMaxLength = 4000;
+
+    private IncidentComment()
+    {
+        Body = string.Empty;
+    }
+
+    internal IncidentComment(Guid incidentId, Guid authorId, string body, DateTimeOffset createdAtUtc)
+    {
+        IncidentId = incidentId;
+        AuthorId = authorId;
+        Body = body;
+        CreatedAtUtc = createdAtUtc;
+    }
+
+    public long Id { get; private set; }
+    public Guid IncidentId { get; private set; }
+    public Guid AuthorId { get; private set; }
+    public string Body { get; private set; }
+    public DateTimeOffset CreatedAtUtc { get; private set; }
 }
 
 /// <summary>One line of an incident's status history. Append-only (DB design §2.3).</summary>

@@ -15,6 +15,8 @@ public sealed class IncidentHubDbContext(DbContextOptions<IncidentHubDbContext> 
     public DbSet<EscalationLevel> EscalationLevels => Set<EscalationLevel>();
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<IncidentStatusChange> IncidentStatusHistory => Set<IncidentStatusChange>();
+    public DbSet<IncidentAssignmentChange> IncidentAssignmentHistory => Set<IncidentAssignmentChange>();
+    public DbSet<IncidentComment> IncidentComments => Set<IncidentComment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

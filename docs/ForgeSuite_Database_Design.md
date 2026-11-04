@@ -502,6 +502,7 @@ erDiagram
 - `SlaPolicies` checks: response > 0, resolution ≥ response; filtered unique index `(Priority, CategoryId) WHERE IsEnabled = 1`. Seed: the four defaults above plus a Security override for P2 (15 min / 4 h).
 - `Incidents` also has `IAuditable` `CreatedBy`/`UpdatedBy`, `RowVersion`, and indexes `(ReportedBy, CreatedAtUtc DESC)`, `AssigneeId` (filtered), `(Status, ResolutionDueAtUtc)`.
 - `IncidentStatusHistory` is append-only (identity `Id`, `Restrict` FK); its first line is `null → New` ("Reported").
+- **P3-1b (lifecycle), migration `AddIncidentLifecycle`:** `IncidentAssignmentHistory` (`PreviousAssigneeId` nullable, `NewAssigneeId`, `ActorId`, `OccurredAtUtc`; index `(IncidentId, OccurredAtUtc)`) and `IncidentComments` (`AuthorId`, `Body` ≤ 4000 with `CK_IncidentComments_Body` `LEN > 0`, `CreatedAtUtc`; index `(IncidentId, CreatedAtUtc)`), both append-only with `Restrict` FKs. A triage is recorded in the status history with from = to and a note naming the change. Adding a comment doesn't touch the `Incidents` row (its `RowVersion` and ETag stay).
 
 ---
 

@@ -92,6 +92,31 @@ internal sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
         // History is append-only and never deleted with the incident (DB design rule 4: no hard deletes).
         incident.HasMany(x => x.StatusHistory).WithOne().HasForeignKey(x => x.IncidentId).OnDelete(DeleteBehavior.Restrict);
         incident.Navigation(x => x.StatusHistory).HasField("_statusHistory").UsePropertyAccessMode(PropertyAccessMode.Field);
+        incident.HasMany(x => x.AssignmentHistory).WithOne().HasForeignKey(x => x.IncidentId).OnDelete(DeleteBehavior.Restrict);
+        incident.Navigation(x => x.AssignmentHistory).HasField("_assignmentHistory").UsePropertyAccessMode(PropertyAccessMode.Field);
+        incident.HasMany(x => x.Comments).WithOne().HasForeignKey(x => x.IncidentId).OnDelete(DeleteBehavior.Restrict);
+        incident.Navigation(x => x.Comments).HasField("_comments").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class IncidentAssignmentChangeConfiguration : IEntityTypeConfiguration<IncidentAssignmentChange>
+{
+    public void Configure(EntityTypeBuilder<IncidentAssignmentChange> change)
+    {
+        change.ToTable("IncidentAssignmentHistory");
+        change.Property(x => x.Id).UseIdentityColumn();
+        change.HasIndex(x => new { x.IncidentId, x.OccurredAtUtc });
+    }
+}
+
+internal sealed class IncidentCommentConfiguration : IEntityTypeConfiguration<IncidentComment>
+{
+    public void Configure(EntityTypeBuilder<IncidentComment> comment)
+    {
+        comment.ToTable("IncidentComments", table => table.HasCheckConstraint("CK_IncidentComments_Body", "LEN([Body]) > 0"));
+        comment.Property(x => x.Id).UseIdentityColumn();
+        comment.Property(x => x.Body).HasMaxLength(IncidentComment.BodyMaxLength);
+        comment.HasIndex(x => new { x.IncidentId, x.CreatedAtUtc });
     }
 }
 
