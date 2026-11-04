@@ -29,6 +29,7 @@ public static class IncidentHubModule
         services.AddScoped<IIncidentStore, IncidentStore>();
         services.AddScoped<CurrentIncidentViewer>();
         services.AddScoped<SupportTeam>();
+        services.AddScoped<PeopleNames>();
         services.AddScoped<ReportIncident>();
         services.AddScoped<ChangeIncident>();
         services.AddScoped<CommentOnIncident>();

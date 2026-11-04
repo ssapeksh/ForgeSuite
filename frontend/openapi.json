@@ -9709,6 +9709,9 @@
           },
           "action": {
             "type": "string"
+          },
+          "actorName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -9734,6 +9737,15 @@
           "occurredAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "previousAssigneeName": {
+            "type": ["null", "string"]
+          },
+          "newAssigneeName": {
+            "type": ["null", "string"]
+          },
+          "actorName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -9774,6 +9786,9 @@
           "createdAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "authorName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -9873,6 +9888,12 @@
           },
           "eTag": {
             "type": "string"
+          },
+          "reportedByName": {
+            "type": ["null", "string"]
+          },
+          "assigneeName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -9918,6 +9939,9 @@
           "occurredAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "actorName": {
+            "type": ["null", "string"]
           }
         }
       },

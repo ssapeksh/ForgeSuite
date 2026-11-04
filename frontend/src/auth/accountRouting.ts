@@ -14,7 +14,14 @@ export const paths = {
   movements: '/inventory/movements',
   transfers: '/inventory/transfers',
   reservations: '/inventory/reservations',
+  incidents: '/incidents',
+  incidentsOverdue: '/incidents/overdue',
+  incidentsApproaching: '/incidents/approaching',
+  incidentsEscalated: '/incidents/escalated',
 } as const;
+
+/** One incident's page. */
+export const incidentPath = (id: string) => `${paths.incidents}/${id}`;
 
 /**
  * Where a signed-in person belongs, by their ForgeSuite account status (ADR-012). Only Active gets into the app.

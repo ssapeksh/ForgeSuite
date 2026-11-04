@@ -7209,6 +7209,7 @@ export interface components {
       /** Format: int32 */
       targetPositionId: null | number;
       action: string;
+      actorName?: null | string;
     };
     /** @enum {unknown} */
     EscalationTrigger: 'System' | 'Manual';
@@ -7221,6 +7222,9 @@ export interface components {
       actorId: string;
       /** Format: date-time */
       occurredAtUtc: string;
+      previousAssigneeName?: null | string;
+      newAssigneeName?: null | string;
+      actorName?: null | string;
     };
     IncidentCategoryDto: {
       /** Format: int32 */
@@ -7237,6 +7241,7 @@ export interface components {
       body: string;
       /** Format: date-time */
       createdAtUtc: string;
+      authorName?: null | string;
     };
     IncidentDto: {
       /** Format: uuid */
@@ -7271,6 +7276,8 @@ export interface components {
       /** Format: date-time */
       updatedAtUtc: string;
       eTag: string;
+      reportedByName?: null | string;
+      assigneeName?: null | string;
     };
     IncidentNoteDto: {
       note: string;
@@ -7287,6 +7294,7 @@ export interface components {
       note: null | string;
       /** Format: date-time */
       occurredAtUtc: string;
+      actorName?: null | string;
     };
     InventoryBalanceDto: {
       /** Format: uuid */

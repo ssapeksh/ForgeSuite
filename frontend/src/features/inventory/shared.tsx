@@ -147,7 +147,7 @@ export function MovementLines({ movements, label }: { movements: Movement[]; lab
 
 /** What a dialog reports back to its page, shown in a snackbar. */
 export interface Outcome {
-  severity: 'success' | 'info' | 'warning';
+  severity: 'success' | 'info' | 'warning' | 'error';
   message: string;
 }
 

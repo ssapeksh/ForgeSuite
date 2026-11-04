@@ -156,6 +156,29 @@ public sealed class IncidentLifecycleTests(ForgeSuiteApiFactory factory) : IAsyn
             HttpStatusCode.Conflict, "incident.closed");
     }
 
+    [Fact]
+    public async Task People_AreShownByName_NotJustById() // P3-3 decision 1a
+    {
+        var subject = $"lifecycle-named-{Guid.NewGuid():N}"; // the test host pre-provisions users with their subject as the name
+        var reporter = factory.CreateClientAs(subject, Roles.Requester);
+        var incident = await ReportAsync(reporter);
+        incident = await OkAsync(_heidi, incident, "assign", new { assigneeId = _heidiId });
+        await reporter.PostAsJsonAsync($"/api/incidents/{incident.Id}/comments", new { body = "Thanks!" });
+
+        var read = await reporter.GetFromJsonAsync<IncidentDto>($"/api/incidents/{incident.Id}", Json);
+        Assert.Equal((subject, "Heidi (Support Engineer)"), (read!.ReportedByName, read.AssigneeName));
+
+        var history = await reporter.GetFromJsonAsync<List<IncidentStatusChangeDto>>($"/api/incidents/{incident.Id}/history", Json);
+        Assert.Equal([subject, "Heidi (Support Engineer)"], history!.Select(h => h.ActorName));
+        var comment = Assert.Single((await reporter.GetFromJsonAsync<List<IncidentCommentDto>>($"/api/incidents/{incident.Id}/comments", Json))!);
+        Assert.Equal(subject, comment.AuthorName);
+        var assignment = Assert.Single((await reporter.GetFromJsonAsync<List<IncidentAssignmentChangeDto>>($"/api/incidents/{incident.Id}/assignments", Json))!);
+        Assert.Equal(((string?)null, "Heidi (Support Engineer)", "Heidi (Support Engineer)"),
+            (assignment.PreviousAssigneeName, assignment.NewAssigneeName, assignment.ActorName));
+        var mine = await reporter.GetFromJsonAsync<ForgeSuite.BuildingBlocks.Pagination.PagedResult<IncidentDto>>("/api/incidents?reportedByMe=true", Json);
+        Assert.Equal("Heidi (Support Engineer)", Assert.Single(mine!.Items).AssigneeName);
+    }
+
     // ---------- helpers ----------
 
     private static async Task<IncidentDto> ReportAsync(HttpClient client, int categoryId = 1, string priority = "P1Critical")

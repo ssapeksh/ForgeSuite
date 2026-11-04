@@ -2,7 +2,7 @@ import type { RouteObject } from 'react-router';
 import { AccountGate } from '../auth/AccountGate';
 import { AccountStatusRoute } from '../auth/AccountStatusRoute';
 import { RequireRole } from '../auth/RequireRole';
-import { inventoryHistoryReaders, Roles } from '../auth/roles';
+import { incidentSupport, inventoryHistoryReaders, Roles } from '../auth/roles';
 import { AccountClosedPage } from '../features/account/AccountClosedPage';
 import { AwaitingApprovalPage } from '../features/account/AwaitingApprovalPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
@@ -24,9 +24,19 @@ const inventoryPage = (path: string, page: InventoryPage): RouteObject => ({
   lazy: async () => ({ Component: (await import('../features/inventory'))[page] }),
 });
 
+type IncidentPage = 'IncidentsPage' | 'IncidentDetailPage' | 'OverduePage' | 'ApproachingPage' | 'EscalatedToMePage';
+
+/** An incident page (P3-3), from the incidents chunk: loaded on the first visit to any of them. */
+const incidentPage = (path: string, page: IncidentPage): RouteObject => ({
+  path,
+  hydrateFallbackElement: <PageLoading label="Loading the page" />,
+  lazy: async () => ({ Component: (await import('../features/incidents'))[page] }),
+});
+
 /**
- * Public: Home. Active accounts only (AccountGate): Dashboard and Inventory (stock, products, warehouses); for Admins
- * (RequireRole) Registrations; for inventory operators and admins the stock history. One page per inactive status
+ * Public: Home. Active accounts only (AccountGate): Dashboard, Inventory (stock, products, warehouses) and Incidents;
+ * for Admins (RequireRole) Registrations; for inventory operators and admins the stock history; for support and
+ * admins the incident SLA queues. One page per inactive status
  * (AccountStatusRoute).
  * Paths match accountRouting.paths.
  */
@@ -51,6 +61,17 @@ export const routes: RouteObject[] = [
               inventoryPage('inventory/reservations', 'ReservationsPage'),
             ],
           },
+          // Incidents (Phase 3): everyone sees their own and can report; the SLA queues are support's (ADR-017).
+          incidentPage('incidents', 'IncidentsPage'),
+          incidentPage('incidents/escalated', 'EscalatedToMePage'),
+          {
+            element: <RequireRole role={incidentSupport} />,
+            children: [
+              incidentPage('incidents/overdue', 'OverduePage'),
+              incidentPage('incidents/approaching', 'ApproachingPage'),
+            ],
+          },
+          incidentPage('incidents/:id', 'IncidentDetailPage'),
           {
             element: <RequireRole role={Roles.Admin} />,
             children: [

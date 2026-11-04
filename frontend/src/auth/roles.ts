@@ -5,6 +5,7 @@ export const Roles = {
   Admin: 'Admin',
   Requester: 'Requester',
   InventoryOperator: 'InventoryOperator',
+  SupportAgent: 'SupportAgent',
 } as const;
 
 export type Role = (typeof Roles)[keyof typeof Roles];
@@ -23,3 +24,6 @@ export const inventoryHistoryReaders = [Roles.InventoryOperator, Roles.Admin] as
 
 /** Who may create, edit and (de)activate products and warehouses: the API's rule (P2-1). */
 export const catalogEditors = [Roles.InventoryOperator, Roles.Admin] as const;
+
+/** Who works incidents (assign, start, resolve, triage, escalate) and sees them all: the API's rule (ADR-017). */
+export const incidentSupport = [Roles.SupportAgent, Roles.Admin] as const;

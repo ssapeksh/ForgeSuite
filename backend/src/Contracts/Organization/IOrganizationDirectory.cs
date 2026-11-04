@@ -41,6 +41,12 @@ public interface IOrganizationDirectory
     /// it, one entry per position held, ordered by name (e.g. IncidentHub's support team, ADR-017).
     /// </summary>
     Task<IReadOnlyList<MemberInfo>> GetActiveMembersAsync(int departmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Display names for the given user ids, whatever their account status (history shows people who have since left).
+    /// Ids that don't exist are simply missing from the result.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
 }
 
 public sealed record AssignmentInfo(int AssignmentId, Guid UserId, int PositionId, int DepartmentId, bool IsPrimary, bool IsActive);
