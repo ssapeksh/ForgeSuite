@@ -3,8 +3,17 @@ using ForgeSuite.Modules.IncidentHub.Domain;
 
 namespace ForgeSuite.Modules.IncidentHub.Application;
 
-/// <summary>Who is looking (ADR-017 decision 4a): their user id, and whether they see every incident.</summary>
-public sealed record IncidentViewer(Guid UserId, bool SeesEverything);
+/// <summary>
+/// Who is looking (ADR-017 decision 4a): their user id and their incident roles from the token. Support agents and
+/// admins see every incident.
+/// </summary>
+public sealed record IncidentViewer(Guid UserId, bool IsSupport, bool IsAdmin)
+{
+    public bool SeesEverything => IsSupport || IsAdmin;
+
+    /// <summary>The same person as the domain sees an actor.</summary>
+    public IncidentActor ToActor() => new(UserId, IsSupport, IsAdmin);
+}
 
 /// <summary>
 /// The one rule for which incidents someone may see, as a filter on the query (the ADR-013 pattern): the database never
@@ -30,5 +39,5 @@ public sealed class CurrentIncidentViewer(ICurrentUser currentUser)
 
     public async Task<IncidentViewer> GetAsync(CancellationToken cancellationToken) =>
         _viewer ??= new IncidentViewer(await currentUser.GetUserIdAsync(cancellationToken),
-            currentUser.IsInRole(Roles.SupportAgent) || currentUser.IsInRole(Roles.Admin));
+            currentUser.IsInRole(Roles.SupportAgent), currentUser.IsInRole(Roles.Admin));
 }

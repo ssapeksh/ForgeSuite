@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03
-- **Context slice:** Phase 3 · P3-1a (`feature/incidenthub-core`); P3-1b (lifecycle commands), P3-2 (escalation) and P3-3 (web) build on it
+- **Context slice:** Phase 3 · P3-1a (`feature/incidenthub-core`), P3-1b (`feature/incidenthub-lifecycle`, §6); P3-2 (escalation) and P3-3 (web) build on it
 - **Relates to:** [ADR-001](ADR-001-identity-and-roles.md) (roles), [ADR-004](ADR-004-optimistic-concurrency.md) (If-Match), [ADR-009](ADR-009-organization-model.md) (organisation, contract amendment below), [ADR-013](ADR-013-request-visibility.md) (visibility pattern), [ADR-016](ADR-016-background-jobs-in-process.md) (escalation job host)
 
 ## Context
@@ -24,7 +24,7 @@ IncidentHub tracks operational problems from report to closure and measures them
 | Resolved → InProgress (**reopen**) | the reporter, SupportAgent, Admin | clears `ResolvedAtUtc`; the resolution deadline does **not** move |
 | Resolved → Closed | the reporter, SupportAgent, Admin | final; no auto-close yet |
 
-Every change is recorded by the incident itself in `IncidentStatusHistory` (and `IncidentAssignmentHistory`), in the same transaction (the Slice D pattern). Changes need `If-Match` (ADR-004). P3-1a builds reporting (→ New); the rest of the table is P3-1b.
+Every change is recorded by the incident itself in `IncidentStatusHistory` (and `IncidentAssignmentHistory`), in the same transaction (the Slice D pattern). Changes need `If-Match` (ADR-004). P3-1a built reporting (→ New); P3-1b the rest of the table (§6). A unit test runs every action from every status (6 × 5 cases) against this table.
 
 ### 2. SLA semantics
 
@@ -49,6 +49,17 @@ An incident is visible to its **reporter**, its **assignee**, and every **Suppor
 
 - Incident numbers come from a SQL `SEQUENCE` (`incidenthub.IncidentNumbers`, from 1001) as the column default, shown as `INC-1001`. Parallel reports never collide; gaps after a rolled-back insert are normal and harmless.
 - Categories, SLA policies and escalation levels are seeded by the migration with fixed ids and read-only through the API (decision 8a).
+
+### 6. Lifecycle commands (P3-1b, decisions 2026-11-04)
+
+- **One action endpoint per transition** (`assign`, `start`, `resolve`, `reopen`, `close`, `triage`), like FlowForge's `submit`/`approve`. Rejected: a generic `PATCH {status}`, which hides the rules.
+- **If-Match on every lifecycle command** (428 without, 412 stale). Two agents grabbing the same incident: the later one gets 412, or 409 if both passed the check before either saved (row version, ADR-004). Comments don't need If-Match: they are append-only and don't change the incident's version.
+- **No unassign:** reassign instead. Going back to New would make "response met" ambiguous.
+- **Notes:** resolve, reopen and triage need one (≤ 500 characters, kept in the status history).
+- **Triage** changes priority **and** category together, recalculating both deadlines from the report time under the policy effective then; it can make an incident overdue at once, and the history says what changed. Same values again: 409 `incident.triage_unchanged`.
+- **Comments:** plain text ≤ 4,000 characters, by anyone who can see the incident, refused once it's Closed (409 `incident.closed`). No internal notes yet.
+- **Who resolves:** the assignee or an Admin (another agent must reassign first). Start, resolve, assign and triage also need the `SupportAgent` or `Admin` role at the endpoint; reopen and close are open to the reporter.
+- Errors: wrong status 409 `incident.invalid_transition`; wrong person 403 `incident.support_only` / `incident.not_assignee` / `incident.not_allowed`; assignee outside the team 400 `incident.assignee_not_in_team`.
 
 ### Amendment to ADR-009 / ADR-002: two read methods on `IOrganizationDirectory`
 

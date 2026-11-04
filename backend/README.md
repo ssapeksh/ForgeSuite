@@ -277,7 +277,20 @@ Anyone signed in can **report** an incident (`POST /api/incidents`: title, descr
 | P3Medium | 4 h | 3 days |
 | P4Low | 1 day | 5 days |
 
-Reporters see their own incidents, assignees theirs, `SupportAgent` and `Admin` see all; anyone else gets 404. `GET /api/incidents` filters by `status`, `priority`, `categoryId`, `assigneeId`, `unassigned`, `reportedByMe`, `assignedToMe` and `overdue`; `GET /api/incidents/{id}/history` is the status timeline. `GET /api/incidents/assignees` (support and admins) lists the support team: the members of the `IT-SUP` department and below (setting `IncidentHub:SupportDepartmentCode`). Reference lists: `/api/incident-categories`, `/api/sla-policies`, `/api/escalation-levels`. Assigning and the rest of the lifecycle arrive in P3-1b.
+Reporters see their own incidents, assignees theirs, `SupportAgent` and `Admin` see all; anyone else gets 404. `GET /api/incidents` filters by `status`, `priority`, `categoryId`, `assigneeId`, `unassigned`, `reportedByMe`, `assignedToMe` and `overdue`; `GET /api/incidents/{id}/history` is the status timeline. `GET /api/incidents/assignees` (support and admins) lists the support team: the members of the `IT-SUP` department and below (setting `IncidentHub:SupportDepartmentCode`). Reference lists: `/api/incident-categories`, `/api/sla-policies`, `/api/escalation-levels`.
+
+**Lifecycle** (P3-1b): `POST /api/incidents/{id}/…`, each with `If-Match` (428 without, 412 stale):
+
+| Action | Who | From → to |
+|---|---|---|
+| `assign` `{ assigneeId }` | SupportAgent, Admin; assignee must be in the support team | New/Assigned/InProgress → Assigned (the first one meets the response target) |
+| `start` | the assignee, Admin | Assigned → InProgress |
+| `resolve` `{ note }` | the assignee, Admin | InProgress → Resolved |
+| `reopen` `{ note }` | the reporter, SupportAgent, Admin | Resolved → InProgress (deadline unchanged) |
+| `close` | the reporter, SupportAgent, Admin | Resolved → Closed |
+| `triage` `{ priority, categoryId, note }` | SupportAgent, Admin, while open | deadlines recalculated from the report time |
+
+Anything else is `409 incident.invalid_transition`. Comments: `POST /api/incidents/{id}/comments` `{ body }` (anyone who can see it, not once Closed, no If-Match) and `GET …/comments`; assignee changes: `GET …/assignments`.
 
 **Demo support team:** `heidi` (Support Engineer) and `ivan` (Support Lead), both with the `SupportAgent` role, in department IT-SUP. On a Keycloak volume that predates them, add them with the same two `kcadm.sh` commands as `grace` (Inventory catalog, above); then start the API once with `Seed:DemoOrganization=true` for their positions.
 

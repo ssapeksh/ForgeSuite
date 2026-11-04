@@ -23,6 +23,25 @@ public sealed record IncidentDto(
     DateTimeOffset? ResolvedAtUtc, DateTimeOffset? ClosedAtUtc, bool IsOverdue,
     DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, string ETag);
 
+// ---------- Lifecycle (P3-1b) ----------
+
+public sealed record AssignIncidentDto([Required] Guid? AssigneeId);
+
+/// <summary>Resolve and reopen need a short note: what fixed it, or why it's back (ADR-017 decision 4a).</summary>
+public sealed record IncidentNoteDto([Required, StringLength(IncidentStatusChange.NoteMaxLength, MinimumLength = 1)] string Note);
+
+/// <summary>Priority and category together, with a note; deadlines are recalculated from the report time.</summary>
+public sealed record TriageIncidentDto(
+    [Required] IncidentPriority? Priority,
+    [Range(1, int.MaxValue)] int CategoryId,
+    [Required, StringLength(IncidentStatusChange.NoteMaxLength, MinimumLength = 1)] string Note);
+
+public sealed record AddIncidentCommentDto([Required, StringLength(IncidentComment.BodyMaxLength, MinimumLength = 1)] string Body);
+
+public sealed record IncidentCommentDto(long Id, Guid AuthorId, string Body, DateTimeOffset CreatedAtUtc);
+
+public sealed record IncidentAssignmentChangeDto(Guid? PreviousAssigneeId, Guid NewAssigneeId, Guid ActorId, DateTimeOffset OccurredAtUtc);
+
 public sealed record IncidentStatusChangeDto(IncidentStatus? FromStatus, IncidentStatus ToStatus, Guid ActorId, string? Note, DateTimeOffset OccurredAtUtc);
 
 /// <summary>Someone incidents can be assigned to: a member of the support department (ADR-017 decision 3a).</summary>
