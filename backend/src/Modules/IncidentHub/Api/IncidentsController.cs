@@ -67,10 +67,7 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
         [FromQuery] int pageSize = Paging.DefaultPageSize, CancellationToken cancellationToken = default)
     {
         if (!Paging.IsValid(page, pageSize))
-        {
-            ModelState.AddModelError(nameof(pageSize), $"Page must be at least 1 and pageSize must be between 1 and {Paging.MaxPageSize}.");
-            return ValidationProblem(ModelState);
-        }
+            return InvalidPaging();
 
         var me = (await viewer.GetAsync(cancellationToken)).UserId;
         var query = await Visible(cancellationToken);
@@ -92,6 +89,99 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
             query = query.Where(IncidentQueries.OverdueAt(clock.GetUtcNow()));
 
         return await Project(query.OrderByDescending(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
+
+    // ---------- SLA queues and escalation (P3-2, ADR-017 §7) ----------
+
+    /// <summary>Open incidents past a deadline they haven't met, the most overdue first (only those you may see).</summary>
+    [HttpGet("sla/overdue")]
+    [ProducesResponseType(typeof(PagedResult<IncidentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<IncidentDto>>> Overdue([FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Paging.IsValid(page, pageSize))
+            return InvalidPaging();
+
+        var now = clock.GetUtcNow();
+        var query = (await Visible(cancellationToken)).Where(IncidentQueries.OverdueAt(now));
+        return await Project(query.OrderBy(IncidentQueries.NextDeadline()).ThenBy(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
+
+    /// <summary>Open incidents with a deadline in the next <c>withinMinutes</c> (1–10080, default 60) that hasn't passed yet, nearest first.</summary>
+    [HttpGet("sla/approaching")]
+    [ProducesResponseType(typeof(PagedResult<IncidentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<IncidentDto>>> Approaching([FromQuery] int withinMinutes = 60, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = Paging.DefaultPageSize, CancellationToken cancellationToken = default)
+    {
+        if (withinMinutes is < 1 or > 7 * 24 * 60)
+        {
+            ModelState.AddModelError(nameof(withinMinutes), "withinMinutes must be between 1 and 10080 (one week).");
+            return ValidationProblem(ModelState);
+        }
+        if (!Paging.IsValid(page, pageSize))
+            return InvalidPaging();
+
+        var now = clock.GetUtcNow();
+        var query = (await Visible(cancellationToken)).Where(IncidentQueries.ApproachingAt(now, now.AddMinutes(withinMinutes)));
+        return await Project(query.OrderBy(IncidentQueries.NextDeadline()).ThenBy(x => x.IncidentNumber)).ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
+
+    /// <summary>Incidents escalated to a position you hold now, the most recently escalated first.</summary>
+    [HttpGet("escalated-to-me")]
+    [ProducesResponseType(typeof(PagedResult<IncidentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<IncidentDto>>> EscalatedToMe([FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Paging.IsValid(page, pageSize))
+            return InvalidPaging();
+
+        var me = await viewer.GetAsync(cancellationToken);
+        var myPositions = me.PositionIds.ToList();
+        var query = (await Visible(cancellationToken)).EscalatedTo(me)
+            .OrderByDescending(x => x.Escalations.Where(e => e.TargetPositionId != null && myPositions.Contains(e.TargetPositionId.Value))
+                .Max(e => e.EscalatedAtUtc))
+            .ThenByDescending(x => x.IncidentNumber);
+        return await Project(query).ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
+
+    /// <summary>The incident's escalation records, oldest first (the same visibility as the incident).</summary>
+    [HttpGet("{id:guid}/escalations")]
+    [ProducesResponseType(typeof(IReadOnlyList<EscalationRecordDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<EscalationRecordDto>>> Escalations(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+
+        return await db.EscalationRecords.AsNoTracking().Where(x => x.IncidentId == id)
+            .OrderBy(x => x.EscalatedAtUtc).ThenBy(x => x.Id)
+            .Select(x => new EscalationRecordDto(x.Id, x.TargetType, x.Stage, x.DueAtUtc, x.EscalatedAtUtc, x.TriggeredBy, x.ActorId,
+                x.TargetPositionId, x.Action))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Escalate by hand (support): records the next stage of the resolution target now. 409 when every stage is recorded.</summary>
+    [HttpPost("{id:guid}/escalate")]
+    [Authorize(Roles = IncidentAccess.Support)]
+    [ProducesResponseType(typeof(EscalationRecordDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<EscalationRecordDto>> Escalate(Guid id, [FromBody] EscalateIncidentDto dto, [FromServices] EscalateIncident useCase,
+        CancellationToken cancellationToken)
+    {
+        var x = await useCase.HandleAsync(id, dto.Reason, cancellationToken);
+        return CreatedAtAction(nameof(Escalations), new { id },
+            new EscalationRecordDto(x.Id, x.TargetType, x.Stage, x.DueAtUtc, x.EscalatedAtUtc, x.TriggeredBy, x.ActorId, x.TargetPositionId, x.Action));
+    }
+
+    private ActionResult InvalidPaging()
+    {
+        ModelState.AddModelError("pageSize", $"Page must be at least 1 and pageSize must be between 1 and {Paging.MaxPageSize}.");
+        return ValidationProblem(ModelState);
     }
 
     /// <summary>The incident's status history, oldest first (the same visibility as the incident).</summary>

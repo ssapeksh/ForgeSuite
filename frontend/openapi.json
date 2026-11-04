@@ -4529,6 +4529,431 @@
         }
       }
     },
+    "/api/incidents/sla/overdue": {
+      "get": {
+        "tags": ["Incidents"],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          }
+        }
+      }
+    },
+    "/api/incidents/sla/approaching": {
+      "get": {
+        "tags": ["Incidents"],
+        "parameters": [
+          {
+            "name": "withinMinutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 60
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          }
+        }
+      }
+    },
+    "/api/incidents/escalated-to-me": {
+      "get": {
+        "tags": ["Incidents"],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIncidentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          }
+        }
+      }
+    },
+    "/api/incidents/{id}/escalations": {
+      "get": {
+        "tags": ["Incidents"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EscalationRecordDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EscalationRecordDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EscalationRecordDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{id}/escalate": {
+      "post": {
+        "tags": ["Incidents"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalateIncidentDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalateIncidentDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalateIncidentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalationRecordDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalationRecordDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalationRecordDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/incidents/{id}/history": {
       "get": {
         "tags": ["Incidents"],
@@ -9205,6 +9630,15 @@
           }
         }
       },
+      "EscalateIncidentDto": {
+        "required": ["reason"],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "EscalationLevelDto": {
         "required": ["id", "stage", "name", "triggerPercent", "isActive"],
         "type": "object",
@@ -9228,6 +9662,58 @@
             "type": "boolean"
           }
         }
+      },
+      "EscalationRecordDto": {
+        "required": [
+          "id",
+          "targetType",
+          "stage",
+          "dueAtUtc",
+          "escalatedAtUtc",
+          "triggeredBy",
+          "actorId",
+          "targetPositionId",
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/SlaTargetType"
+          },
+          "stage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dueAtUtc": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          },
+          "escalatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "triggeredBy": {
+            "$ref": "#/components/schemas/EscalationTrigger"
+          },
+          "actorId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "targetPositionId": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "action": {
+            "type": "string"
+          }
+        }
+      },
+      "EscalationTrigger": {
+        "enum": ["System", "Manual"]
       },
       "IncidentAssignmentChangeDto": {
         "required": ["previousAssigneeId", "newAssigneeId", "actorId", "occurredAtUtc"],
@@ -10198,6 +10684,9 @@
             "format": "date-time"
           }
         }
+      },
+      "SlaTargetType": {
+        "enum": ["Response", "Resolution"]
       },
       "StockAdjustmentInputDto": {
         "required": ["productId", "warehouseId", "direction", "quantity", "reasonId", "reference", "note"],

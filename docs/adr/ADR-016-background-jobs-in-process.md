@@ -25,6 +25,7 @@ ForgeSuite is a modular monolith, deployed as one API process for now, possibly 
   |---|---|---|
   | `ExpireReservations` | `StockPilot:ReservationExpiry` | every 1 min, batches of 100 |
   | `PurgeIdempotencyRecords<StockPilotDbContext>` | `StockPilot:IdempotencyPurge` | every 15 min, batches of 1,000 |
+  | `EscalateIncidents` (IncidentHub, P3-2, [ADR-017 §7](ADR-017-incident-lifecycle-and-sla.md)) | `IncidentHub:SlaEscalation` | every 1 min, batches of 100; safe in parallel through a **unique index** on escalation records (a third way to need no leader election, beside guarded updates and condition deletes) |
 
 - **Safe with several instances, without leader election.** The expiry job ends each reservation with the *same* guarded `UPDATE … WHERE Status = 'Active' AND ExpiresAtUtc <= @now` as release and consume (ADR-015). A second instance, or a person, getting there first just makes the job skip that reservation. The purge deletes rows by an `ExpiresAtUtc` condition, so two purges can only delete the same rows once.
 - **Short transactions:** one reservation per transaction; purge batches with `DELETE TOP (n)`, at most 20 batches per run (10 for expiry). A backlog is worked off over several runs instead of locking for minutes.

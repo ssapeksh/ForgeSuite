@@ -96,6 +96,33 @@ internal sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
         incident.Navigation(x => x.AssignmentHistory).HasField("_assignmentHistory").UsePropertyAccessMode(PropertyAccessMode.Field);
         incident.HasMany(x => x.Comments).WithOne().HasForeignKey(x => x.IncidentId).OnDelete(DeleteBehavior.Restrict);
         incident.Navigation(x => x.Comments).HasField("_comments").UsePropertyAccessMode(PropertyAccessMode.Field);
+        incident.HasMany(x => x.Escalations).WithOne().HasForeignKey(x => x.IncidentId).OnDelete(DeleteBehavior.Restrict);
+        incident.Navigation(x => x.Escalations).HasField("_escalations").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class EscalationRecordConfiguration : IEntityTypeConfiguration<EscalationRecord>
+{
+    public void Configure(EntityTypeBuilder<EscalationRecord> record)
+    {
+        record.ToTable("EscalationRecords", table =>
+        {
+            table.HasCheckConstraint("CK_EscalationRecords_Stage", "[Stage] > 0");
+            // The job has no actor; a person escalating by hand always does.
+            table.HasCheckConstraint("CK_EscalationRecords_Actor",
+                "([TriggeredBy] = N'System' AND [ActorId] IS NULL) OR ([TriggeredBy] = N'Manual' AND [ActorId] IS NOT NULL)");
+        });
+        record.Property(x => x.Id).UseIdentityColumn();
+        record.Property(x => x.TargetType).HasConversion<string>().HasMaxLength(16);
+        record.Property(x => x.TriggeredBy).HasConversion<string>().HasMaxLength(16);
+        record.Property(x => x.Action).HasMaxLength(EscalationRecord.ActionMaxLength);
+
+        // THE idempotency guarantee (DB design §9): each stage of each target of each incident is recorded once, however
+        // many job runs, API instances or people try at the same moment. The losers get a duplicate-key error and skip.
+        record.HasIndex(x => new { x.IncidentId, x.TargetType, x.Stage }).IsUnique();
+        // "Escalated to one of my positions" (visibility, escalated-to-me).
+        record.HasIndex(x => x.TargetPositionId).HasFilter("[TargetPositionId] IS NOT NULL");
+        record.HasOne<EscalationLevel>().WithMany().HasForeignKey(x => x.EscalationLevelId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

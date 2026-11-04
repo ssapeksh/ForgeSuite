@@ -42,6 +42,14 @@ public sealed record IncidentCommentDto(long Id, Guid AuthorId, string Body, Dat
 
 public sealed record IncidentAssignmentChangeDto(Guid? PreviousAssigneeId, Guid NewAssigneeId, Guid ActorId, DateTimeOffset OccurredAtUtc);
 
+// ---------- Escalation (P3-2) ----------
+
+public sealed record EscalateIncidentDto([Required, StringLength(300, MinimumLength = 1)] string Reason);
+
+/// <summary>One recorded escalation stage. <c>targetPositionId</c> null means the support queue (no assignee).</summary>
+public sealed record EscalationRecordDto(long Id, SlaTargetType TargetType, int Stage, DateTimeOffset? DueAtUtc, DateTimeOffset EscalatedAtUtc,
+    EscalationTrigger TriggeredBy, Guid? ActorId, int? TargetPositionId, string Action);
+
 public sealed record IncidentStatusChangeDto(IncidentStatus? FromStatus, IncidentStatus ToStatus, Guid ActorId, string? Note, DateTimeOffset OccurredAtUtc);
 
 /// <summary>Someone incidents can be assigned to: a member of the support department (ADR-017 decision 3a).</summary>

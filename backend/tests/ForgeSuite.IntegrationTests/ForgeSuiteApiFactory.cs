@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
+using ForgeSuite.Modules.IncidentHub;
 using ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence;
 using ForgeSuite.Modules.StockPilot;
 using ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
@@ -72,6 +73,7 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
         // Background jobs (ADR-016) would race the tests; BackgroundJobTests runs them explicitly.
         builder.UseSetting($"{StockPilotModule.ReservationExpirySection}:Enabled", "false");
         builder.UseSetting($"{StockPilotModule.IdempotencyPurgeSection}:Enabled", "false");
+        builder.UseSetting($"{IncidentHubModule.SlaEscalationSection}:Enabled", "false"); // EscalationTests runs it explicitly
         foreach (var (key, value) in Tokens.ApiSettings)
             builder.UseSetting(key, value);
     }

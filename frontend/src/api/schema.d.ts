@@ -3450,6 +3450,358 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/incidents/sla/overdue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['PagedResultOfIncidentDto'];
+            'application/json': components['schemas']['PagedResultOfIncidentDto'];
+            'text/json': components['schemas']['PagedResultOfIncidentDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/sla/approaching': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          withinMinutes?: number;
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['PagedResultOfIncidentDto'];
+            'application/json': components['schemas']['PagedResultOfIncidentDto'];
+            'text/json': components['schemas']['PagedResultOfIncidentDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/escalated-to-me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          page?: number;
+          pageSize?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['PagedResultOfIncidentDto'];
+            'application/json': components['schemas']['PagedResultOfIncidentDto'];
+            'text/json': components['schemas']['PagedResultOfIncidentDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/{id}/escalations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['EscalationRecordDto'][];
+            'application/json': components['schemas']['EscalationRecordDto'][];
+            'text/json': components['schemas']['EscalationRecordDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/incidents/{id}/escalate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['EscalateIncidentDto'];
+          'text/json': components['schemas']['EscalateIncidentDto'];
+          'application/*+json': components['schemas']['EscalateIncidentDto'];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['EscalationRecordDto'];
+            'application/json': components['schemas']['EscalationRecordDto'];
+            'text/json': components['schemas']['EscalationRecordDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ValidationProblemDetails'];
+            'application/json': components['schemas']['ValidationProblemDetails'];
+            'text/json': components['schemas']['ValidationProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/incidents/{id}/history': {
     parameters: {
       query?: never;
@@ -6828,6 +7180,9 @@ export interface components {
       /** Format: int32 */
       newPrimaryAssignmentId: null | number;
     };
+    EscalateIncidentDto: {
+      reason: string;
+    };
     EscalationLevelDto: {
       /** Format: int32 */
       id: number;
@@ -6838,6 +7193,25 @@ export interface components {
       triggerPercent: number;
       isActive: boolean;
     };
+    EscalationRecordDto: {
+      /** Format: int64 */
+      id: number;
+      targetType: components['schemas']['SlaTargetType'];
+      /** Format: int32 */
+      stage: number;
+      /** Format: date-time */
+      dueAtUtc: null | string;
+      /** Format: date-time */
+      escalatedAtUtc: string;
+      triggeredBy: components['schemas']['EscalationTrigger'];
+      /** Format: uuid */
+      actorId: null | string;
+      /** Format: int32 */
+      targetPositionId: null | number;
+      action: string;
+    };
+    /** @enum {unknown} */
+    EscalationTrigger: 'System' | 'Manual';
     IncidentAssignmentChangeDto: {
       /** Format: uuid */
       previousAssigneeId: null | string;
@@ -7193,6 +7567,8 @@ export interface components {
       /** Format: date-time */
       effectiveFromUtc: string;
     };
+    /** @enum {unknown} */
+    SlaTargetType: 'Response' | 'Resolution';
     StockAdjustmentInputDto: {
       /** Format: uuid */
       productId: string;

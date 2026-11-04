@@ -503,6 +503,7 @@ erDiagram
 - `Incidents` also has `IAuditable` `CreatedBy`/`UpdatedBy`, `RowVersion`, and indexes `(ReportedBy, CreatedAtUtc DESC)`, `AssigneeId` (filtered), `(Status, ResolutionDueAtUtc)`.
 - `IncidentStatusHistory` is append-only (identity `Id`, `Restrict` FK); its first line is `null → New` ("Reported").
 - **P3-1b (lifecycle), migration `AddIncidentLifecycle`:** `IncidentAssignmentHistory` (`PreviousAssigneeId` nullable, `NewAssigneeId`, `ActorId`, `OccurredAtUtc`; index `(IncidentId, OccurredAtUtc)`) and `IncidentComments` (`AuthorId`, `Body` ≤ 4000 with `CK_IncidentComments_Body` `LEN > 0`, `CreatedAtUtc`; index `(IncidentId, CreatedAtUtc)`), both append-only with `Restrict` FKs. A triage is recorded in the status history with from = to and a note naming the change. Adding a comment doesn't touch the `Incidents` row (its `RowVersion` and ETag stay).
+- **P3-2 (escalation), migration `AddEscalationRecords`:** `EscalationRecords` as in the diagram, with `DueAtUtc` nullable (a manual escalation of an incident without an SLA), `ActorId` nullable and `TargetPositionId` (nullable: the support queue) instead of a free-text target. Checks: `Stage > 0`; `CK_EscalationRecords_Actor` (System ⇔ no actor). **Unique `(IncidentId, TargetType, Stage)`** makes repeated and parallel job runs idempotent (red-proved: without it, three parallel runs wrote 18 records per incident instead of 6). Filtered index on `TargetPositionId` for "escalated to my positions". Append-only.
 
 ---
 

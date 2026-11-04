@@ -12,7 +12,8 @@ public sealed class IncidentHubOptions
 }
 
 /// <summary>One person who can be assigned incidents, with every support position they hold.</summary>
-public sealed record SupportTeamMember(Guid UserId, string DisplayName, IReadOnlyList<string> PositionTitles);
+/// <remarks>PositionIds and PositionTitles are parallel lists: the support positions this person holds.</remarks>
+public sealed record SupportTeamMember(Guid UserId, string DisplayName, IReadOnlyList<int> PositionIds, IReadOnlyList<string> PositionTitles);
 
 /// <summary>
 /// Who can be assigned incidents (ADR-017 decision 3a). Roles live in the token, so the API can't tell whether someone
@@ -28,7 +29,8 @@ public sealed class SupportTeam(IOrganizationDirectory directory, IOptions<Incid
 
         var members = await directory.GetActiveMembersAsync(department.DepartmentId, cancellationToken);
         return members.GroupBy(m => (m.UserId, m.DisplayName))
-            .Select(g => new SupportTeamMember(g.Key.UserId, g.Key.DisplayName, g.Select(m => m.PositionTitle).ToList()))
+            .Select(g => new SupportTeamMember(g.Key.UserId, g.Key.DisplayName, g.Select(m => m.PositionId).ToList(),
+                g.Select(m => m.PositionTitle).ToList()))
             .ToList();
     }
 }

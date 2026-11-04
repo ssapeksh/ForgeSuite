@@ -617,5 +617,37 @@ If-Match: {{etag}}
 GET {{host}}/api/incidents/{{incident.response.body.$.id}}/history
 Authorization: Bearer {{aliceToken}}
 
+### ---------- SLA queues and escalation (P3-2) ----------
+
+### 72. Open incidents past a deadline, most overdue first (only those you may see)
+GET {{host}}/api/incidents/sla/overdue
+Authorization: Bearer {{heidiToken}}
+
+### 73. Deadlines coming up in the next hour
+GET {{host}}/api/incidents/sla/approaching?withinMinutes=60
+Authorization: Bearer {{heidiToken}}
+
+### 74. Escalate by hand (support): the next stage of the resolution target, now
+POST {{host}}/api/incidents/{{incident.response.body.$.id}}/escalate
+Authorization: Bearer {{heidiToken}}
+Content-Type: application/json
+
+{ "reason": "The customer is a hospital." }
+
+### 75. The incident's escalation records (the job adds them every minute while it's open and late)
+GET {{host}}/api/incidents/{{incident.response.body.$.id}}/escalations
+Authorization: Bearer {{heidiToken}}
+
+### 76. Carol (IT Manager) sees what reached her position: stage 3 of an incident Heidi holds
+# @name carolLogin
+POST {{keycloak}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=forgesuite-dev-cli&username=carol&password={{demoPassword}}
+
+###
+GET {{host}}/api/incidents/escalated-to-me
+Authorization: Bearer {{carolLogin.response.body.access_token}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json
