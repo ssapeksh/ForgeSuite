@@ -18,9 +18,17 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // domain rule failures → 409/403/404/400/412/422/428
 builder.Services.AddExceptionHandler<PersistenceExceptionHandler>(); // races caught at SaveChanges → 409 (ADR-004)
+// v1 is the web app's contract (frontend/openapi.json). [ExternalApi] endpoints carry their own group name, so they are
+// left out of it and listed only in the external document (ADR-018).
 builder.Services.AddOpenApi(options => options
     .AddOperationTransformer(IdempotencyKeyDocumentation.TransformAsync)
     .AddOperationTransformer(AuthResponsesDocumentation.TransformAsync));
+builder.Services.AddOpenApi(ExternalApi.DocumentName, options =>
+{
+    options.ShouldInclude = ExternalApiDocumentation.Includes;
+    options.AddDocumentTransformer(ExternalApiDocumentation.TransformDocumentAsync)
+        .AddOperationTransformer(ExternalApiDocumentation.TransformOperationAsync);
+});
 builder.Services.AddHealthChecks();
 
 // The OpenAPI document reads these (minimal-API) JSON options, not MVC's below (ISSUE-032). Without them it showed
@@ -47,7 +55,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 // ADR-012: signed in AND an Active account. [Authorize(Roles = …)] skips the default policy, so the gate is also put
 // on every controller endpoint (MapControllers below); default and fallback cover anything mapped another way.
-// Only [AllowAnonymous] (health, OpenAPI) and [AllowInactiveUser] (GET /api/users/me) get past it.
+// Only [AllowAnonymous] (health, OpenAPI) and [AllowInactiveUser] (GET /api/users/me) get past it. [ExternalApi]
+// controllers get the API-key gate instead (ADR-018); DevGate adds that scheme.
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.ActiveUser, ActiveUserRequirement.Policy)
     .SetDefaultPolicy(ActiveUserRequirement.Policy)
@@ -97,8 +106,10 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter(); // after authorization: external limits count per client, so the key must be known (ADR-018)
 
-app.MapControllers().RequireAuthorization(Policies.ActiveUser);
+// Exactly one gate per endpoint: the active-user gate, or for [ExternalApi] the API key + per-client rate limit.
+app.MapControllers().ApplyAccessGates();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
     .AllowAnonymous();

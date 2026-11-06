@@ -53,3 +53,12 @@ public sealed record ApiScopeDto(int Id, string Name, string Description, bool I
 
 public sealed record SubscriptionPlanDto(
     int Id, string Code, string Name, long? MonthlyQuota, RateLimitAlgorithm Algorithm, int PermitLimit, int WindowSeconds, bool IsActive);
+
+// ---------- external API (/external/v1, ADR-018): what a key's holder sees ----------
+
+public sealed record ExternalRateLimitDto(RateLimitAlgorithm Algorithm, int PermitLimit, int WindowSeconds);
+
+/// <summary>The client behind the key, the key as it is displayed (id and hint, never the secret), its scopes and its limit.</summary>
+public sealed record ExternalWhoAmIDto(
+    Guid ClientId, string ClientName, string Key, DateTimeOffset? KeyExpiresAtUtc, IReadOnlyList<string> Scopes, string Plan,
+    ExternalRateLimitDto RateLimit);

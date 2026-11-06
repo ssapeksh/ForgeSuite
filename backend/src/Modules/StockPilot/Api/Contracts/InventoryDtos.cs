@@ -63,6 +63,14 @@ public sealed record InventoryBalanceDto(
     Guid ProductId, string Sku, string ProductName, string UnitOfMeasureCode, Guid WarehouseId, string WarehouseCode,
     decimal QuantityOnHand, decimal QuantityReserved, decimal QuantityAvailable, DateTimeOffset UpdatedAtUtc);
 
+/// <summary>
+/// External API v1 (ADR-018, decision 9a): a partner's view of one product in one warehouse. Business keys, not internal
+/// ids; only what can be promised (available), not how it splits into on hand and reserved. Its own type, so the web
+/// app's <see cref="InventoryBalanceDto"/> can change without breaking partners.
+/// </summary>
+public sealed record ExternalStockBalanceDto(
+    string Sku, string ProductName, string UnitOfMeasureCode, string WarehouseCode, decimal QuantityAvailable, DateTimeOffset UpdatedAtUtc);
+
 /// <summary>A product whose total available stock (all warehouses) is at or below its reorder threshold (decision 1a).</summary>
 public sealed record LowStockDto(
     Guid ProductId, string Sku, string Name, string UnitOfMeasureCode, decimal ReorderThreshold,

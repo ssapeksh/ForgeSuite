@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-06
-- **Context slice:** Phase 4 · P4-1 (`feature/devgate-clients-keys`); P4-2 (authentication, scopes, rate limits) and P4-3 (usage) build on it
+- **Context slice:** Phase 4 · P4-1 (`feature/devgate-clients-keys`); P4-2 (authentication, scopes, rate limits: [ADR-018](ADR-018-external-api-authentication-and-rate-limits.md)) and P4-3 (usage) build on it
 - **Relates to:** [ADR-001](ADR-001-identity-and-roles.md) (people sign in with Keycloak; keys are for applications), [ADR-004](ADR-004-optimistic-concurrency.md) (If-Match on client edits)
 
 ## Context
@@ -30,12 +30,12 @@ Only `HMAC-SHA256(secret)` keyed with a server-side **pepper**, plus a 4-charact
 - **Revoke:** stops the key at once; recorded with who and why. Revoking twice: `409 key.already_revoked`. A row version makes two simultaneous revokes produce one 200 and one 409.
 - **Rotate:** issues a replacement; the old key keeps working for a grace period (default 24 h, at most 168 h, never beyond its own expiry) and links to its replacement. Only a usable, not yet rotated key can be rotated.
 - **Status** (derived, not stored): Active, Retiring (rotated, within grace), Expired, Revoked.
-- Keys belong to an **API client** (admins only manage clients: register, edit with If-Match, deactivate, scopes, one active plan at a time). A deactivated client gets no new keys, and its keys stop working (enforced from P4-2).
+- Keys belong to an **API client** (admins only manage clients: register, edit with If-Match, deactivate, scopes, one active plan at a time). A deactivated client gets no new keys, and its keys stop working (enforced since P4-2, ADR-018).
 - **Audit:** every administrative action writes an `AdminAuditRecord` in the same transaction: action, entity, actor, correlation id, and JSON details that identify keys by id and hint only.
 
-### Transport (for P4-2)
+### Transport (enforced since P4-2, ADR-018)
 
-The `X-Api-Key` header only. Keys in query strings are refused: URLs end up in logs, browser history and proxies.
+The `X-Api-Key` header only. Keys in query strings are refused (`400 api_key.in_query`): URLs end up in logs, browser history and proxies.
 
 ## Consequences
 

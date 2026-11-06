@@ -613,6 +613,8 @@ erDiagram
 - `AdminAuditRecords` also has `ApiClientId` (index with `OccurredAtUtc`) for "this client's trail"; actions add `ClientDeactivated` and `ClientReactivated`. `Details` ≤ 2000, JSON, never a secret.
 - `ApiUsageRecords` arrives with P4-3.
 
+**P4-2 (key authentication, scopes, rate limits, [ADR-018](adr/ADR-018-external-api-authentication-and-rate-limits.md)): no migration.** Every external call reads `ApiCredentials` by the unique `KeyId` index, with its client, granted scope names and the active plan's `RateLimitPolicies` row, in one query. `LastUsedAtUtc` is set by a guarded `UPDATE … WHERE LastUsedAtUtc IS NULL OR LastUsedAtUtc <= now − 1 min` (at most once a minute per key; it bumps `RowVersion`). Rate-limit counters are kept in memory, not in the database.
+
 ---
 
 ## 8. ER diagram — cross-functional tables (one per owning schema)

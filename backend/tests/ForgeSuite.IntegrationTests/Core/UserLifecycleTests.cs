@@ -61,11 +61,13 @@ public sealed class UserLifecycleTests(ForgeSuiteApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await firstAdmin.GetAsync("/api/users?status=Pending")).StatusCode);
     }
 
+    /// <summary>External endpoints (ADR-018) carry the API-key gate instead; AccessGateTests checks the split.</summary>
     [Fact]
     public async Task EveryControllerEndpoint_CarriesTheGate_AndOnlyMeLetsInactiveUsersIn()
     {
         var actions = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .Where(e => e.Metadata.GetMetadata<ControllerActionDescriptor>() is not null)
+            .Where(e => e.Metadata.GetMetadata<ExternalApiAttribute>() is null)
             .ToList();
         Assert.NotEmpty(actions);
 
