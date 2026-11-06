@@ -649,5 +649,47 @@ grant_type=password&client_id=forgesuite-dev-cli&username=carol&password={{demoP
 GET {{host}}/api/incidents/escalated-to-me
 Authorization: Bearer {{carolLogin.response.body.access_token}}
 
+### ---------- API clients and keys (DevGate, Phase 4, ADR-006). Admin only. ----------
+@adminId = paste-your-admin-userId-from-GET-/api/users/me
+
+### 77. Register a client (Free plan unless planId is given)
+# @name apiClient
+POST {{host}}/api/clients
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Partner shop {{run}}", "description": "Online shop", "ownerUserId": "{{adminId}}", "contactEmail": "dev@partner.example" }
+
+### 78. Grant scopes (If-Match: the ETag from step 77)
+PUT {{host}}/api/clients/{{apiClient.response.body.$.id}}/scopes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+If-Match: {{apiClient.response.headers.ETag}}
+
+{ "scopes": ["stock.read", "usage.read"] }
+
+### 79. Issue a key: copy "apiKey" now, it is never shown again
+# @name apiKey
+POST {{host}}/api/clients/{{apiClient.response.body.$.id}}/keys
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ }
+
+### 80. The client's keys: id and hint only
+GET {{host}}/api/clients/{{apiClient.response.body.$.id}}/keys
+Authorization: Bearer {{adminToken}}
+
+### 81. Rotate: a new key; the old one keeps working for 2 hours
+POST {{host}}/api/clients/{{apiClient.response.body.$.id}}/keys/{{apiKey.response.body.$.key.keyId}}/rotate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "graceHours": 2 }
+
+### 82. The audit trail (no secrets)
+GET {{host}}/api/clients/{{apiClient.response.body.$.id}}/audit
+Authorization: Bearer {{adminToken}}
+
 ### OpenAPI document (Development only, anonymous)
 GET {{host}}/openapi/v1.json

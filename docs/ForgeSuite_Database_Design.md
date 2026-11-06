@@ -606,6 +606,13 @@ erDiagram
     }
 ```
 
+
+**Built in Phase 4 · P4-1, decisions 2026-11-06 ([ADR-006](adr/ADR-006-api-key-format-and-storage.md)):**
+- Tables: `ApiScopes`, `RateLimitPolicies`, `SubscriptionPlans` (seeded: scopes stock.read, stock.reserve, requests.read, incidents.create, usage.read; policies BASIC 60/min fixed window, STANDARD 600/min sliding window, PREMIUM 3000/min token bucket; plans FREE 10,000/month, STANDARD 1,000,000/month, ENTERPRISE unlimited), `ApiClients` (+ `IAuditable`, `RowVersion`; `Name` unique), `ApiClientScopes` (PK client + scope; a removed grant is a deleted row, recorded in the audit), `ApiClientSubscriptions` (filtered unique `ApiClientId WHERE IsActive = 1`; `CK_ApiClientSubscriptions_Active`: active ⇔ no end), `ApiCredentials`, `AdminAuditRecords`.
+- `ApiCredentials`: `KeyId` char(12) unique, `SecretHash` binary(32) (HMAC-SHA256 with the pepper), `Hint` char(4), `RowVersion` (two revokes at once: one wins), `CK_ApiCredentials_Revoked` (revoked ⇔ revoked by). Status (Active / Retiring / Expired / Revoked) is derived, not stored.
+- `AdminAuditRecords` also has `ApiClientId` (index with `OccurredAtUtc`) for "this client's trail"; actions add `ClientDeactivated` and `ClientReactivated`. `Details` ≤ 2000, JSON, never a secret.
+- `ApiUsageRecords` arrives with P4-3.
+
 ---
 
 ## 8. ER diagram — cross-functional tables (one per owning schema)
