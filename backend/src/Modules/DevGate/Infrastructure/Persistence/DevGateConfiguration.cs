@@ -131,3 +131,23 @@ internal sealed class AdminAuditRecordConfiguration : IEntityTypeConfiguration<A
         record.HasOne<ApiClient>().WithMany().HasForeignKey(x => x.ApiClientId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class ApiUsageRecordConfiguration : IEntityTypeConfiguration<ApiUsageRecord>
+{
+    public void Configure(EntityTypeBuilder<ApiUsageRecord> usage)
+    {
+        usage.ToTable("ApiUsageRecords", table =>
+        {
+            table.HasCheckConstraint("CK_ApiUsageRecords_StatusCode", "[StatusCode] BETWEEN 100 AND 599");
+            table.HasCheckConstraint("CK_ApiUsageRecords_Counts", "[DurationMs] >= 0 AND [Units] >= 0");
+        });
+        usage.Property(x => x.Id).UseIdentityColumn();
+        usage.Property(x => x.HttpMethod).HasMaxLength(ApiUsageRecord.HttpMethodMaxLength).IsUnicode(false);
+        usage.Property(x => x.RouteTemplate).HasMaxLength(ApiUsageRecord.RouteTemplateMaxLength);
+        // Reports read one client's recent rows (DB design §9); the purge deletes the oldest rows of everyone.
+        usage.HasIndex(x => new { x.ApiClientId, x.OccurredAtUtc }).IsDescending(false, true);
+        usage.HasIndex(x => x.OccurredAtUtc);
+        usage.HasOne<ApiClient>().WithMany().HasForeignKey(x => x.ApiClientId).OnDelete(DeleteBehavior.Restrict);
+        usage.HasOne<ApiCredential>().WithMany().HasForeignKey(x => x.ApiCredentialId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

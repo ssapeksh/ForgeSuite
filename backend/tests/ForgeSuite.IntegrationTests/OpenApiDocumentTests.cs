@@ -120,7 +120,7 @@ public sealed class OpenApiDocumentTests(ForgeSuiteApiFactory factory)
         Assert.True(root.GetProperty("security")[0].TryGetProperty("ApiKey", out _));
 
         var paths = root.GetProperty("paths");
-        Assert.Equal(["/external/v1/stock/balances", "/external/v1/whoami"], paths.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["/external/v1/stock/balances", "/external/v1/usage", "/external/v1/whoami"], paths.EnumerateObject().Select(p => p.Name).Order());
         foreach (var path in paths.EnumerateObject())
         {
             var responses = path.Value.GetProperty("get").GetProperty("responses");

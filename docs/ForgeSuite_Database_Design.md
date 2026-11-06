@@ -611,9 +611,11 @@ erDiagram
 - Tables: `ApiScopes`, `RateLimitPolicies`, `SubscriptionPlans` (seeded: scopes stock.read, stock.reserve, requests.read, incidents.create, usage.read; policies BASIC 60/min fixed window, STANDARD 600/min sliding window, PREMIUM 3000/min token bucket; plans FREE 10,000/month, STANDARD 1,000,000/month, ENTERPRISE unlimited), `ApiClients` (+ `IAuditable`, `RowVersion`; `Name` unique), `ApiClientScopes` (PK client + scope; a removed grant is a deleted row, recorded in the audit), `ApiClientSubscriptions` (filtered unique `ApiClientId WHERE IsActive = 1`; `CK_ApiClientSubscriptions_Active`: active ⇔ no end), `ApiCredentials`, `AdminAuditRecords`.
 - `ApiCredentials`: `KeyId` char(12) unique, `SecretHash` binary(32) (HMAC-SHA256 with the pepper), `Hint` char(4), `RowVersion` (two revokes at once: one wins), `CK_ApiCredentials_Revoked` (revoked ⇔ revoked by). Status (Active / Retiring / Expired / Revoked) is derived, not stored.
 - `AdminAuditRecords` also has `ApiClientId` (index with `OccurredAtUtc`) for "this client's trail"; actions add `ClientDeactivated` and `ClientReactivated`. `Details` ≤ 2000, JSON, never a secret.
-- `ApiUsageRecords` arrives with P4-3.
+- `ApiUsageRecords` arrives with P4-3 (below).
 
 **P4-2 (key authentication, scopes, rate limits, [ADR-018](adr/ADR-018-external-api-authentication-and-rate-limits.md)): no migration.** Every external call reads `ApiCredentials` by the unique `KeyId` index, with its client, granted scope names and the active plan's `RateLimitPolicies` row, in one query. `LastUsedAtUtc` is set by a guarded `UPDATE … WHERE LastUsedAtUtc IS NULL OR LastUsedAtUtc <= now − 1 min` (at most once a minute per key; it bumps `RowVersion`). Rate-limit counters are kept in memory, not in the database.
+
+**P4-3 (usage), migration `AddApiUsageRecords`:** `ApiUsageRecords` as in the diagram: `Id` bigint identity, `HttpMethod` varchar(10), `RouteTemplate` nvarchar(200) (the endpoint's template, never the raw URL), checks `CK_ApiUsageRecords_StatusCode` (100–599) and `CK_ApiUsageRecords_Counts` (duration and units ≥ 0). Indexes: `(ApiClientId, OccurredAtUtc DESC)` for reports, `OccurredAtUtc` for the purge, and `ApiCredentialId` (EF's foreign-key convention; one more index to maintain per insert, accepted). Written in batches by a background writer; `Units` 0 for a 429. Retention: 90 days (`DevGate:UsageRetentionDays`), purged hourly in batches of 5,000; no daily rollup yet.
 
 ---
 

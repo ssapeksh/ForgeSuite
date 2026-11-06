@@ -28,7 +28,7 @@ public sealed class AccessGateTests(ForgeSuiteApiFactory factory)
         var external = endpoints.Where(e => e.Metadata.GetMetadata<ExternalApiAttribute>() is not null).ToList();
         var internalOnes = endpoints.Except(external).ToList();
 
-        Assert.Equal(["/external/v1/stock/balances", "/external/v1/whoami"],
+        Assert.Equal(["/external/v1/stock/balances", "/external/v1/usage", "/external/v1/whoami"],
             external.Select(e => "/" + e.RoutePattern.RawText).Order());
         Assert.All(external, e =>
         {

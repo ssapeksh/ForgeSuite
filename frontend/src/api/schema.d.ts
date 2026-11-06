@@ -2750,6 +2750,84 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/clients/{id}/usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: {
+          fromUtc?: string;
+          toUtc?: string;
+        };
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ClientUsageDto'];
+            'application/json': components['schemas']['ClientUsageDto'];
+            'text/json': components['schemas']['ClientUsageDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/approval-flow-rules': {
     parameters: {
       query?: never;
@@ -8326,6 +8404,18 @@ export interface components {
       updatedAtUtc: string;
       eTag: string;
     };
+    ClientUsageDto: {
+      /** Format: uuid */
+      clientId: string;
+      plan: string;
+      /** Format: date-time */
+      fromUtc: string;
+      /** Format: date-time */
+      toUtc: string;
+      days: components['schemas']['UsageDayDto'][];
+      topRoutes: components['schemas']['UsageRouteDto'][];
+      monthToDate: components['schemas']['UsageMonthDto'];
+    };
     CreateApprovalFlowDto: {
       key: string;
       name: string;
@@ -9025,6 +9115,44 @@ export interface components {
     UpdateWarehouseDto: {
       name: string;
       location: null | string;
+    };
+    UsageDayDto: {
+      /** Format: date */
+      date: string;
+      /** Format: int32 */
+      requests: number;
+      /** Format: int32 */
+      units: number;
+      /** Format: int32 */
+      succeeded: number;
+      /** Format: int32 */
+      clientErrors: number;
+      /** Format: int32 */
+      rateLimited: number;
+      /** Format: int32 */
+      serverErrors: number;
+      /** Format: int32 */
+      averageDurationMs: number;
+      /** Format: int32 */
+      maxDurationMs: number;
+    };
+    UsageMonthDto: {
+      /** Format: date */
+      monthStart: string;
+      /** Format: int64 */
+      units: number;
+      /** Format: int64 */
+      monthlyQuota: null | number;
+      /** Format: double */
+      percentUsed: null | number;
+    };
+    UsageRouteDto: {
+      httpMethod: string;
+      routeTemplate: string;
+      /** Format: int32 */
+      requests: number;
+      /** Format: int32 */
+      averageDurationMs: number;
     };
     UserDto: {
       /** Format: uuid */

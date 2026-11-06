@@ -330,6 +330,7 @@ Applications call `/external/v1/…` with their key in the **`X-Api-Key` header*
 |---|---|---|
 | `GET /external/v1/whoami` | none | The client, the key's id and hint, its scopes, plan and rate limit |
 | `GET /external/v1/stock/balances?sku=&warehouse=&page=&pageSize=` | `stock.read` | Available stock by SKU and warehouse code; active products in active warehouses |
+| `GET /external/v1/usage` | `usage.read` | This client's month against its quota, and the last 30 days by day |
 
 | Answer | When |
 |---|---|
@@ -338,6 +339,8 @@ Applications call `/external/v1/…` with their key in the **`X-Api-Key` header*
 | `429 rate_limit.exceeded` + `Retry-After` (seconds) | Over the client's plan: Free 60/min (fixed window), Standard 600/min (sliding, 10 s segments), Enterprise 3000/min (token bucket, 50/s). All of a client's keys share one counter |
 
 Each key is looked up on every call, so a revoke, a deactivation or a scope change applies to the next request. Counters are kept in memory **per API instance** and reset on restart. `lastUsedAtUtc` is updated at most once a minute per key. The document for partners: `/openapi/external.json` (Development).
+
+**Usage** (P4-3, ADR-018 §Usage): every external call with an accepted key is recorded (route template, status, duration; never the URL), including 403 and 429; a 429 counts 0 units. Records are buffered and written in batches every 2 s, so they appear a moment after the call. Admins: `GET /api/clients/{id}/usage?fromUtc=&toUtc=` (by UTC day, top routes, month against the quota; default 30 days, at most 90). Records older than 90 days are deleted hourly (`DevGate:UsageRetentionDays`). **In Development both write to your database**; switch them off with `DevGate:UsageWriter:Enabled=false` (usage then stays in memory and is lost at shutdown) and `DevGate:UsagePurge:Enabled=false`.
 
 ## Tests
 

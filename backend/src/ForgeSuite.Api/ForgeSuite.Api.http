@@ -716,6 +716,16 @@ X-Api-Key: {{apiKey.response.body.$.apiKey}}
 GET {{host}}/external/v1/whoami
 Authorization: Bearer {{adminToken}}
 
+### ---------- Usage (P4-3). Records are written in batches: wait a couple of seconds after the calls above. ----------
+
+### 88. The client's own usage (needs usage.read, granted in step 78): this month against the quota, the last 30 days
+GET {{host}}/external/v1/usage
+X-Api-Key: {{apiKey.response.body.$.apiKey}}
+
+### 89. An admin's report: by day, the busiest routes, the month (default the last 30 days; fromUtc/toUtc for up to 90)
+GET {{host}}/api/clients/{{apiClient.response.body.$.id}}/usage
+Authorization: Bearer {{adminToken}}
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

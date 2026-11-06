@@ -3562,6 +3562,106 @@
         }
       }
     },
+    "/api/clients/{id}/usage": {
+      "get": {
+        "tags": ["ClientUsage"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fromUtc",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "toUtc",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientUsageDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientUsageDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientUsageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/approval-flow-rules": {
       "get": {
         "tags": ["ApprovalFlowRules"],
@@ -11095,6 +11195,42 @@
           }
         }
       },
+      "ClientUsageDto": {
+        "required": ["clientId", "plan", "fromUtc", "toUtc", "days", "topRoutes", "monthToDate"],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "fromUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "toUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageDayDto"
+            }
+          },
+          "topRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageRouteDto"
+            }
+          },
+          "monthToDate": {
+            "$ref": "#/components/schemas/UsageMonthDto"
+          }
+        }
+      },
       "CreateApprovalFlowDto": {
         "required": ["key", "name", "steps"],
         "type": "object",
@@ -13016,6 +13152,100 @@
           }
         }
       },
+      "UsageDayDto": {
+        "required": [
+          "date",
+          "requests",
+          "units",
+          "succeeded",
+          "clientErrors",
+          "rateLimited",
+          "serverErrors",
+          "averageDurationMs",
+          "maxDurationMs"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "units": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clientErrors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rateLimited": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "serverErrors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageDurationMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxDurationMs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UsageMonthDto": {
+        "required": ["monthStart", "units", "monthlyQuota", "percentUsed"],
+        "type": "object",
+        "properties": {
+          "monthStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "units": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "monthlyQuota": {
+            "type": ["null", "integer"],
+            "format": "int64"
+          },
+          "percentUsed": {
+            "type": ["null", "number"],
+            "format": "double"
+          }
+        }
+      },
+      "UsageRouteDto": {
+        "required": ["httpMethod", "routeTemplate", "requests", "averageDurationMs"],
+        "type": "object",
+        "properties": {
+          "httpMethod": {
+            "type": "string"
+          },
+          "routeTemplate": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageDurationMs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "UserDto": {
         "required": [
           "id",
@@ -13186,6 +13416,9 @@
     },
     {
       "name": "DevGateReference"
+    },
+    {
+      "name": "ClientUsage"
     },
     {
       "name": "ApprovalFlowRules"

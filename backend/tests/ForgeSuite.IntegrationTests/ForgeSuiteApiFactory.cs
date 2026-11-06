@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
+using ForgeSuite.Modules.DevGate;
 using ForgeSuite.Modules.DevGate.Application;
 using ForgeSuite.Modules.DevGate.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
@@ -80,6 +81,9 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
         builder.UseSetting($"{StockPilotModule.IdempotencyPurgeSection}:Enabled", "false");
         builder.UseSetting($"{IncidentHubModule.SlaEscalationSection}:Enabled", "false"); // EscalationTests runs it explicitly
         builder.UseSetting($"{DevGateOptions.Section}:KeyPepper", TestPepper); // Testing isn't Development: no fallback pepper
+        // API usage (P4-3) stays buffered: tests flush it with IUsageRecorder.FlushAsync; UsageTests runs the writer and the purge itself.
+        builder.UseSetting($"{UsageWriterOptions.Section}:Enabled", "false");
+        builder.UseSetting($"{DevGateModule.UsagePurgeSection}:Enabled", "false");
         foreach (var (key, value) in Tokens.ApiSettings)
             builder.UseSetting(key, value);
     }

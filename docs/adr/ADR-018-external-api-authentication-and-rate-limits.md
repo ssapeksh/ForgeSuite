@@ -79,6 +79,27 @@ P4-1 issued keys; nothing accepted them yet. External applications now need endp
 - External DTOs are their own types, versioned by the `/external/v1` path. Stock balances use business keys (SKU, warehouse code) and show **available** only, for active products in active warehouses (decision 9a).
 - [ExternalApi] sets the ApiExplorer group name `external`: those endpoints are listed only in `/openapi/external.json` (with the `ApiKey` security scheme and the 400/401/403/429 answers), never in the web app's `v1` document or its committed snapshot (decision 7a).
 
+### Usage (amendment 2026-11-06, P4-3, decisions 1a–9a)
+
+- **Captured** by a middleware placed before `UseAuthentication`, so it wraps authentication, authorization and the rate limiter and sees 403 and 429 answers too.
+  - It records only calls with an **accepted key**. A 401 or a key in the URL (400) has no caller, and recording 401s by key id would let anyone who knows a key id inflate that client's usage.
+  - Each row holds the client, the credential, the method, the **route template** (never the raw URL or query string), the status, the duration and the units.
+- **Units:** 1 for every served call whatever its status; **0 for a 429**. Reports show the 429s separately.
+- **Written in batches** (decision 2a), off the request path:
+  - a bounded in-memory channel (10,000 per instance) feeds a background writer;
+  - each batch is 500 records, or whatever arrived within 2 s of the first one;
+  - a full buffer **drops and counts** the record instead of waiting, and a batch that fails twice is dropped and counted too;
+  - shutdown writes what is in hand, with a 5 s budget.
+
+  Usage is **telemetry, not billing**: a crash can lose the last seconds.
+- **Reports**, grouped in SQL over the raw rows (no rollup yet), by UTC day with zero days filled in:
+  - admins: `GET /api/clients/{id}/usage` (default 30 days, at most 90; plus the top routes and the month against the quota);
+  - a client: `GET /external/v1/usage` with the `usage.read` scope.
+
+  The quota month is the calendar month in **UTC**. Going over the quota is reported (with a percentage), not refused.
+- **Retention:** a periodic job (ADR-016) deletes rows older than `DevGate:UsageRetentionDays` (90), hourly, in batches of 5,000.
+- **Found while building it (ISSUE-069):** a call refused by **authorization** (403 `scope.missing`) never reaches the rate limiter, so those refusals aren't limited. Like bad keys (decision 6a), each costs one key lookup; it is accepted for now.
+
 ## Consequences
 
 - A new endpoint is gated whichever way it's marked, and can't carry both gates or neither (a test fails).
