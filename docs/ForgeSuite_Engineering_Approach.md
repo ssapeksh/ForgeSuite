@@ -206,7 +206,7 @@ Infrastructure ──┼──► Application ──► Domain
 | **No secrets in the repository** | `.gitignore` covers `.env*`, `secrets.json`; LocalDB uses Windows auth | ✅ Followed |
 | **Least-privilege CORS** | Allow-list from config; empty outside Development | ✅ Followed |
 | **HTTPS** | `UseHttpsRedirection`; HSTS not configured | ⚠️ Partial |
-| **API key hashing (HMAC-SHA256 + pepper)** | ADR-006 | 🗓️ Planned |
+| **API key hashing (HMAC-SHA256 + pepper)** | ADR-006 | ✅ Built (Phase 4 · P4-1) |
 | **Dependabot / CodeQL** | Not configured | ❌ Missing |
 
 ### 4.5 Testing

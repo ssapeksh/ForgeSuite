@@ -60,6 +60,7 @@ dotnet ef database update --context CoreDbContext --project src/Modules/Core --s
 dotnet ef database update --context FlowForgeDbContext --project src/Modules/FlowForge --startup-project src/ForgeSuite.Api
 dotnet ef database update --context StockPilotDbContext --project src/Modules/StockPilot --startup-project src/ForgeSuite.Api
 dotnet ef database update --context IncidentHubDbContext --project src/Modules/IncidentHub --startup-project src/ForgeSuite.Api
+dotnet ef database update --context DevGateDbContext --project src/Modules/DevGate --startup-project src/ForgeSuite.Api
 
 dotnet run --project src/ForgeSuite.Api
 ```
@@ -295,6 +296,33 @@ Anything else is `409 incident.invalid_transition`. Comments: `POST /api/inciden
 **SLA queues and escalation** (P3-2, ADR-017 §7): `GET /api/incidents/sla/overdue` and `/sla/approaching?withinMinutes=60`. A background job (every minute; `IncidentHub:SlaEscalation:Enabled=false` to switch it off; **it writes to your database in Development**) records escalation stages at 80 % (Warning), 100 % (Breached) and 150 % (Critical) of each SLA target, up the assignee's reporting chain: stage 1 the assignee's position, then one and two filled positions above (Heidi → Ivan → Carol). Each stage is recorded once (unique index), even with several API instances. Whoever holds a position an incident was escalated to can see it: `GET /api/incidents/escalated-to-me`. `GET /api/incidents/{id}/escalations` lists the records; support can escalate by hand: `POST /api/incidents/{id}/escalate` `{ reason }`.
 
 **Demo support team:** `heidi` (Support Engineer) and `ivan` (Support Lead), both with the `SupportAgent` role, in department IT-SUP. On a Keycloak volume that predates them, add them with the same two `kcadm.sh` commands as `grace` (Inventory catalog, above); then start the API once with `Seed:DemoOrganization=true` for their positions.
+
+## API clients and keys (DevGate, Phase 4, [ADR-006](../docs/adr/ADR-006-api-key-format-and-storage.md))
+
+For external applications, not people (people sign in with Keycloak). **Admins only.**
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/clients` | Register a client `{ name, description, ownerUserId, contactEmail, planId? }` (default plan Free) |
+| `GET /api/clients`, `GET /api/clients/{id}` | List / read (scopes, plan, owner name, ETag) |
+| `PUT /api/clients/{id}` | Edit (If-Match) · `POST …/deactivate`, `…/reactivate` |
+| `PUT /api/clients/{id}/scopes` | Exactly these scopes `{ scopes: ["stock.read", …] }` (If-Match) |
+| `PUT /api/clients/{id}/plan` | Change plan `{ planId }` (If-Match): the old one ends now |
+| `POST /api/clients/{id}/keys` | **Issue a key: the response is the only time it is shown** (`Cache-Control: no-store`). `{ expiresAtUtc? }` (default 365 days, at most 730) |
+| `GET /api/clients/{id}/keys` | Keys by id and hint (`fsk_7GqK2mXv9TbA_…wxyz`) with status Active / Retiring / Expired / Revoked |
+| `POST /api/clients/{id}/keys/{keyId}/revoke` | Stop a key now `{ reason? }` |
+| `POST /api/clients/{id}/keys/{keyId}/rotate` | New key; the old one keeps working `graceHours` (default 24, at most 168) |
+| `GET /api/clients/{id}/audit` | Every admin action on the client and its keys, with actor and correlation id |
+| `GET /api/scopes`, `GET /api/plans` | The scope catalogue; plans with their rate limits |
+
+Keys are stored as HMAC-SHA256 with a **pepper**, `DevGate:KeyPepper` (at least 32 characters). Outside Development the API won't start without one. In Development a development-only pepper is used and the API logs a warning; set your own once (keys issued before the change stop working):
+
+```powershell
+cd backend/src/ForgeSuite.Api
+dotnet user-secrets set "DevGate:KeyPepper" "<a long random string, at least 32 characters>"
+```
+
+Using keys (`X-Api-Key` header), scopes and rate limits arrive in P4-2.
 
 ## Tests
 

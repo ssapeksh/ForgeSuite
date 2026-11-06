@@ -8,6 +8,7 @@
 | [004](ADR-004-optimistic-concurrency.md) | Optimistic concurrency: RowVersion, ETag, If-Match (412/428/409) | Accepted; `AppUser` uses a status counter instead (ADR-012) |
 | [005](ADR-005-idempotency-key.md) | Idempotency-Key for stock commands: key and command in one transaction, replay, 422 on reuse | Accepted |
 | 006 | API key format and hashing | Planned (Phase 4) |
+| [006](ADR-006-api-key-format-and-storage.md) | API keys: `fsk_{keyId}_{secret}`, HMAC-SHA256 with a pepper, shown once, revoke and rotate with grace, admin audit | Accepted |
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
 | 008 | Cross-module approval → reservation scenario | Planned (Phase 5) |
 | [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted, amended 2026-10-31 (re-parenting serialised, ISSUE-024) and 2026-11-03 (two directory read methods, ADR-017) |

@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using ForgeSuite.Modules.Core.Domain;
 using ForgeSuite.Modules.Core.Infrastructure.Persistence;
+using ForgeSuite.Modules.DevGate.Application;
+using ForgeSuite.Modules.DevGate.Infrastructure.Persistence;
 using ForgeSuite.Modules.FlowForge.Infrastructure.Persistence;
 using ForgeSuite.Modules.IncidentHub;
 using ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence;
@@ -30,6 +32,9 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
     }.ConnectionString;
 
     public TestTokens Tokens { get; } = new();
+
+    /// <summary>DevGate's key pepper in the test host (ADR-006); tests use it to check stored hashes.</summary>
+    public const string TestPepper = "integration-tests-only-pepper-0123456789abcdef";
 
     /// <summary>
     /// A client for an approved user: carries a valid token for <paramref name="subject"/>, and their account exists
@@ -74,6 +79,7 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
         builder.UseSetting($"{StockPilotModule.ReservationExpirySection}:Enabled", "false");
         builder.UseSetting($"{StockPilotModule.IdempotencyPurgeSection}:Enabled", "false");
         builder.UseSetting($"{IncidentHubModule.SlaEscalationSection}:Enabled", "false"); // EscalationTests runs it explicitly
+        builder.UseSetting($"{DevGateOptions.Section}:KeyPepper", TestPepper); // Testing isn't Development: no fallback pepper
         foreach (var (key, value) in Tokens.ApiSettings)
             builder.UseSetting(key, value);
     }
@@ -85,6 +91,7 @@ public sealed class ForgeSuiteApiFactory : WebApplicationFactory<Program>, IAsyn
         await scope.ServiceProvider.GetRequiredService<FlowForgeDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<StockPilotDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<IncidentHubDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<DevGateDbContext>().Database.MigrateAsync();
     }
 
     async Task IAsyncLifetime.DisposeAsync()
