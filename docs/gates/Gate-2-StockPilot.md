@@ -2,7 +2,7 @@
 
 > **Question:** no oversell proven, every change audited? ([Implementation Plan](../ForgeSuite_Implementation_Plan.md), Phase 2)
 > **Reviewed:** 2026-11-03, on `main` at `85f48cf` (P2-0 … P2-6b), then closed on `feature/gate-2-closeout`.
-> **Verdict:** **passed**, once CI is green on the close-out commit (the last open checklist item below).
+> **Verdict:** **passed** (2026-11-06): CI green on `a7473c6`, which contains the close-out commit `0e5d350` and everything after it.
 
 ## 1. What Phase 2 had to deliver
 
@@ -61,7 +61,7 @@ Rows created before the audit columns existed show `00000000-0000-0000-0000-0000
 | Authorization enforced on the server | ✅ | Active-user gate on everything; `InventoryOperator` for stock commands; `InventoryOperator`/`Admin` for catalog changes and history |
 | Logs structured, no secrets | ✅ | Message templates only; nothing logs bodies, tokens or keys |
 | OpenAPI and README updated | ✅ | **Gap found, closed:** 401 was documented on 1 of 73 operations, 403 on 9. An operation transformer (`AuthResponsesDocumentation`) now adds them everywhere they apply; test `OpenApiDocumentTests.ProtectedOperations_DescribeUnauthorizedAndForbidden` |
-| CI is green | ⏳ | Locally: backend build 0 warnings, all tests pass; frontend audit, format, lint, typecheck, contract, tests and build pass. Confirm the GitHub Actions run of the close-out commit |
+| CI is green | ✅ | GitHub Actions green on `a7473c6` (2026-11-06; both jobs), which includes the close-out commit. The frontend job had been red since U4 (ISSUE-040), fixed in `ef19fe8` |
 
 ## 5. Accepted limitations (carried forward)
 
