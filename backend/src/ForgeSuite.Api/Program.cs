@@ -104,6 +104,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+app.UseExternalApiUsage(); // wraps authentication, authorization and the rate limiter: sees 403 and 429 too (P4-3)
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter(); // after authorization: external limits count per client, so the key must be known (ADR-018)

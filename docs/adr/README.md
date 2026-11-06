@@ -19,6 +19,6 @@
 | [015](ADR-015-inventory-ledger-guarded-updates.md) | Inventory ledger and concurrency: guarded atomic updates, append-only movements | Accepted, amended 2026-11-01 (lock order for transfers, P2-4; guarded reservation status, P2-5) |
 | [016](ADR-016-background-jobs-in-process.md) | Background jobs inside the API process: periodic-job host, guarded writes instead of leader election | Accepted |
 | [017](ADR-017-incident-lifecycle-and-sla.md) | Incident lifecycle, SLA semantics (24/7 snapshot, response = first assignment, reopen), support team from the organisation, visibility; lifecycle commands (P3-1b) | Accepted, extended 2026-11-04 (§6 lifecycle commands, §7 SLA queues and escalation, §8 names in responses) |
-| [018](ADR-018-external-api-authentication-and-rate-limits.md) | External API: `ApiKey` scheme beside JWT, one gate per endpoint, one 401 for every refused key, scopes (403), per-client rate limits (429 + Retry-After, per instance), its own OpenAPI document | Accepted |
+| [018](ADR-018-external-api-authentication-and-rate-limits.md) | External API: `ApiKey` scheme beside JWT, one gate per endpoint, one 401 for every refused key, scopes (403), per-client rate limits (429 + Retry-After, per instance), its own OpenAPI document | Accepted, amended 2026-11-06 (§Usage: buffered recording, reports, 90-day retention, P4-3) |
 
 Template: Context → Decision → Consequences → Alternatives considered.

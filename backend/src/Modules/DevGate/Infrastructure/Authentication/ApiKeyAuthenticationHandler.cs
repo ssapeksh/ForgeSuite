@@ -54,7 +54,7 @@ internal sealed class ApiKeyAuthenticationHandler(
         var (credential, clientName, _, scopes, planCode, rateLimit) = found!;
         await TouchAsync(credential, now, Context.RequestAborted);
 
-        Context.Features.Set(new ExternalCaller(credential.ApiClientId, clientName, credential.KeyId, credential.Hint,
+        Context.Features.Set(new ExternalCaller(credential.ApiClientId, clientName, credential.Id, credential.KeyId, credential.Hint,
             credential.ExpiresAtUtc, scopes, planCode!, rateLimit!));
         Claim[] claims =
         [

@@ -21,6 +21,9 @@ public sealed class DevGateOptions
     public int DefaultRotationGraceHours { get; set; } = 24;
     public int MaxRotationGraceHours { get; set; } = 168;
 
+    /// <summary>How long API usage records are kept before the purge job deletes them (P4-3 decision 7a).</summary>
+    public int UsageRetentionDays { get; set; } = 90;
+
     public string Pepper => KeyPepper ?? throw new InvalidOperationException("DevGate:KeyPepper is not configured.");
 
     public bool HasValidPepper => KeyPepper is { Length: >= ApiKeyFormat.MinPepperLength };

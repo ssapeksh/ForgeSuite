@@ -314,6 +314,60 @@ namespace ForgeSuite.Modules.DevGate.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.DevGate.Domain.ApiUsageRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ApiClientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ApiCredentialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HttpMethod")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RouteTemplate")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiCredentialId");
+
+                    b.HasIndex("OccurredAtUtc");
+
+                    b.HasIndex("ApiClientId", "OccurredAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("ApiUsageRecords", "devgate", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApiUsageRecords_Counts", "[DurationMs] >= 0 AND [Units] >= 0");
+
+                            t.HasCheckConstraint("CK_ApiUsageRecords_StatusCode", "[StatusCode] BETWEEN 100 AND 599");
+                        });
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.DevGate.Domain.RateLimitPolicy", b =>
                 {
                     b.Property<int>("Id")
@@ -493,6 +547,20 @@ namespace ForgeSuite.Modules.DevGate.Infrastructure.Persistence.Migrations
                     b.HasOne("ForgeSuite.Modules.DevGate.Domain.ApiCredential", null)
                         .WithMany()
                         .HasForeignKey("ReplacedByCredentialId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ForgeSuite.Modules.DevGate.Domain.ApiUsageRecord", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.DevGate.Domain.ApiClient", null)
+                        .WithMany()
+                        .HasForeignKey("ApiClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForgeSuite.Modules.DevGate.Domain.ApiCredential", null)
+                        .WithMany()
+                        .HasForeignKey("ApiCredentialId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

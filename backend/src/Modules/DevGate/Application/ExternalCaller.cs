@@ -12,6 +12,7 @@ public sealed record RateLimitSpec(int PolicyId, RateLimitAlgorithm Algorithm, i
 public sealed record ExternalCaller(
     Guid ClientId,
     string ClientName,
+    Guid CredentialId,
     string KeyId,
     string KeyHint,
     DateTimeOffset? KeyExpiresAtUtc,

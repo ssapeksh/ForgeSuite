@@ -15,6 +15,7 @@ public sealed class DevGateDbContext(DbContextOptions<DevGateDbContext> options)
     public DbSet<ApiClientSubscription> ApiClientSubscriptions => Set<ApiClientSubscription>();
     public DbSet<ApiCredential> ApiCredentials => Set<ApiCredential>();
     public DbSet<AdminAuditRecord> AdminAuditRecords => Set<AdminAuditRecord>();
+    public DbSet<ApiUsageRecord> ApiUsageRecords => Set<ApiUsageRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

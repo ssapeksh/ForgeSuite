@@ -62,3 +62,26 @@ public sealed record ExternalRateLimitDto(RateLimitAlgorithm Algorithm, int Perm
 public sealed record ExternalWhoAmIDto(
     Guid ClientId, string ClientName, string Key, DateTimeOffset? KeyExpiresAtUtc, IReadOnlyList<string> Scopes, string Plan,
     ExternalRateLimitDto RateLimit);
+
+// ---------- usage (P4-3): for admins (any client) and for a client itself (usage.read) ----------
+
+/// <summary>
+/// One UTC day of a client's calls. Succeeded: status below 400. ClientErrors: 4xx except 429. RateLimited: 429 (counts
+/// 0 units). Days without calls are listed with zeros.
+/// </summary>
+public sealed record UsageDayDto(
+    DateOnly Date, int Requests, int Units, int Succeeded, int ClientErrors, int RateLimited, int ServerErrors, int AverageDurationMs,
+    int MaxDurationMs);
+
+public sealed record UsageRouteDto(string HttpMethod, string RouteTemplate, int Requests, int AverageDurationMs);
+
+/// <summary>The quota period so far: the calendar month in UTC. Over the quota is reported, not refused (Phase 4 decision 9a).</summary>
+public sealed record UsageMonthDto(DateOnly MonthStart, long Units, long? MonthlyQuota, decimal? PercentUsed);
+
+/// <summary>An admin's view of one client's usage between FromUtc (inclusive) and ToUtc (exclusive), at most 90 days.</summary>
+public sealed record ClientUsageDto(
+    Guid ClientId, string Plan, DateTimeOffset FromUtc, DateTimeOffset ToUtc, IReadOnlyList<UsageDayDto> Days, IReadOnlyList<UsageRouteDto> TopRoutes,
+    UsageMonthDto MonthToDate);
+
+/// <summary>What a key's holder sees about its own client: this month against the quota, and the last 30 days.</summary>
+public sealed record ExternalUsageDto(string Plan, UsageMonthDto MonthToDate, IReadOnlyList<UsageDayDto> Days);
