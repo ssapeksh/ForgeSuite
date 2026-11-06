@@ -1,7 +1,14 @@
+using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.DevGate.Application;
 using ForgeSuite.Modules.DevGate.Domain;
+using ForgeSuite.Modules.DevGate.Infrastructure.Authentication;
 using ForgeSuite.Modules.DevGate.Infrastructure.Persistence;
+using ForgeSuite.Modules.DevGate.Infrastructure.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -11,7 +18,8 @@ namespace ForgeSuite.Modules.DevGate;
 
 /// <summary>
 /// Registers DevGate (Phase 4, ADR-006) with the host. Owns the devgate schema: scopes, rate-limit policies and plans
-/// (seeded), API clients, their keys and the admin audit trail (P4-1).
+/// (seeded), API clients, their keys and the admin audit trail (P4-1); authenticates and rate-limits the external API
+/// (P4-2, ADR-018). The host must map controllers with ApplyAccessGates and call UseRateLimiter after UseAuthorization.
 /// </summary>
 public static class DevGateModule
 {
@@ -45,6 +53,17 @@ public static class DevGateModule
         services.AddScoped<AuditTrail>();
         services.AddScoped<ClientAdministration>();
         services.AddScoped<KeyAdministration>();
+
+        // P4-2 (ADR-018): the API-key scheme beside JWT bearer (not the default: only external endpoints' policy names
+        // it), the scope check, and the per-client rate limits external endpoints are mapped with.
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ExternalApi.Scheme, displayName: "API key", configureOptions: null);
+        services.AddSingleton<IAuthorizationHandler, ScopeHandler>();
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy<ClientLimitKey, ClientRateLimitPolicy>(ExternalApi.RateLimitPolicy);
+        });
         return mvc;
     }
 

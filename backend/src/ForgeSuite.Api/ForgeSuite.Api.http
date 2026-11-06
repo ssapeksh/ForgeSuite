@@ -691,5 +691,33 @@ Content-Type: application/json
 GET {{host}}/api/clients/{{apiClient.response.body.$.id}}/audit
 Authorization: Bearer {{adminToken}}
 
-### OpenAPI document (Development only, anonymous)
+### ---------- The external API (P4-2, ADR-018): an application calls with its key, no person signs in ----------
+### Uses the key from step 79 (still accepted during step 81's grace period). Every call counts against the client's
+### rate limit (Free: 60 per minute); over it: 429 with Retry-After.
+
+### 83. Who am I? The client, the key's id and hint, its scopes, plan and rate limit (needs no scope)
+GET {{host}}/external/v1/whoami
+X-Api-Key: {{apiKey.response.body.$.apiKey}}
+
+### 84. Available stock (needs stock.read, granted in step 78); filter by sku and/or warehouse code
+GET {{host}}/external/v1/stock/balances?warehouse=WH-PUN&page=1&pageSize=10
+X-Api-Key: {{apiKey.response.body.$.apiKey}}
+
+### 85. A wrong or revoked key: 401 api_key.invalid, the same answer whatever the reason (the API log says why)
+GET {{host}}/external/v1/whoami
+X-Api-Key: fsk_AAAAAAAAAAAA_this-is-not-a-real-secret-0123456789abcdefghi
+
+### 86. A key in the URL: 400 api_key.in_query. A made-up key here, because the request line is logged: a real key
+### sent like this must be rotated.
+GET {{host}}/external/v1/whoami?api_key=fsk_AAAAAAAAAAAA_this-is-not-a-real-secret-0123456789abcdefghi
+X-Api-Key: {{apiKey.response.body.$.apiKey}}
+
+### 87. A person's token doesn't open the external API: 401 (and a key doesn't open /api)
+GET {{host}}/external/v1/whoami
+Authorization: Bearer {{adminToken}}
+
+### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
+
+###
+GET {{host}}/openapi/external.json

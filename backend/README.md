@@ -322,7 +322,22 @@ cd backend/src/ForgeSuite.Api
 dotnet user-secrets set "DevGate:KeyPepper" "<a long random string, at least 32 characters>"
 ```
 
-Using keys (`X-Api-Key` header), scopes and rate limits arrive in P4-2.
+## The external API (DevGate, P4-2, [ADR-018](../docs/adr/ADR-018-external-api-authentication-and-rate-limits.md))
+
+Applications call `/external/v1/…` with their key in the **`X-Api-Key` header** (never in the URL: `400 api_key.in_query`). A person's token doesn't open these endpoints, and a key doesn't open `/api`. Steps 83–87 in `ForgeSuite.Api.http`.
+
+| Endpoint | Scope | Returns |
+|---|---|---|
+| `GET /external/v1/whoami` | none | The client, the key's id and hint, its scopes, plan and rate limit |
+| `GET /external/v1/stock/balances?sku=&warehouse=&page=&pageSize=` | `stock.read` | Available stock by SKU and warehouse code; active products in active warehouses |
+
+| Answer | When |
+|---|---|
+| `401 api_key.invalid` + `WWW-Authenticate: ApiKey` | No key, or one that is malformed, unknown, wrong, revoked, expired (a rotated key after its grace period) or whose client is deactivated. Always the same answer; the API log says which (`API key refused: Revoked (key id …)`), never the secret |
+| `403 scope.missing` + `requiredScopes` | The client lacks the endpoint's scope |
+| `429 rate_limit.exceeded` + `Retry-After` (seconds) | Over the client's plan: Free 60/min (fixed window), Standard 600/min (sliding, 10 s segments), Enterprise 3000/min (token bucket, 50/s). All of a client's keys share one counter |
+
+Each key is looked up on every call, so a revoke, a deactivation or a scope change applies to the next request. Counters are kept in memory **per API instance** and reset on restart. `lastUsedAtUtc` is updated at most once a minute per key. The document for partners: `/openapi/external.json` (Development).
 
 ## Tests
 

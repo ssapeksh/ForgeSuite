@@ -99,6 +99,38 @@ public sealed class OpenApiDocumentTests(ForgeSuiteApiFactory factory)
             + @"S:\Project\ForgeSuite\frontend run `npm run gen:api`, and commit openapi.json and src/api/schema.d.ts with the change.");
     }
 
+    /// <summary>
+    /// ADR-018 (decision 7a): partners get their own document with the X-Api-Key scheme and the 401/403/429 answers;
+    /// the web app's document never lists an external endpoint.
+    /// </summary>
+    [Fact]
+    public async Task TheExternalApi_HasItsOwnDocument_AndIsNotInTheWebAppsOne()
+    {
+        using var v1 = await GetDocumentAsync();
+        Assert.DoesNotContain(v1.RootElement.GetProperty("paths").EnumerateObject(), p => p.Name.StartsWith("/external", StringComparison.Ordinal));
+
+        var response = await _client.GetAsync("/openapi/external.json");
+        response.EnsureSuccessStatusCode();
+        using var external = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = external.RootElement;
+
+        var scheme = root.GetProperty("components").GetProperty("securitySchemes").GetProperty("ApiKey");
+        Assert.Equal(("apiKey", "header", "X-Api-Key"),
+            (scheme.GetProperty("type").GetString(), scheme.GetProperty("in").GetString(), scheme.GetProperty("name").GetString()));
+        Assert.True(root.GetProperty("security")[0].TryGetProperty("ApiKey", out _));
+
+        var paths = root.GetProperty("paths");
+        Assert.Equal(["/external/v1/stock/balances", "/external/v1/whoami"], paths.EnumerateObject().Select(p => p.Name).Order());
+        foreach (var path in paths.EnumerateObject())
+        {
+            var responses = path.Value.GetProperty("get").GetProperty("responses");
+            Assert.True(responses.TryGetProperty("401", out _) && responses.TryGetProperty("429", out _), path.Name);
+        }
+
+        Assert.True(paths.GetProperty("/external/v1/stock/balances").GetProperty("get").GetProperty("responses").TryGetProperty("403", out _));
+        Assert.False(paths.GetProperty("/external/v1/whoami").GetProperty("get").GetProperty("responses").TryGetProperty("403", out _));
+    }
+
     private static string SnapshotPath()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

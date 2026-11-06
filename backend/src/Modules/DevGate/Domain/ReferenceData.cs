@@ -1,3 +1,5 @@
+using ForgeSuite.BuildingBlocks.Identity;
+
 namespace ForgeSuite.Modules.DevGate.Domain;
 
 // Reference data (DB design M13–M15): seeded with fixed ids in the migration, read-only through the API for now.
@@ -5,11 +7,12 @@ namespace ForgeSuite.Modules.DevGate.Domain;
 /// <summary>A permission an external client can be granted, e.g. <c>stock.read</c>.</summary>
 public sealed class ApiScope
 {
-    public const string StockRead = "stock.read";
-    public const string StockReserve = "stock.reserve";
-    public const string RequestsRead = "requests.read";
-    public const string IncidentsCreate = "incidents.create";
-    public const string UsageRead = "usage.read";
+    // The names live in BuildingBlocks so endpoints in other modules can ask for them ([RequireScope], ADR-018).
+    public const string StockRead = ExternalScopes.StockRead;
+    public const string StockReserve = ExternalScopes.StockReserve;
+    public const string RequestsRead = ExternalScopes.RequestsRead;
+    public const string IncidentsCreate = ExternalScopes.IncidentsCreate;
+    public const string UsageRead = ExternalScopes.UsageRead;
 
     private ApiScope()
     {

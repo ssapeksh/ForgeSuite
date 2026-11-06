@@ -236,7 +236,8 @@ public sealed partial class ClientsAndKeysTests(ForgeSuiteApiFactory factory) : 
         var plans = await _admin.GetFromJsonAsync<List<SubscriptionPlanDto>>("/api/plans", Json);
 
         Assert.Equal(["incidents.create", "requests.read", "stock.read", "stock.reserve", "usage.read"], scopes!.Select(s => s.Name));
-        Assert.Equal([("FREE", 60), ("STANDARD", 600), ("ENTERPRISE", 3000)], plans!.Select(p => (p.Code, p.PermitLimit)));
+        // Ids from 900 are test-only rows (ExternalApiTests adds a 3-per-hour plan to reach a limit without waiting).
+        Assert.Equal([("FREE", 60), ("STANDARD", 600), ("ENTERPRISE", 3000)], plans!.Where(p => p.Id < 900).Select(p => (p.Code, p.PermitLimit)));
     }
 
     // ---------- helpers ----------

@@ -7,8 +7,7 @@
 | [003](ADR-003-schema-per-module.md) | One DbContext and SQL schema per module | Accepted |
 | [004](ADR-004-optimistic-concurrency.md) | Optimistic concurrency: RowVersion, ETag, If-Match (412/428/409) | Accepted; `AppUser` uses a status counter instead (ADR-012) |
 | [005](ADR-005-idempotency-key.md) | Idempotency-Key for stock commands: key and command in one transaction, replay, 422 on reuse | Accepted |
-| 006 | API key format and hashing | Planned (Phase 4) |
-| [006](ADR-006-api-key-format-and-storage.md) | API keys: `fsk_{keyId}_{secret}`, HMAC-SHA256 with a pepper, shown once, revoke and rotate with grace, admin audit | Accepted |
+| [006](ADR-006-api-key-format-and-storage.md) | API keys: `fsk_{keyId}_{secret}`, HMAC-SHA256 with a pepper, shown once, revoke and rotate with grace, admin audit | Accepted; using keys: ADR-018 |
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
 | 008 | Cross-module approval → reservation scenario | Planned (Phase 5) |
 | [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted, amended 2026-10-31 (re-parenting serialised, ISSUE-024) and 2026-11-03 (two directory read methods, ADR-017) |
@@ -20,5 +19,6 @@
 | [015](ADR-015-inventory-ledger-guarded-updates.md) | Inventory ledger and concurrency: guarded atomic updates, append-only movements | Accepted, amended 2026-11-01 (lock order for transfers, P2-4; guarded reservation status, P2-5) |
 | [016](ADR-016-background-jobs-in-process.md) | Background jobs inside the API process: periodic-job host, guarded writes instead of leader election | Accepted |
 | [017](ADR-017-incident-lifecycle-and-sla.md) | Incident lifecycle, SLA semantics (24/7 snapshot, response = first assignment, reopen), support team from the organisation, visibility; lifecycle commands (P3-1b) | Accepted, extended 2026-11-04 (§6 lifecycle commands, §7 SLA queues and escalation, §8 names in responses) |
+| [018](ADR-018-external-api-authentication-and-rate-limits.md) | External API: `ApiKey` scheme beside JWT, one gate per endpoint, one 401 for every refused key, scopes (403), per-client rate limits (429 + Retry-After, per instance), its own OpenAPI document | Accepted |
 
 Template: Context → Decision → Consequences → Alternatives considered.

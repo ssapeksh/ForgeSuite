@@ -332,7 +332,7 @@ gantt
 | Incident transitions and SLA semantics incomplete | Phase 3 | Transition table, I1-I2 |
 | Duplicate escalations across instances | Phase 3 | Unique DB index |
 | API key format and hashing | Phase 4 | ADR-006 |
-| Rate limiter is per-instance | Phase 4 | Documented limitation, Redis later |
+| Rate limiter is per-instance | Phase 4 | Documented limitation, Redis later (ADR-018, P4-2) |
 | No concrete integration scenario | Phase 5 | ADR-008, scenario in section 6 |
 | Gateway adds little to a monolith | Phase 7 | Optional, documented purpose |
 | Frontend stack unspecified | UI phase (U4), pulled forward | Vite, React + TS, MUI core, TanStack Query, React Hook Form + Zod, OpenAPI types (all free/open source) |
