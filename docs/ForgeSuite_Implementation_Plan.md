@@ -343,7 +343,7 @@ gantt
 
 ## 9. Quality Gate Checklist (applies at every gate)
 
-Gate reports: [Gate 2 · StockPilot](gates/Gate-2-StockPilot.md) (2026-11-03). Gates 0 and 1 weren't written up as reports; Phase 1's evidence is in its ADRs and slice commits.
+Gate reports: [Gate 2 · StockPilot](gates/Gate-2-StockPilot.md) (2026-11-03), [Gate 3 · All four modules](gates/Gate-3-All-Modules.md) (2026-11-10). Gates 0 and 1 weren't written up as reports; Gate 3 reviews FlowForge (Phase 1) formally.
 
 - [ ] Business rules documented and enforced in domain/application code
 - [ ] Validation returns consistent ProblemDetails
