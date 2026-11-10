@@ -5611,6 +5611,79 @@
         }
       }
     },
+    "/api/requests/{id}/lines": {
+      "get": {
+        "tags": ["Requests"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestLineDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestLineDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestLineDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/requests/awaiting-my-approval": {
       "get": {
         "tags": ["Requests"],
@@ -11366,6 +11439,12 @@
           "assignmentId": {
             "type": ["null", "integer"],
             "format": "int32"
+          },
+          "lines": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/RequestLineInputDto"
+            }
           }
         }
       },
@@ -12420,6 +12499,84 @@
           }
         }
       },
+      "RequestLineDto": {
+        "required": [
+          "lineNumber",
+          "productId",
+          "sku",
+          "productName",
+          "unitCode",
+          "productIsActive",
+          "warehouseId",
+          "warehouseCode",
+          "warehouseName",
+          "warehouseIsActive",
+          "quantity",
+          "reservationId"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": ["null", "string"]
+          },
+          "productName": {
+            "type": ["null", "string"]
+          },
+          "unitCode": {
+            "type": ["null", "string"]
+          },
+          "productIsActive": {
+            "type": ["null", "boolean"]
+          },
+          "warehouseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseCode": {
+            "type": ["null", "string"]
+          },
+          "warehouseName": {
+            "type": ["null", "string"]
+          },
+          "warehouseIsActive": {
+            "type": ["null", "boolean"]
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservationId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          }
+        }
+      },
+      "RequestLineInputDto": {
+        "required": ["productId", "warehouseId", "quantity"],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "warehouseId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": ["null", "number"],
+            "format": "double"
+          }
+        }
+      },
       "RequestPriority": {
         "enum": ["Low", "Normal", "High", "Urgent", null]
       },
@@ -13137,6 +13294,12 @@
                 "$ref": "#/components/schemas/RequestPriority"
               }
             ]
+          },
+          "lines": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/RequestLineInputDto"
+            }
           }
         }
       },

@@ -10,6 +10,7 @@ public sealed class BusinessRequest
 
     private readonly List<RequestApprovalStep> _approvalSteps = [];
     private readonly List<RequestHistoryEntry> _history = [];
+    private readonly List<RequestLine> _lines = [];
 
     private BusinessRequest()
     {
@@ -62,6 +63,9 @@ public sealed class BusinessRequest
 
     public IReadOnlyList<RequestApprovalStep> ApprovalSteps => _approvalSteps;
 
+    /// <summary>What a stock request needs (ADR-008); empty for other request types.</summary>
+    public IReadOnlyList<RequestLine> Lines => _lines;
+
     /// <summary>
     /// Entries this instance has added. The aggregate only ever appends, so commands don't load the stored timeline;
     /// the read side queries RequestHistory for the full story.
@@ -72,8 +76,7 @@ public sealed class BusinessRequest
 
     public void UpdateDraft(Guid editorId, string title, string description, RequestDetails details, TimeProvider clock)
     {
-        EnsureCreator(editorId, "edit");
-        EnsureStatus(RequestStatus.Draft, "request.not_draft", "Only draft requests can be edited.");
+        EnsureEditableBy(editorId);
 
         Title = title.Trim();
         Description = description.Trim();
@@ -82,11 +85,28 @@ public sealed class BusinessRequest
         Record(RequestAction.Updated, RequestStatus.Draft, editorId, UpdatedAtUtc);
     }
 
+    /// <summary>Only the creator, only a draft (403/409). Checked before the input, so those answers come before a 400.</summary>
+    public void EnsureEditableBy(Guid editorId)
+    {
+        EnsureCreator(editorId, "edit");
+        EnsureStatus(RequestStatus.Draft, "request.not_draft", "Only draft requests can be edited.");
+    }
+
     /// <summary>Checked before routing, so a stranger gets 403/409 rather than routing errors.</summary>
     public void EnsureSubmittableBy(Guid submitterId)
     {
         EnsureCreator(submitterId, "submit");
         EnsureStatus(RequestStatus.Draft, "request.not_draft", "Only draft requests can be submitted.");
+    }
+
+    /// <summary>
+    /// A request type that needs stock can't go to approval without saying what it needs: 409 request.lines_required.
+    /// Checked before routing, like <see cref="EnsureSubmittableBy"/>.
+    /// </summary>
+    public void EnsureLinesReady(bool requiresStock)
+    {
+        if (requiresStock && _lines.Count == 0)
+            throw new DomainRuleViolationException("request.lines_required", "A stock request needs at least one line before it can be submitted.");
     }
 
     /// <summary>Used at submit time when the request was created before the creator had an assignment.</summary>
@@ -191,9 +211,16 @@ public sealed class BusinessRequest
 
     private void Apply(RequestDetails details)
     {
+        var lines = details.Lines ?? [];
+        RequestLine.Validate(lines, details.RequiresStock);
+
         RequestTypeId = details.RequestTypeId;
         Amount = details.Amount;
         Priority = details.Priority;
+
+        // Replaced as a whole: the requester sends the full list each time (removed lines are deleted with the save).
+        _lines.Clear();
+        _lines.AddRange(lines.Select((line, i) => new RequestLine(i + 1, line)));
     }
 
     private void Apply(RaisedFrom? raisedFrom)

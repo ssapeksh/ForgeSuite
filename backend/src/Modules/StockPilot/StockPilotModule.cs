@@ -1,7 +1,9 @@
 using ForgeSuite.BuildingBlocks.BackgroundJobs;
 using ForgeSuite.BuildingBlocks.Idempotency;
 using ForgeSuite.BuildingBlocks.Persistence;
+using ForgeSuite.Contracts.Inventory;
 using ForgeSuite.Modules.StockPilot.Application;
+using ForgeSuite.Modules.StockPilot.Infrastructure.Catalog;
 using ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +42,8 @@ public static class StockPilotModule
         services.AddScoped<TransferStock>();
         services.AddScoped<ManageReservations>();
         services.AddScoped<DemoCatalogSeeder>();
+        // What other modules may read of the catalog (ADR-008): FlowForge checks request lines through it.
+        services.AddScoped<IInventoryCatalog, InventoryCatalog>();
 
         // Background jobs inside the API process (ADR-016). Both write: they expire due reservations and delete
         // idempotency keys past their retention. Switch either off with <section>:Enabled = false.

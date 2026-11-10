@@ -4256,6 +4256,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/requests/{id}/lines': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['RequestLineDto'][];
+            'application/json': components['schemas']['RequestLineDto'][];
+            'text/json': components['schemas']['RequestLineDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/requests/awaiting-my-approval': {
     parameters: {
       query?: never;
@@ -8465,6 +8529,7 @@ export interface components {
       priority?: null | components['schemas']['RequestPriority'];
       /** Format: int32 */
       assignmentId?: null | number;
+      lines?: null | components['schemas']['RequestLineInputDto'][];
     };
     CreateWarehouseDto: {
       code: string;
@@ -8854,6 +8919,33 @@ export interface components {
       /** Format: date-time */
       occurredAtUtc: string;
     };
+    RequestLineDto: {
+      /** Format: int32 */
+      lineNumber: number;
+      /** Format: uuid */
+      productId: string;
+      sku: null | string;
+      productName: null | string;
+      unitCode: null | string;
+      productIsActive: null | boolean;
+      /** Format: uuid */
+      warehouseId: string;
+      warehouseCode: null | string;
+      warehouseName: null | string;
+      warehouseIsActive: null | boolean;
+      /** Format: double */
+      quantity: number;
+      /** Format: uuid */
+      reservationId: null | string;
+    };
+    RequestLineInputDto: {
+      /** Format: uuid */
+      productId: null | string;
+      /** Format: uuid */
+      warehouseId: null | string;
+      /** Format: double */
+      quantity: null | number;
+    };
     /** @enum {unknown} */
     RequestPriority: 'Low' | 'Normal' | 'High' | 'Urgent' | null;
     RequestResponseDto: {
@@ -9111,6 +9203,7 @@ export interface components {
       /** Format: double */
       amount?: null | number;
       priority?: null | components['schemas']['RequestPriority'];
+      lines?: null | components['schemas']['RequestLineInputDto'][];
     };
     UpdateWarehouseDto: {
       name: string;

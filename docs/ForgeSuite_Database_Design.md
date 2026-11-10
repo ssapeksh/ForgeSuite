@@ -247,8 +247,9 @@ erDiagram
         rowversion RowVersion
     }
     RequestLine {
-        guid Id PK
+        int Id PK
         guid BusinessRequestId FK
+        int LineNumber
         guid ProductId "stockpilot.Product, no FK"
         guid WarehouseId "stockpilot.Warehouse, no FK"
         decimal Quantity
@@ -269,6 +270,8 @@ erDiagram
 ```
 
 **Decisions are per step** (since multi-step approval, ADR-010): `RequestApprovalSteps` holds who decided, when, and the comment. The earlier request-level `DecisionBy` / `DecisionAtUtc` / `DecisionComment` would duplicate that, so they were dropped from the design. `RequestHistory` is written by the request itself in the same transaction as each change (Slice D).
+
+**Built in Phase 5 · P5-1, decisions 2026-11-10 ([ADR-008](adr/ADR-008-cross-module-approval-reservation.md)):** `RequestLines` (migration `AddRequestLines`) as above, with an `int` identity key and a `LineNumber` (1, 2, 3… as listed). Unique `(BusinessRequestId, LineNumber)` and `(BusinessRequestId, ProductId, WarehouseId)`: one line per product and warehouse. `Quantity` is `decimal(18,3)` like StockPilot's, with `CK_RequestLines_Quantity` (> 0). Lines cascade with the request: a draft's lines are replaced as a whole. Only request types with `RequiresStock` (`STOCK`) may have them; product and warehouse are checked through StockPilot's `IInventoryCatalog` contract, not by a foreign key. `ReservationId` stays null until P5-2.
 
 ---
 

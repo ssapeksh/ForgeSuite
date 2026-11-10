@@ -3,6 +3,7 @@ using ForgeSuite.BuildingBlocks.Http;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.BuildingBlocks.Persistence;
+using ForgeSuite.Contracts.Inventory;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Application;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -46,7 +47,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         if (!RequestTextRules.Validate(dto.Title, dto.Description, ModelState))
             return ValidationProblem(ModelState);
 
-        var input = new RequestInput(dto.Title, dto.Description, dto.RequestTypeCode, dto.Amount, dto.Priority);
+        var input = new RequestInput(dto.Title, dto.Description, dto.RequestTypeCode, dto.Amount, dto.Priority, ToLines(dto.Lines));
         var request = await useCase.HandleAsync(new CreateRequestCommand(input, dto.AssignmentId), cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = request.Id }, await ReadAsync(request.Id, cancellationToken));
     }
@@ -67,7 +68,8 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         if (!RequestTextRules.Validate(dto.Title, dto.Description, ModelState))
             return ValidationProblem(ModelState);
 
-        await useCase.HandleAsync(id, new RequestInput(dto.Title, dto.Description, dto.RequestTypeCode, dto.Amount, dto.Priority),
+        await useCase.HandleAsync(id,
+            new RequestInput(dto.Title, dto.Description, dto.RequestTypeCode, dto.Amount, dto.Priority, ToLines(dto.Lines)),
             Request.RequiredIfMatch(), cancellationToken);
         return await ReadAsync(id, cancellationToken);
     }
@@ -153,6 +155,39 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     }
 
     /// <summary>
+    /// A stock request's lines in order, with the product and warehouse as StockPilot's catalog describes them now
+    /// (ADR-008). Same visibility as the request; other request types have none.
+    /// </summary>
+    [HttpGet("{id:guid}/lines")]
+    [ProducesResponseType(typeof(IReadOnlyList<RequestLineDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<RequestLineDto>>> Lines(
+        Guid id, [FromServices] IInventoryCatalog catalog, CancellationToken cancellationToken)
+    {
+        if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+
+        var lines = await dbContext.RequestLines.AsNoTracking()
+            .Where(x => x.BusinessRequestId == id)
+            .OrderBy(x => x.LineNumber)
+            .ToListAsync(cancellationToken);
+        if (lines.Count == 0)
+            return Array.Empty<RequestLineDto>();
+
+        var products = (await catalog.GetProductsAsync(lines.Select(x => x.ProductId).ToList(), cancellationToken)).ToDictionary(p => p.ProductId);
+        var warehouses = (await catalog.GetWarehousesAsync(lines.Select(x => x.WarehouseId).ToList(), cancellationToken)).ToDictionary(w => w.WarehouseId);
+        return lines.Select(x =>
+        {
+            var product = products.GetValueOrDefault(x.ProductId);
+            var warehouse = warehouses.GetValueOrDefault(x.WarehouseId);
+            return new RequestLineDto(x.LineNumber,
+                x.ProductId, product?.Sku, product?.Name, product?.UnitCode, product?.IsActive,
+                x.WarehouseId, warehouse?.Code, warehouse?.Name, warehouse?.IsActive,
+                x.Quantity, x.ReservationId);
+        }).ToList();
+    }
+
+    /// <summary>
     /// The requests you may see (ADR-013), newest first; <c>?createdByMe=true</c> for only your own ("My requests").
     /// The counts and pages only ever include visible requests.
     /// </summary>
@@ -203,6 +238,10 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
                 .ThenBy(x => x.Id))
             .ToPagedResultAsync(page, pageSize, cancellationToken);
     }
+
+    // [Required] has already refused missing values (400 with the field), so the nullable members are set here.
+    private static List<RequestLineInput> ToLines(IReadOnlyList<RequestLineInputDto>? lines) =>
+        lines?.Select(l => new RequestLineInput(l.ProductId!.Value, l.WarehouseId!.Value, l.Quantity!.Value)).ToList() ?? [];
 
     private ActionResult InvalidPaging()
     {

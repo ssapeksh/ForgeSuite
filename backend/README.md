@@ -75,8 +75,9 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser
 | `GET /health/live` | Process is up (no dependencies checked) |
 | `GET /health/ready` | Databases reachable (anonymous) |
 | `GET /openapi/v1.json` | OpenAPI document (Development only) |
-| `POST /api/requests` | Create a draft (`Requester` role). Optional: `requestTypeCode` (GENERAL, PURCHASE, STOCK, ACCESS), `amount`, `priority` (Low/Normal/High/Urgent), `assignmentId` (default: your primary) |
-| `PUT /api/requests/{id}` | Edit a draft (creator only). Needs `If-Match` |
+| `POST /api/requests` | Create a draft (`Requester` role). Optional: `requestTypeCode` (GENERAL, PURCHASE, STOCK, ACCESS), `amount`, `priority` (Low/Normal/High/Urgent), `assignmentId` (default: your primary), and for `STOCK` requests `lines: [{ productId, warehouseId, quantity }]` ([ADR-008](../docs/adr/ADR-008-cross-module-approval-reservation.md)) |
+| `PUT /api/requests/{id}` | Edit a draft (creator only). Needs `If-Match`. Replaces the draft as a whole, `lines` included |
+| `GET /api/requests/{id}/lines` | A stock request's lines, with the product (SKU, name, unit) and warehouse as the StockPilot catalog describes them now. Same visibility as the request |
 | `POST /api/requests/{id}/submit` | Submit: the first matching rule picks the approval flow (no match: the default, **one level up**); each step skips vacant positions and the creator. Same approver on two steps → one step |
 | `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator. Body `{ "comment": "…" }`: optional on approve, **required on reject** (`400 request.comment_required`) |
 | `GET /api/requests/{id}/history` | The request's timeline, oldest first: action, from/to status, step, actor, comment, details. Same visibility as the request |

@@ -33,6 +33,24 @@ public sealed record ApprovalStepDto(
     string? Note,
     string? Comment);
 
+/// <summary>
+/// One line of a stock request (GET /api/requests/{id}/lines), with what StockPilot's catalog says about it now. The
+/// catalog fields are null if the product or warehouse can't be found.
+/// </summary>
+public sealed record RequestLineDto(
+    int LineNumber,
+    Guid ProductId,
+    string? Sku,
+    string? ProductName,
+    string? UnitCode,
+    bool? ProductIsActive,
+    Guid WarehouseId,
+    string? WarehouseCode,
+    string? WarehouseName,
+    bool? WarehouseIsActive,
+    decimal Quantity,
+    Guid? ReservationId);
+
 /// <summary>One line of a request's timeline (GET /api/requests/{id}/history).</summary>
 public sealed record RequestHistoryEntryDto(
     RequestAction Action,
