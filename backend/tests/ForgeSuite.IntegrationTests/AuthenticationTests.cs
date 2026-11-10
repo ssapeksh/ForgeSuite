@@ -66,6 +66,23 @@ public sealed class AuthenticationTests(ForgeSuiteApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    // Gate 3: a refused token and a missing role carry no domain code, but they still answer in the same ProblemDetails
+    // shape as every other error (UseStatusCodePages fills the framework's empty body), so a client parses every 4xx alike.
+    [Fact]
+    public async Task NoToken_AndAMissingRole_StillAnswerWithProblemDetails()
+    {
+        var unauthorized = await factory.CreateClient().GetAsync("/api/requests");
+        var forbidden = await factory.CreateClientAs("erin", Roles.Approver).PostAsJsonAsync("/api/requests", ValidBody);
+
+        foreach (var (response, status) in new[] { (unauthorized, 401), (forbidden, 403) })
+        {
+            Assert.Equal(status, (int)response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(status, problem.RootElement.GetProperty("status").GetInt32());
+        }
+    }
+
     [Fact]
     public async Task Create_SetsCreatedByToTheCallersAppUserId()
     {

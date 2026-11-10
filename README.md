@@ -2,7 +2,7 @@
 
 An enterprise operations platform built with ASP.NET Core 10, EF Core, SQL Server, React, and TypeScript. It covers workflow approvals, inventory management, incident/SLA tracking, and external API access management. It starts as a modular monolith and has a planned path to microservices.
 
-> **Status:** Phase 1 (FlowForge) complete; UI phase in progress. Keycloak sign-in, account approval and request visibility are in the API, and the web app has its shell (Home, sign-in, Dashboard). StockPilot (Phase 2) has its catalog; IncidentHub and DevGate are placeholders.
+> **Status:** all four modules are built (Phases 1–4) and reviewed together at [Gate 3](docs/gates/Gate-3-All-Modules.md). Sign-in is through Keycloak with account approval by an administrator. The web app has inventory, incident and admin screens (registrations, API clients) and lists requests on the Dashboard; request forms and approvals in the browser come in Phase 6. Next: cross-module integration (Phase 5).
 
 ## Repository layout
 
@@ -20,9 +20,9 @@ ForgeSuite/
 |---|---|---|
 | **Core** | Users, departments (tree), positions (reporting lines) and assignments; the current user and organisation directory for other modules (ADR-001, ADR-009) | JWT authentication, user provisioning, org structure with admin endpoints and demo seeder |
 | **FlowForge** | Workflow and approval lifecycle | Requests with configurable, hierarchy-based approval flows, optimistic concurrency, history and object-level visibility |
-| **StockPilot** | Inventory, reservations, and stock movements | Catalog (products, warehouses, reference data); stock ledger: receipts, issues, adjustments, balances, low stock, oversell-proof (ADR-015). Idempotency, transfers and reservations next |
-| **IncidentHub** | Incidents, SLA tracking, and escalation | Placeholder |
-| **DevGate** | API keys, scopes, rate limits, and usage | Placeholder |
+| **StockPilot** | Inventory, reservations, and stock movements | Catalog; stock ledger (receipts, issues, adjustments, low stock), oversell-proof (ADR-015); transfers; reservations with expiry; Idempotency-Key on stock commands (ADR-005); web screens. [Gate 2](docs/gates/Gate-2-StockPilot.md) |
+| **IncidentHub** | Incidents, SLA tracking, and escalation | Incidents with SLA deadlines, a lifecycle with If-Match, triage, comments, SLA queues and idempotent escalation up the reporting chain (ADR-017); web screens |
+| **DevGate** | API keys, scopes, rate limits, and usage | API clients and keys shown once (ADR-006); the external API with the `ApiKey` scheme, scopes and per-client rate limits (ADR-018); usage reports; Admin › API clients screen |
 
 ## Getting started
 
@@ -40,5 +40,6 @@ See [backend/README.md](backend/README.md) for prerequisites, running the API, m
 | [Database Design & EF Core Model](docs/ForgeSuite_Database_Design.md) | Development team |
 | [Engineering Approach, Principles & Standards](docs/ForgeSuite_Engineering_Approach.md) | Development team, technical reviewers |
 | [Architecture Decision Records](docs/adr/README.md) | Development team |
+| [Quality gate reports](docs/gates/) | Development team, technical reviewers |
 
 Diagrams are written in Mermaid and render directly on GitHub.

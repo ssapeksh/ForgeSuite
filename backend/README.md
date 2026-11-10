@@ -16,13 +16,16 @@ backend/
 │   ├── Contracts/                 # Interfaces/DTOs modules offer each other (IOrganizationDirectory); no dependencies
 │   └── Modules/
 │       ├── Core/                  # Users, departments, positions, assignments (core schema; ADR-001, ADR-009)
-│       ├── FlowForge/             # Requests and approvals (flowforge schema)
-│       ├── StockPilot/            # Placeholder — Phase 2
-│       ├── IncidentHub/           # Placeholder — Phase 3
-│       └── DevGate/               # Placeholder — Phase 4
+│       ├── FlowForge/             # Requests and configurable approval flows (flowforge schema)
+│       ├── StockPilot/            # Catalog, stock ledger, transfers, reservations, idempotency (stockpilot schema)
+│       ├── IncidentHub/           # Incidents, SLA deadlines, escalation (incidenthub schema)
+│       └── DevGate/               # API clients, keys, scopes, rate limits, usage (devgate schema)
 └── tests/
-    ├── Core.UnitTests/            # Org rules: cycles, primary assignment, last-seen
-    ├── FlowForge.UnitTests/       # Domain state-machine tests
+    ├── Core.UnitTests/            # Org rules: cycles, primary assignment, account lifecycle
+    ├── FlowForge.UnitTests/       # Request state machine, approval routing and flows
+    ├── StockPilot.UnitTests/      # Stock change, transfer and reservation rules
+    ├── IncidentHub.UnitTests/     # Transition table, SLA deadlines, escalation schedule
+    ├── DevGate.UnitTests/         # Key format and check, lifecycle, rate-limit policies, usage
     ├── ForgeSuite.IntegrationTests/  # Real API + real SQL Server (throwaway DB per run)
     └── ForgeSuite.ArchitectureTests/ # Module and layer boundary rules
 ```
