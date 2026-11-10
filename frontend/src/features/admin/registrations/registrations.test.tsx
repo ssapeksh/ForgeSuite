@@ -41,7 +41,7 @@ describe('who can see it', () => {
     renderApp('/admin/registrations', signedIn());
 
     expect(await screen.findByRole('heading', { name: "You don't have access to this page" })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Registrations/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Admin/ })).toBeNull();
   });
 
   it('an admin sees the pending list, oldest first, and the count in the top bar', async () => {
@@ -56,7 +56,13 @@ describe('who can see it', () => {
       .slice(1)
       .map((row) => within(row).getAllByRole('gridcell')[0]?.textContent);
     expect(names).toEqual(['Bea Newcomer', 'Carl Late']);
-    expect(screen.getByRole('link', { name: 'Registrations, 2 waiting' })).toBeInTheDocument();
+    // The count is on the Admin menu button (P4-4), and again on the Registrations item inside it.
+    await userEvent.click(screen.getByRole('button', { name: 'Admin, 2 registrations waiting' }));
+    expect(screen.getByRole('menuitem', { name: 'Registrations (2 waiting)' })).toHaveAttribute(
+      'href',
+      '/admin/registrations',
+    );
+    expect(screen.getByRole('menuitem', { name: 'API clients' })).toHaveAttribute('href', '/admin/api-clients');
   });
 });
 

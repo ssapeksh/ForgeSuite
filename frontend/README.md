@@ -1,6 +1,6 @@
 # ForgeSuite — Web app (`forgesuite-web`)
 
-The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
+The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
 
 ## Stack
 
@@ -99,6 +99,19 @@ node scripts/fetch-openapi.mjs http://localhost:5199/openapi/v1.json; npx pretti
 - **Escalated to me**: incidents escalated to a position you hold. **Overdue** and **Deadlines coming up** (window 30 min to 24 h) for support agents and admins.
 
 Badges and countdowns tick every 30 seconds; the incident and the queues refetch every minute and when the window gets focus again. The pages are one lazy chunk (about 7 kB gzip), downloaded on the first visit to any of them. **Actions write to whatever database your API uses.**
+
+## Admin › API clients (P4-4)
+
+The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_ and **API clients**:
+
+- **API clients** (`/admin/api-clients`): every application allowed to call the external API, with owner, plan, scopes and status. **Register client** asks for a name, contact email, owner (an Active user, you by default) and plan (Free by default), then opens the new client.
+- **A client** (`/admin/api-clients/{id}`), in tabs kept in the address (`?tab=keys`):
+    - _Overview_: details (**Edit details**), **Deactivate** / **Reactivate** (all its keys stop or work again at once), **scopes** as a checklist with **Save scopes**, and **Change plan** (it says the new limit and quota first).
+    - _Keys_: by id and hint, with status, expiry and last use. **Issue key** and **Rotate** (grace period, default 24 h) show the new key **once**: copy it, tick _I have stored this key somewhere safe_, then close. Escape and clicking outside don't close it, and the key is gone from the page and the app's caches afterwards. **Revoke** (optional reason) stops a key at once.
+    - _Usage_: this month against the quota, then 7, 30 or 90 days by day (with 429s separately) and the busiest routes. Calls appear a few seconds after they're made; the tab refreshes every minute.
+    - _Audit_: every admin action on the client and its keys, with who, when and the correlation id.
+
+Every change sends the client's version (`If-Match`); if another admin changed it first, you get a warning and the page reloads. The pages are one lazy chunk (about 9 kB gzip). **Actions write to whatever database your API uses.**
 
 ## Layout
 
