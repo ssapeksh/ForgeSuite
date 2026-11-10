@@ -24,6 +24,15 @@ const inventoryPage = (path: string, page: InventoryPage): RouteObject => ({
   lazy: async () => ({ Component: (await import('../features/inventory'))[page] }),
 });
 
+type ApiClientPage = 'ApiClientsPage' | 'ApiClientPage';
+
+/** An API clients page (P4-4, admins only), from its own chunk with the data grid. */
+const apiClientPage = (path: string, page: ApiClientPage): RouteObject => ({
+  path,
+  hydrateFallbackElement: <PageLoading label="Loading the page" />,
+  lazy: async () => ({ Component: (await import('../features/admin/apiClients'))[page] }),
+});
+
 type IncidentPage = 'IncidentsPage' | 'IncidentDetailPage' | 'OverduePage' | 'ApproachingPage' | 'EscalatedToMePage';
 
 /** An incident page (P3-3), from the incidents chunk: loaded on the first visit to any of them. */
@@ -35,7 +44,7 @@ const incidentPage = (path: string, page: IncidentPage): RouteObject => ({
 
 /**
  * Public: Home. Active accounts only (AccountGate): Dashboard, Inventory (stock, products, warehouses) and Incidents;
- * for Admins (RequireRole) Registrations; for inventory operators and admins the stock history; for support and
+ * for Admins (RequireRole) Registrations and API clients; for inventory operators and admins the stock history; for support and
  * admins the incident SLA queues. One page per inactive status
  * (AccountStatusRoute).
  * Paths match accountRouting.paths.
@@ -84,6 +93,8 @@ export const routes: RouteObject[] = [
                   Component: (await import('../features/admin/registrations/RegistrationsPage')).RegistrationsPage,
                 }),
               },
+              apiClientPage('admin/api-clients', 'ApiClientsPage'),
+              apiClientPage('admin/api-clients/:id', 'ApiClientPage'),
             ],
           },
         ],

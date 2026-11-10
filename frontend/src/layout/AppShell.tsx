@@ -15,7 +15,7 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { Outlet, Link as RouterLink } from 'react-router';
 import { paths } from '../auth/accountRouting';
@@ -117,8 +117,18 @@ function IncidentsMenu() {
   return <NavMenu id="incidents-menu" label="Incidents" items={items} />;
 }
 
-/** A top-bar button that opens a menu of links. */
-function NavMenu({ id, label, items }: { id: string; label: string; items: { to: string; label: string }[] }) {
+/** A top-bar button that opens a menu of links. <paramref name="ariaLabel"/> names it when the label isn't plain text. */
+function NavMenu({
+  id,
+  label,
+  ariaLabel,
+  items,
+}: {
+  id: string;
+  label: ReactNode;
+  ariaLabel?: string;
+  items: { to: string; label: string }[];
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => {
     setAnchor(null);
@@ -131,6 +141,7 @@ function NavMenu({ id, label, items }: { id: string; label: string; items: { to:
         aria-controls={anchor ? id : undefined}
         aria-haspopup="true"
         aria-expanded={anchor ? 'true' : undefined}
+        aria-label={ariaLabel}
         onClick={(event) => {
           setAnchor(event.currentTarget);
         }}
@@ -149,7 +160,7 @@ function NavMenu({ id, label, items }: { id: string; label: string; items: { to:
   );
 }
 
-/** Admins only: Registrations, with how many are waiting. */
+/** Admins only: Registrations (with how many are waiting, also on the menu button) and API clients (P4-4). */
 function AdminNav() {
   const { data: me } = useMe();
   const pending = useRegistrations('Pending');
@@ -157,17 +168,19 @@ function AdminNav() {
 
   const waiting = pending.data?.length ?? 0;
   return (
-    <Button
-      color="inherit"
-      component={RouterLink}
-      to={paths.registrations}
-      aria-label={`Registrations, ${String(waiting)} waiting`}
-      sx={{ mr: 1 }}
-    >
-      <Badge badgeContent={waiting} color="secondary" sx={{ '& .MuiBadge-badge': { right: -12 } }}>
-        Registrations
-      </Badge>
-    </Button>
+    <NavMenu
+      id="admin-menu"
+      ariaLabel={`Admin, ${String(waiting)} registrations waiting`}
+      label={
+        <Badge badgeContent={waiting} color="secondary" sx={{ '& .MuiBadge-badge': { right: -12 } }}>
+          Admin
+        </Badge>
+      }
+      items={[
+        { to: paths.registrations, label: `Registrations (${String(waiting)} waiting)` },
+        { to: paths.apiClients, label: 'API clients' },
+      ]}
+    />
   );
 }
 

@@ -8,6 +8,7 @@ export const paths = {
   awaitingApproval: '/account/pending',
   accountClosed: '/account/closed',
   registrations: '/admin/registrations',
+  apiClients: '/admin/api-clients',
   stock: '/inventory/stock',
   products: '/inventory/products',
   warehouses: '/inventory/warehouses',
@@ -22,6 +23,9 @@ export const paths = {
 
 /** One incident's page. */
 export const incidentPath = (id: string) => `${paths.incidents}/${id}`;
+
+/** One API client's page (P4-4), optionally on a tab. */
+export const apiClientPath = (id: string, tab?: string) => `${paths.apiClients}/${id}${tab ? `?tab=${tab}` : ''}`;
 
 /**
  * Where a signed-in person belongs, by their ForgeSuite account status (ADR-012). Only Active gets into the app.

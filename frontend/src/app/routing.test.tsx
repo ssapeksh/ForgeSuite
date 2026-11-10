@@ -66,7 +66,7 @@ describe('signed in', () => {
     expect(screen.getByTestId('awaiting-count')).toHaveTextContent('0');
     expect(screen.getByText('Nothing is waiting for you.')).toBeInTheDocument();
     expect(screen.getByText(/Analyst, Finance/)).toBeInTheDocument();
-    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText('Admin')).toBeInTheDocument(); // the role, in the profile (the top bar has an Admin menu too)
     await waitFor(() => {
       expect(screen.getByTestId('registrations-count')).toHaveTextContent('1'); // Admins see the registrations card
     });
