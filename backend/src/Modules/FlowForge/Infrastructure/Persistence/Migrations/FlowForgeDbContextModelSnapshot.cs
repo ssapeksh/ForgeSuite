@@ -389,6 +389,47 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                     b.ToTable("RequestHistory", "flowforge");
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.RequestLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("BusinessRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessRequestId", "LineNumber")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessRequestId", "ProductId", "WarehouseId")
+                        .IsUnique();
+
+                    b.ToTable("RequestLines", "flowforge", t =>
+                        {
+                            t.HasCheckConstraint("CK_RequestLines_Quantity", "[Quantity] > 0");
+                        });
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.RequestType", b =>
                 {
                     b.Property<int>("Id")
@@ -496,6 +537,15 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.RequestLine", b =>
+                {
+                    b.HasOne("ForgeSuite.Modules.FlowForge.Domain.BusinessRequest", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("BusinessRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ForgeSuite.Modules.FlowForge.Domain.ApprovalFlow", b =>
                 {
                     b.Navigation("Steps");
@@ -506,6 +556,8 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                     b.Navigation("ApprovalSteps");
 
                     b.Navigation("History");
+
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

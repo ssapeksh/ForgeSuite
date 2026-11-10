@@ -38,6 +38,12 @@ internal sealed class BusinessRequestConfiguration : IEntityTypeConfiguration<Bu
         request.Navigation(x => x.ApprovalSteps).HasField("_approvalSteps").UsePropertyAccessMode(PropertyAccessMode.Field);
         request.Ignore(x => x.CurrentStep);
 
+        // Stock lines are part of the request (ADR-008): replaced as a whole while it's a draft, so a removed line is
+        // deleted, and they go with it.
+        request.HasMany(x => x.Lines).WithOne()
+            .HasForeignKey(x => x.BusinessRequestId).OnDelete(DeleteBehavior.Cascade);
+        request.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);
+
         // History is append-only and never deleted with the request (DB design rule 4: no hard deletes).
         request.HasMany(x => x.History).WithOne()
             .HasForeignKey(x => x.BusinessRequestId).OnDelete(DeleteBehavior.Restrict);
@@ -65,6 +71,20 @@ internal sealed class RequestApprovalStepConfiguration : IEntityTypeConfiguratio
         step.HasIndex(x => new { x.ApproverPositionId, x.Status });
         // "Which requests did I decide?" (visibility rule 3, ADR-013). Most steps are undecided, so only decided ones are indexed.
         step.HasIndex(x => x.DecidedBy).HasFilter("[DecidedBy] IS NOT NULL");
+    }
+}
+
+internal sealed class RequestLineConfiguration : IEntityTypeConfiguration<RequestLine>
+{
+    public void Configure(EntityTypeBuilder<RequestLine> line)
+    {
+        line.ToTable("RequestLines", t => t.HasCheckConstraint("CK_RequestLines_Quantity", "[Quantity] > 0"));
+        line.HasKey(x => x.Id);
+        line.Property(x => x.Quantity).HasPrecision(RequestLine.QuantityPrecision, RequestLine.QuantityScale);
+
+        // ProductId, WarehouseId and ReservationId are StockPilot ids: no foreign keys across schemas (DB design rule 2).
+        line.HasIndex(x => new { x.BusinessRequestId, x.LineNumber }).IsUnique();
+        line.HasIndex(x => new { x.BusinessRequestId, x.ProductId, x.WarehouseId }).IsUnique();
     }
 }
 

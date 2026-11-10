@@ -7,16 +7,20 @@ using ForgeSuite.Modules.FlowForge.Domain;
 
 namespace ForgeSuite.Modules.FlowForge.Application;
 
-public sealed record RequestInput(string Title, string Description, string? RequestTypeCode, decimal? Amount, RequestPriority? Priority);
+/// <summary>What the requester enters. <paramref name="Lines"/> replace the draft's lines as a whole (ADR-008).</summary>
+public sealed record RequestInput(string Title, string Description, string? RequestTypeCode, decimal? Amount, RequestPriority? Priority,
+    IReadOnlyList<RequestLineInput>? Lines = null);
 
 public sealed record CreateRequestCommand(RequestInput Input, int? AssignmentId);
 
-public sealed class CreateRequest(IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, TimeProvider clock)
+public sealed class CreateRequest(
+    IBusinessRequestStore store, ICurrentUser currentUser, IOrganizationDirectory directory, RequestLineCatalog lineCatalog, TimeProvider clock)
 {
     public async Task<BusinessRequest> HandleAsync(CreateRequestCommand command, CancellationToken cancellationToken)
     {
         var me = await currentUser.GetUserIdAsync(cancellationToken);
         var details = await store.ToDetailsAsync(command.Input, cancellationToken);
+        await lineCatalog.EnsureValidAsync(details, cancellationToken);
 
         // Raised under the chosen assignment, or the creator's primary one. Without any, the draft can
         // still be created; submitting it will need an assignment (request.no_assignment).
@@ -33,7 +37,7 @@ public sealed class CreateRequest(IBusinessRequestStore store, ICurrentUser curr
 }
 
 /// <summary>Edits need the caller's If-Match (ADR-004): two tabs editing one draft must not silently overwrite each other.</summary>
-public sealed class UpdateDraft(IBusinessRequestStore store, CurrentRequestViewer viewer, TimeProvider clock)
+public sealed class UpdateDraft(IBusinessRequestStore store, CurrentRequestViewer viewer, RequestLineCatalog lineCatalog, TimeProvider clock)
 {
     public async Task<BusinessRequest> HandleAsync(Guid id, RequestInput input, IfMatch ifMatch, CancellationToken cancellationToken)
     {
@@ -41,7 +45,11 @@ public sealed class UpdateDraft(IBusinessRequestStore store, CurrentRequestViewe
         var request = await store.RequireVisibleAsync(id, me, cancellationToken);
         store.EnsureVersion(request, ifMatch);
 
-        request.UpdateDraft(me.UserId, input.Title, input.Description, await store.ToDetailsAsync(input, cancellationToken), clock);
+        // Who may edit (403/409) before what was entered (400), as in the rest of the state machine.
+        request.EnsureEditableBy(me.UserId);
+        var details = await store.ToDetailsAsync(input, cancellationToken);
+        await lineCatalog.EnsureValidAsync(details, cancellationToken);
+        request.UpdateDraft(me.UserId, input.Title, input.Description, details, clock);
         await store.SaveChangesAsync(cancellationToken);
         return request;
     }
@@ -49,7 +57,7 @@ public sealed class UpdateDraft(IBusinessRequestStore store, CurrentRequestViewe
 
 public sealed class SubmitRequest(
     IBusinessRequestStore store, CurrentRequestViewer viewer, IOrganizationDirectory directory,
-    ApprovalFlowSelector flowSelector, ApprovalRouter router, TimeProvider clock)
+    ApprovalFlowSelector flowSelector, ApprovalRouter router, RequestLineCatalog lineCatalog, TimeProvider clock)
 {
     public async Task<BusinessRequest> HandleAsync(Guid id, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
@@ -58,6 +66,10 @@ public sealed class SubmitRequest(
         store.EnsureVersion(request, ifMatch);
         var me = caller.UserId;
         request.EnsureSubmittableBy(me);
+
+        // A stock request says what it needs, and that must still exist in the catalog (ADR-008).
+        request.EnsureLinesReady((await store.GetRequestTypeAsync(request.RequestTypeId, cancellationToken)).RequiresStock);
+        await lineCatalog.EnsureStillAvailableAsync(request.Lines, cancellationToken);
 
         AssignmentInfo raisedFrom;
         if (request.RaisedFromAssignmentId is { } assignmentId)
@@ -128,7 +140,7 @@ internal static class RequestUseCaseExtensions
     {
         var type = await store.RequireActiveRequestTypeAsync(
             string.IsNullOrWhiteSpace(input.RequestTypeCode) ? RequestType.GeneralCode : input.RequestTypeCode, cancellationToken);
-        return new RequestDetails(type.Id, input.Amount, input.Priority ?? RequestPriority.Normal);
+        return new RequestDetails(type.Id, input.Amount, input.Priority ?? RequestPriority.Normal, type.RequiresStock, input.Lines ?? []);
     }
 
     public static async Task<RequestType> RequireActiveRequestTypeAsync(this IBusinessRequestStore store, string code, CancellationToken cancellationToken)

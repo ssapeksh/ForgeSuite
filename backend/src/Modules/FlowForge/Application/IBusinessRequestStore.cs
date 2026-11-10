@@ -14,6 +14,9 @@ public interface IBusinessRequestStore
 
     Task<RequestType?> FindActiveRequestTypeAsync(string code, CancellationToken cancellationToken);
 
+    /// <summary>The request's own type, active or not (a draft keeps the type it was saved with).</summary>
+    Task<RequestType> GetRequestTypeAsync(int id, CancellationToken cancellationToken);
+
     /// <summary>412 concurrency.stale when <paramref name="ifMatch"/> is given and the loaded request has a different version (ADR-004).</summary>
     void EnsureVersion(BusinessRequest request, IfMatch? ifMatch);
 

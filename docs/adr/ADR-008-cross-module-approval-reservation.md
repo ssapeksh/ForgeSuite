@@ -1,0 +1,44 @@
+# ADR-008: An approved stock request reserves stock (cross-module scenario)
+
+- **Status:** Accepted
+- **Date:** 2026-11-10
+- **Context slice:** Phase 5 · P5-1 (`feature/flowforge-request-lines`): request lines; P5-2: approval reserves; P5-3: a shortage opens an incident
+- **Relates to:** [ADR-002](ADR-002-module-layout.md) (contracts between modules), [ADR-003](ADR-003-schema-per-module.md) (a schema and DbContext per module), [ADR-005](ADR-005-idempotency-key.md) (idempotency), [ADR-010](ADR-010-configurable-approval-flows.md) (steps), [ADR-015](ADR-015-inventory-ledger-guarded-updates.md) (guarded reservations), [ADR-017](ADR-017-incident-lifecycle-and-sla.md) (incidents)
+
+## Context
+
+The first business flow that crosses three modules ([Implementation Plan §6](../ForgeSuite_Implementation_Plan.md)): a **stock request** (FlowForge request type `STOCK`, `RequiresStock = true`) lists the products it needs. When the last approval step approves it, StockPilot must hold that stock. If there isn't enough, the approver is told (409), the request stays pending, and IncidentHub records an Inventory incident.
+
+Each module owns its schema and DbContext (ADR-003) and never touches another module's tables. So FlowForge's approval and StockPilot's reservation are saved in **two transactions**, on two connections. Whatever we choose has to say what happens between them.
+
+## Decision
+
+1. **Reserve first, then save the approval; idempotent per request; no inline undo.** On the final approval, FlowForge calls StockPilot's `IStockReservations` contract with the request id as the source reference. StockPilot holds every line, or none, in one transaction; a unique index on the reservation's source makes a repeat return the existing holds instead of holding twice. Then FlowForge saves `Approved` with the reservation ids on its lines.
+   - **Crash between the two:** the request is still pending, with an early hold. The next approve reuses the holds (idempotent); a reject releases them (`ReleaseForSource`, also idempotent).
+   - **Two approvers racing** (a shared position): both reserve the *same* holds; one save wins, the other gets 409 `concurrency.conflict`. Undoing on a failed save would release the winner's stock, so there is no inline undo.
+2. **All or nothing across lines**, in one StockPilot transaction. Balance rows are locked in a fixed (warehouse, product) order, so two multi-line requests can't deadlock (the transfer rule of ADR-015, generalised).
+3. **Reserve at the final approval only**, not at submit: stock isn't held while a request waits.
+4. **Request lines** (P5-1): product, warehouse and quantity per line; only on request types that need stock; at least one to submit; at most 20; one line per (product, warehouse). Checked against StockPilot's catalog through the read contract `IInventoryCatalog` when the draft is saved (400) and again at submit (409, the catalog may have changed). Updating a draft replaces all its lines.
+5. **No expiry on a request's reservations:** the stock is held until a warehouse operator consumes or releases it (the existing reservation endpoints).
+6. **A shortage opens one incident per request** (P5-3): category `INV`, reported by the approver, priority from the request (Urgent and High → P2, Normal → P3, Low → P4). A repeated failure adds a comment to the open incident instead of opening another.
+7. **The incident is best effort:** if it can't be created, the failure is logged and the approver still gets the shortage 409; their retry tries the incident again.
+8. **API only in Phase 5.** The request screens, with lines and the shortage message, are Phase 6. No new external (DevGate) routes.
+
+**Contracts** live in `ForgeSuite.Contracts` (ADR-002), implemented by the owning module and called only through the interface: `Inventory/IInventoryCatalog` (P5-1), `Inventory/IStockReservations` (P5-2), `Incidents/IIncidentReporter` (P5-3).
+
+## Consequences
+
+- No new infrastructure: no outbox, no shared transaction, no message broker.
+- A request can sit in `PendingApproval` with stock already held, after a crash between the reserve and the save. It's visible (the reservation's source names the request) and the request's next decision settles it. A request that is never decided keeps its hold: accepted, and a candidate for a reconciliation job if it's ever seen.
+- ADR-005's sentence "FlowForge → StockPilot passes the request id as the key" is implemented as a **source reference with a unique index**, not as an `IdempotencyRecords` row: there is no HTTP response to replay in-process.
+- Each request-line check is a call into StockPilot at save and submit; a few rows, one query.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| One transaction across both DbContexts (shared connection or `TransactionScope`) | Atomic, but every module would share one connection and database for its writes, which closes the path to extracting a module (ADR-003) |
+| Outbox: save `Approved`, reserve in the background | The approver can't get the shortage 409 the scenario asks for; a request would be approved and then turn out to lack stock; a dispatcher, retries and a new status to build |
+| Undo (release) when FlowForge's save fails | Releases the winner's stock when two approvers race; still leaves a crash window |
+| Reserve at submit | Holds stock for requests that may be rejected, for as long as approval takes |
+| Reserve each line separately | Partial holds: half a request's stock is held while the rest is short |
