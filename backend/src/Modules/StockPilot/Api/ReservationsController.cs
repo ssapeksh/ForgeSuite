@@ -71,13 +71,16 @@ public sealed class ReservationsController(StockPilotDbContext db) : ControllerB
         return await LoadOneAsync(id, cancellationToken);
     }
 
-    /// <summary>Reservations, newest first, filtered by product, warehouse and status.</summary>
+    /// <summary>
+    /// Reservations, newest first, filtered by product, warehouse, status and <c>sourceId</c> (e.g. a FlowForge request's
+    /// id: the stock held for that request, ADR-008).
+    /// </summary>
     [HttpGet]
     [Authorize(Roles = Readers)]
     [ProducesResponseType(typeof(PagedResult<StockReservationDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<StockReservationDto>>> List(
-        [FromQuery] Guid? productId, [FromQuery] Guid? warehouseId, [FromQuery] ReservationStatus? status,
+        [FromQuery] Guid? productId, [FromQuery] Guid? warehouseId, [FromQuery] ReservationStatus? status, [FromQuery] Guid? sourceId,
         [FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize, CancellationToken cancellationToken = default)
     {
         if (!Paging.IsValid(page, pageSize))
@@ -89,7 +92,8 @@ public sealed class ReservationsController(StockPilotDbContext db) : ControllerB
         var reservations = db.StockReservations
             .Where(r => productId == null || r.ProductId == productId)
             .Where(r => warehouseId == null || r.WarehouseId == warehouseId)
-            .Where(r => status == null || r.Status == status);
+            .Where(r => status == null || r.Status == status)
+            .Where(r => sourceId == null || r.SourceId == sourceId);
         var total = await reservations.CountAsync(cancellationToken);
         var items = await LoadAsync(reservations, (page - 1) * pageSize, pageSize, cancellationToken);
         return new PagedResult<StockReservationDto>(items, page, pageSize, total);
@@ -128,7 +132,8 @@ public sealed class ReservationsController(StockPilotDbContext db) : ControllerB
         {
             var r = h.Reservation;
             return new StockReservationDto(r.Id, r.ProductId, h.Sku, r.WarehouseId, h.WarehouseCode, r.Quantity, r.Status, r.Reference,
-                r.Note, r.ExpiresAtUtc, r.ActorId, r.CreatedAtUtc, r.ClosedAtUtc, r.ClosedById, movements[r.Id].ToList());
+                r.Note, r.ExpiresAtUtc, r.ActorId, r.CreatedAtUtc, r.ClosedAtUtc, r.ClosedById, r.SourceType, r.SourceId, r.SourceLine,
+                movements[r.Id].ToList());
         }).ToList();
     }
 }

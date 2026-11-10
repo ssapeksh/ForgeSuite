@@ -44,6 +44,12 @@ public sealed class RequestHistoryEntry
         Details = details;
     }
 
+    /// <summary>
+    /// Adds to the details of an entry the request has just recorded and not yet saved, e.g. what the decision did to
+    /// stock (ADR-008). History is append-only once saved; the aggregate only ever calls this on its own new entries.
+    /// </summary>
+    internal void AddDetails(string text) => Details = Details is null ? text : $"{Details} {text}";
+
     public long Id { get; private set; }
     public Guid BusinessRequestId { get; private set; }
     public RequestAction Action { get; private set; }

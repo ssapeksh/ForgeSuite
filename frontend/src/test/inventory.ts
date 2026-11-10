@@ -98,6 +98,10 @@ export const reservation = (
   createdAtUtc: '2026-11-01T11:00:00Z',
   closedAtUtc: null,
   closedById: null,
+  // Made by hand; a stock request's hold names its request here (ADR-008).
+  sourceType: null,
+  sourceId: null,
+  sourceLine: null,
   movements: [movement({ id: 4, type: 'Reserve', quantity: 3, reservedAfter: 3, reservationId: 'r-1' })],
   ...overrides,
 });

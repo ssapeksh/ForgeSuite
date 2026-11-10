@@ -85,6 +85,58 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
             return movement;
         }, cancellationToken);
 
+    public async Task<ReserveAllOutcome> ReserveAllAsync(IReadOnlyList<ReservationPlan> plans, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await InTransactionAsync(async transaction =>
+            {
+                // Lock order (ADR-008, extending the ADR-015 amendment for transfers): balance rows are taken in (warehouse,
+                // product) order. A transfer's two rows (one product, ordered by warehouse) follow the same order, so two
+                // multi-line reservations, or one and a transfer, can't each hold a row the other is waiting for.
+                var ordered = plans.Select((plan, index) => (Plan: plan, Index: index))
+                    .OrderBy(x => x.Plan.Change.WarehouseId).ThenBy(x => x.Plan.Change.ProductId);
+                foreach (var (plan, index) in ordered)
+                {
+                    var after = await DecreaseAvailableAsync(transaction, plan.Change, cancellationToken)
+                        ?? throw new LineShortException(index, await AvailableAsync(transaction, plan.Change, cancellationToken));
+                    db.StockReservations.Add(plan.Reservation);
+                    db.StockMovements.Add(plan.Change.ToMovement(after.OnHand, after.Reserved));
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                return true;
+            }, cancellationToken);
+            return ReserveAllOutcome.Done;
+        }
+        catch (LineShortException e)
+        {
+            // The transaction was rolled back: every balance change above is undone. Forget the unsaved rows too.
+            db.ChangeTracker.Clear();
+            return new ReserveAllOutcome(ReserveAllStatus.Short, e.PlanIndex, e.Available);
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException sql && UniqueViolations.Contains(sql.Number))
+        {
+            // UX_StockReservations_ActiveSource: someone else holds one of these source lines already (a racing or
+            // repeated reserve). Rolled back; the caller reads the holds that won.
+            db.ChangeTracker.Clear();
+            return new ReserveAllOutcome(ReserveAllStatus.AlreadyHeld);
+        }
+    }
+
+    public async Task<IReadOnlyList<SourceHold>> ActiveHoldsForSourceAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken) =>
+        await db.StockReservations.AsNoTracking()
+            .Where(r => r.Status == ReservationStatus.Active && r.SourceType == sourceType && r.SourceId == sourceId)
+            .OrderBy(r => r.SourceLine)
+            .Select(r => new SourceHold(r.SourceLine!.Value, r.Id, r.ProductId, r.WarehouseId, r.Quantity))
+            .ToListAsync(cancellationToken);
+
+    public async Task<decimal> AvailableAsync(Guid productId, Guid warehouseId, CancellationToken cancellationToken) =>
+        await db.InventoryBalances.AsNoTracking()
+            .Where(b => b.ProductId == productId && b.WarehouseId == warehouseId)
+            .Select(b => b.QuantityOnHand - b.QuantityReserved)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<StockMovement> CloseReservationAsync(Guid reservationId, ReservationStatus outcome, Guid actorId, DateTimeOffset now,
         CancellationToken cancellationToken) =>
         InTransactionAsync(async transaction =>
@@ -230,17 +282,27 @@ internal sealed class StockLedger(StockPilotDbContext db) : IStockLedger
     private async Task<DomainRuleViolationException> InsufficientAsync(
         IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken)
     {
-        var connection = db.Database.GetDbConnection();
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = $"SELECT QuantityOnHand - QuantityReserved FROM {Balances} WHERE ProductId = @productId AND WarehouseId = @warehouseId;";
-        Add(command, "@productId", change.ProductId);
-        Add(command, "@warehouseId", change.WarehouseId);
-        var available = await command.ExecuteScalarAsync(cancellationToken) is decimal value ? value : 0m;
+        var available = await AvailableAsync(transaction, change, cancellationToken);
 
         static string Format(decimal q) => q.ToString("0.###", CultureInfo.InvariantCulture);
         return new DomainRuleViolationException("stock.insufficient",
             $"Not enough stock: {Format(available)} available, {Format(change.Quantity)} requested.");
+    }
+
+    /// <summary>On hand minus reserved, read inside the transaction (0 when there's no balance row yet).</summary>
+    private async Task<decimal> AvailableAsync(IDbContextTransaction transaction, StockChange change, CancellationToken cancellationToken)
+    {
+        await using var command = Command(transaction,
+            $"SELECT QuantityOnHand - QuantityReserved FROM {Balances} WHERE ProductId = @productId AND WarehouseId = @warehouseId;",
+            ("@productId", change.ProductId), ("@warehouseId", change.WarehouseId));
+        return await command.ExecuteScalarAsync(cancellationToken) is decimal value ? value : 0m;
+    }
+
+    /// <summary>A line of <see cref="ReserveAllAsync"/> that wasn't available: rolls the whole transaction back.</summary>
+    private sealed class LineShortException(int planIndex, decimal available) : Exception
+    {
+        public int PlanIndex { get; } = planIndex;
+        public decimal Available { get; } = available;
     }
 
     /// <summary>Runs one statement with an OUTPUT clause and reads the single row it returns (null when it touched none).</summary>

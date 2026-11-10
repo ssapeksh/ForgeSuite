@@ -9532,6 +9532,14 @@
             }
           },
           {
+            "name": "sourceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -12912,6 +12920,9 @@
           "createdAtUtc",
           "closedAtUtc",
           "closedById",
+          "sourceType",
+          "sourceId",
+          "sourceLine",
           "movements"
         ],
         "type": "object",
@@ -12966,6 +12977,17 @@
           "closedById": {
             "type": ["null", "string"],
             "format": "uuid"
+          },
+          "sourceType": {
+            "type": ["null", "string"]
+          },
+          "sourceId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "sourceLine": {
+            "type": ["null", "integer"],
+            "format": "int32"
           },
           "movements": {
             "type": "array",

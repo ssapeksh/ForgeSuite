@@ -40,6 +40,8 @@ public sealed class RequestLine
     /// <summary>The StockPilot reservation holding this line's stock; null until the request is approved (P5-2).</summary>
     public Guid? ReservationId { get; private set; }
 
+    internal void HeldBy(Guid reservationId) => ReservationId = reservationId;
+
     /// <summary>
     /// The rules that need no catalog: lines only where the request type needs stock, at most
     /// <see cref="MaxLinesPerRequest"/>, one line per (product, warehouse), and a positive quantity with at most

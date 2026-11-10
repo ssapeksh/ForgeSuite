@@ -75,4 +75,26 @@ public sealed class StockReservationTests
     [Fact]
     public void ReservationMovements_CantBeMadeWithoutAReservation() =>
         Assert.Throws<ArgumentException>(() => StockChange.Create(Laptop(), Each, Pune(), MovementType.Reserve, 1, null, null, null, Actor, Clock));
+
+    // ---------- P5-2 (ADR-008): reservations held for another module's record ----------
+
+    [Fact]
+    public void AReservationForASource_RemembersWhichRecordAndLine_ByHandHasNone()
+    {
+        var request = Guid.NewGuid();
+        var forRequest = StockReservation.Plan(Laptop(), Each, Pune(), 2, "FlowForge request", null, null, Actor, Clock,
+            new ReservationSource("flowforge.request", request, 3)).Reservation;
+        var byHand = Plan().Reservation;
+
+        Assert.Equal(("flowforge.request", (Guid?)request, (int?)3), (forRequest.SourceType, forRequest.SourceId, forRequest.SourceLine));
+        Assert.Equal((null, null, null), (byHand.SourceType, byHand.SourceId, byHand.SourceLine));
+    }
+
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("a-source-type-that-is-much-too-long", 1)]
+    [InlineData("flowforge.request", 0)]
+    public void ASourceNeedsATypeAndALineNumber(string type, int line) =>
+        Assert.Throws<ArgumentException>(() => StockReservation.Plan(Laptop(), Each, Pune(), 2, null, null, null, Actor, Clock,
+            new ReservationSource(type, Guid.NewGuid(), line)));
 }

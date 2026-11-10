@@ -72,6 +72,9 @@ internal sealed class StockReservationConfiguration : IEntityTypeConfiguration<S
             // Active means open; anything else has a closing time and person.
             table.HasCheckConstraint("CK_StockReservations_Closed",
                 "([Status] = N'Active' AND [ClosedAtUtc] IS NULL AND [ClosedById] IS NULL) OR ([Status] <> N'Active' AND [ClosedAtUtc] IS NOT NULL AND [ClosedById] IS NOT NULL)");
+            // A source is all three columns or none (ADR-008).
+            table.HasCheckConstraint("CK_StockReservations_Source",
+                "([SourceType] IS NULL AND [SourceId] IS NULL AND [SourceLine] IS NULL) OR ([SourceType] IS NOT NULL AND [SourceId] IS NOT NULL AND [SourceLine] >= 1)");
         });
         reservation.Property(x => x.Id).ValueGeneratedNever();
         reservation.Property(x => x.Quantity).HasPrecision(Product.QuantityPrecision, Product.QuantityScale);
@@ -83,6 +86,12 @@ internal sealed class StockReservationConfiguration : IEntityTypeConfiguration<S
         reservation.HasIndex(x => x.ExpiresAtUtc).HasFilter("[Status] = N'Active' AND [ExpiresAtUtc] IS NOT NULL");
         reservation.HasIndex(x => new { x.ProductId, x.CreatedAtUtc }).IsDescending(false, true);
         reservation.HasIndex(x => x.WarehouseId);
+        reservation.Property(x => x.SourceType).HasMaxLength(StockReservation.SourceTypeMaxLength);
+        // ADR-008: at most one ACTIVE hold per source line, so a repeated or racing reserve can't hold twice. Only active
+        // ones: once a hold is released (say, by an operator), the source may reserve that line again.
+        reservation.HasIndex(x => new { x.SourceType, x.SourceId, x.SourceLine }).IsUnique()
+            .HasFilter("[Status] = N'Active' AND [SourceId] IS NOT NULL")
+            .HasDatabaseName("UX_StockReservations_ActiveSource");
         reservation.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         reservation.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
     }

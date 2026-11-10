@@ -7245,6 +7245,7 @@ export interface paths {
           productId?: string;
           warehouseId?: string;
           status?: components['schemas']['ReservationStatus'];
+          sourceId?: string;
           page?: number;
           pageSize?: number;
         };
@@ -9086,6 +9087,11 @@ export interface components {
       closedAtUtc: null | string;
       /** Format: uuid */
       closedById: null | string;
+      sourceType: null | string;
+      /** Format: uuid */
+      sourceId: null | string;
+      /** Format: int32 */
+      sourceLine: null | number;
       movements: components['schemas']['StockMovementDto'][];
     };
     StockReservationInputDto: {
