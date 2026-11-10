@@ -44,6 +44,7 @@ public static class StockPilotModule
         services.AddScoped<DemoCatalogSeeder>();
         // What other modules may read of the catalog (ADR-008): FlowForge checks request lines through it.
         services.AddScoped<IInventoryCatalog, InventoryCatalog>();
+        services.AddScoped<IStockReservations, ReservationsForOtherModules>(); // ADR-008: approved stock requests hold stock
 
         // Background jobs inside the API process (ADR-016). Both write: they expire due reservations and delete
         // idempotency keys past their retention. Switch either off with <section>:Enabled = false.

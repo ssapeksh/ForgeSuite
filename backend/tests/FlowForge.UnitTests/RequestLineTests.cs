@@ -104,6 +104,57 @@ public sealed class RequestLineTests
         Draft(new RequestDetails(RequestType.GeneralId, null, RequestPriority.Normal)).EnsureLinesReady(requiresStock: false);
     }
 
+    // ---------- P5-2: the final approval's holds ----------
+
+    private static readonly Guid Bob = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private const int TeamLead = 20;
+
+    private BusinessRequest Submitted(params RequestLineInput[] lines)
+    {
+        var request = Draft(Stock(lines));
+        request.Submit(Alice, "test", 1, [new(1, "Team lead", TeamLead, null)], _clock);
+        return request;
+    }
+
+    [Fact]
+    public void AnApprovedRequest_RecordsWhichHoldIsWhose_AndItsHistorySaysSo()
+    {
+        var request = Submitted(L(Bolts, Pune, 4), L(Cable, Pune, 5));
+        request.Approve(Bob, [TeamLead], null, _clock);
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+
+        request.RecordReservations(new Dictionary<int, Guid> { [1] = first, [2] = second });
+
+        Assert.Equal([first, second], request.Lines.Select(l => l.ReservationId!.Value));
+        Assert.Equal("Stock reserved for 2 line(s).", request.History.Single(e => e.Action == RequestAction.Approved).Details);
+    }
+
+    [Fact]
+    public void Holds_AreRecordedOnlyOnAnApprovedRequest_AndForEveryLine()
+    {
+        var pending = Submitted(L(Bolts, Pune, 4), L(Cable, Pune, 5));
+        Assert.Equal("request.not_approved",
+            Assert.Throws<DomainRuleViolationException>(() => pending.RecordReservations(new Dictionary<int, Guid> { [1] = Guid.NewGuid(), [2] = Guid.NewGuid() })).Code);
+
+        pending.Approve(Bob, [TeamLead], null, _clock);
+        Assert.Throws<ArgumentException>(() => pending.RecordReservations(new Dictionary<int, Guid> { [1] = Guid.NewGuid() })); // a caller bug
+        Assert.All(pending.Lines, l => Assert.Null(l.ReservationId));
+    }
+
+    [Fact]
+    public void ARejection_SaysHowManyEarlyHoldsItGaveBack_OnlyWhenThereWereAny()
+    {
+        var withHolds = Submitted(L(Bolts, Pune, 4));
+        withHolds.Reject(Bob, [TeamLead], "Not this quarter", _clock);
+        withHolds.RecordReleasedHolds(1);
+        Assert.Equal("Released 1 stock hold(s) left by an earlier approval attempt.", withHolds.History.Single(e => e.Action == RequestAction.Rejected).Details);
+
+        var without = Submitted(L(Bolts, Pune, 4));
+        without.Reject(Bob, [TeamLead], "Not this quarter", _clock);
+        without.RecordReleasedHolds(0);
+        Assert.Null(without.History.Single(e => e.Action == RequestAction.Rejected).Details);
+    }
+
     [Fact]
     public void Editing_IsCheckedForWhoAndWhen_BeforeTheLines()
     {

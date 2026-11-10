@@ -45,13 +45,25 @@ public sealed class StockReservation
     public Guid? ClosedById { get; private set; }
 
     /// <summary>
+    /// The other module's record this stock is held for (ADR-008), e.g. "flowforge.request"; null for reservations made
+    /// by hand. With <see cref="SourceId"/> and <see cref="SourceLine"/>: at most one ACTIVE hold per source line.
+    /// </summary>
+    public string? SourceType { get; private set; }
+
+    public Guid? SourceId { get; private set; }
+    public int? SourceLine { get; private set; }
+
+    /// <summary>
     /// Checks a new reservation and returns it with its Reserve change. The quantity follows the product's unit; an
     /// expiry, if any, must be in the future and at most <see cref="MaxDaysAhead"/> days away. Whether enough is
     /// available is decided by the database when the change is applied (ADR-015).
     /// </summary>
     public static ReservationPlan Plan(Product product, UnitOfMeasure unit, Warehouse warehouse, decimal quantity,
-        string? reference, string? note, DateTimeOffset? expiresAtUtc, Guid actorId, TimeProvider clock)
+        string? reference, string? note, DateTimeOffset? expiresAtUtc, Guid actorId, TimeProvider clock, ReservationSource? source = null)
     {
+        if (source is not null && (string.IsNullOrWhiteSpace(source.Type) || source.Type.Length > SourceTypeMaxLength || source.Line < 1))
+            throw new ArgumentException("A source needs a type of at most 32 characters and a line number from 1.", nameof(source));
+
         var now = clock.GetUtcNow();
         if (expiresAtUtc is { } expires && (expires <= now || expires > now.AddDays(MaxDaysAhead)))
             throw new DomainValidationException("reservation.expiry_invalid",
@@ -72,10 +84,18 @@ public sealed class StockReservation
             ExpiresAtUtc = expiresAtUtc?.ToUniversalTime(),
             ActorId = actorId,
             CreatedAtUtc = now,
+            SourceType = source?.Type,
+            SourceId = source?.Id,
+            SourceLine = source?.Line,
         };
         return new ReservationPlan(reservation, change);
     }
+
+    public const int SourceTypeMaxLength = 32;
 }
+
+/// <summary>One line of another module's record that a reservation holds stock for (ADR-008).</summary>
+public sealed record ReservationSource(string Type, Guid Id, int Line);
 
 /// <summary>A checked reservation and the Reserve change the ledger applies with it.</summary>
 public sealed record ReservationPlan(StockReservation Reservation, StockChange Change);

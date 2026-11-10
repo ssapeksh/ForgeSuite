@@ -22,5 +22,12 @@ public interface IBusinessRequestStore
 
     void Add(BusinessRequest request);
 
+    /// <summary>
+    /// Runs <paramref name="work"/> (load, decide, save) in a transaction that first takes an update lock on the request's
+    /// row (ADR-008 amendment), so two decisions on one request run one after the other. The second then sees the first's
+    /// result (409 request.not_pending) before it touches anything in another module, such as releasing stock.
+    /// </summary>
+    Task<T> InDecisionAsync<T>(Guid requestId, Func<Task<T>> work, CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

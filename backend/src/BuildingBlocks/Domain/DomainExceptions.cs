@@ -8,6 +8,12 @@ public abstract class DomainException(string code, string message) : Exception(m
 {
     /// <summary>Stable, machine-readable error code, e.g. "department.cycle".</summary>
     public string Code { get; } = code;
+
+    /// <summary>
+    /// Extra machine-readable fields for the ProblemDetails body, e.g. the lines that are short (P5-2). Names are
+    /// camelCase; "code" and the standard ProblemDetails names are reserved and never overwritten.
+    /// </summary>
+    public IReadOnlyDictionary<string, object?> Extensions { get; init; } = new Dictionary<string, object?>();
 }
 
 /// <summary>The request conflicts with the current state of the data (HTTP 409).</summary>

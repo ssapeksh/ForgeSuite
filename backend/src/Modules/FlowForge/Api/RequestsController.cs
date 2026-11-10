@@ -93,7 +93,9 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
 
     /// <summary>
     /// Approve the current step. Allowed for current holders of the step's position, never for the creator.
-    /// Optional body: <c>{ "comment": "…" }</c>.
+    /// Optional body: <c>{ "comment": "…" }</c>. The final approval of a stock request holds every line's stock first
+    /// (ADR-008): when any line can't be held, 409 <c>request.stock_unavailable</c> with <c>shortages</c>, and the request
+    /// stays pending with nothing held.
     /// </summary>
     [HttpPost("{id:guid}/approve")]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]

@@ -39,10 +39,15 @@ public sealed record StockReservationInputDto(
     DateTimeOffset? ExpiresAtUtc);
 
 /// <summary>A reservation and its ledger lines: the Reserve, then the Release, Consume or Expire that ended it.</summary>
+/// <summary>
+/// A reservation with its ledger lines. <c>sourceType</c>, <c>sourceId</c> and <c>sourceLine</c> name the other module's
+/// record it holds stock for (ADR-008: "flowforge.request", the request id, its line number); null when made by hand.
+/// </summary>
 public sealed record StockReservationDto(
     Guid Id, Guid ProductId, string Sku, Guid WarehouseId, string WarehouseCode, decimal Quantity, ReservationStatus Status,
     string? Reference, string? Note, DateTimeOffset? ExpiresAtUtc, Guid ActorId, DateTimeOffset CreatedAtUtc,
-    DateTimeOffset? ClosedAtUtc, Guid? ClosedById, IReadOnlyList<StockMovementDto> Movements);
+    DateTimeOffset? ClosedAtUtc, Guid? ClosedById, string? SourceType, Guid? SourceId, int? SourceLine,
+    IReadOnlyList<StockMovementDto> Movements);
 
 /// <summary>Move stock from one warehouse to another (P2-4).</summary>
 public sealed record StockTransferInputDto(

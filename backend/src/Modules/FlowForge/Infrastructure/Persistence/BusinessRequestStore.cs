@@ -25,5 +25,17 @@ internal sealed class BusinessRequestStore(FlowForgeDbContext db) : IBusinessReq
 
     public void Add(BusinessRequest request) => db.BusinessRequests.Add(request);
 
+    public async Task<T> InDecisionAsync<T>(Guid requestId, Func<Task<T>> work, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // UPDLOCK: readers still read, but a second decision waits here until this transaction ends. The lock order is
+        // always this row first, then StockPilot's rows (on its own connection), and StockPilot never waits on FlowForge.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM [flowforge].[BusinessRequests] WITH (UPDLOCK, ROWLOCK) WHERE Id = {requestId};", cancellationToken);
+        var result = await work();
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

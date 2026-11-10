@@ -400,6 +400,16 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("SourceLine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -418,11 +428,18 @@ namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProductId", "CreatedAtUtc")
                         .IsDescending(false, true);
 
+                    b.HasIndex("SourceType", "SourceId", "SourceLine")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StockReservations_ActiveSource")
+                        .HasFilter("[Status] = N'Active' AND [SourceId] IS NOT NULL");
+
                     b.ToTable("StockReservations", "stockpilot", t =>
                         {
                             t.HasCheckConstraint("CK_StockReservations_Closed", "([Status] = N'Active' AND [ClosedAtUtc] IS NULL AND [ClosedById] IS NULL) OR ([Status] <> N'Active' AND [ClosedAtUtc] IS NOT NULL AND [ClosedById] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_StockReservations_Quantity", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_StockReservations_Source", "([SourceType] IS NULL AND [SourceId] IS NULL AND [SourceLine] IS NULL) OR ([SourceType] IS NOT NULL AND [SourceId] IS NOT NULL AND [SourceLine] >= 1)");
                         });
                 });
 

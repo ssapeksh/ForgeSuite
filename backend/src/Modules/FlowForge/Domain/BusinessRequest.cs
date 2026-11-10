@@ -177,6 +177,33 @@ public sealed class BusinessRequest
         Record(RequestAction.Rejected, RequestStatus.PendingApproval, approverId, now, step.StepNumber, text);
     }
 
+    /// <summary>
+    /// The final approval held the stock (ADR-008): each line gets the reservation that holds it, and the Approved entry
+    /// says so. Every line must be held; a partial answer is a bug in the caller, not a business outcome.
+    /// </summary>
+    public void RecordReservations(IReadOnlyDictionary<int, Guid> reservationByLine)
+    {
+        EnsureStatus(RequestStatus.Approved, "request.not_approved", "Only an approved request holds stock.");
+        if (reservationByLine.Count != _lines.Count || _lines.Any(l => !reservationByLine.ContainsKey(l.LineNumber)))
+            throw new ArgumentException("Every line needs exactly one reservation.", nameof(reservationByLine));
+
+        foreach (var line in _lines)
+            line.HeldBy(reservationByLine[line.LineNumber]);
+        NewEntry(RequestAction.Approved).AddDetails($"Stock reserved for {_lines.Count} line(s).");
+    }
+
+    /// <summary>A rejection gave back stock held by an earlier attempt to approve (ADR-008); said only when there was some.</summary>
+    public void RecordReleasedHolds(int released)
+    {
+        EnsureStatus(RequestStatus.Rejected, "request.not_rejected", "Only a rejected request gives its stock back.");
+        if (released > 0)
+            NewEntry(RequestAction.Rejected).AddDetails($"Released {released} stock hold(s) left by an earlier approval attempt.");
+    }
+
+    private RequestHistoryEntry NewEntry(RequestAction action) =>
+        _history.LastOrDefault(e => e.Action == action)
+        ?? throw new InvalidOperationException($"No new {action} entry: record the decision first.");
+
     // ToStatus is always the state after the change, so it can't be passed wrongly.
     private void Record(RequestAction action, RequestStatus? fromStatus, Guid actorId, DateTimeOffset at,
         int? stepNumber = null, string? comment = null, string? details = null) =>

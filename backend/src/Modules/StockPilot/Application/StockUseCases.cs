@@ -29,6 +29,19 @@ public interface IStockLedger
     Task<StockMovement> ReserveAsync(ReservationPlan plan, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Holds every plan's stock and stores the reservations with their Reserve movements in ONE transaction, all or
+    /// nothing (ADR-008). Balance rows are locked in (warehouse, product) order. Short: the plan that wasn't available
+    /// and how much was; AlreadyHeld: one of the source lines already has an active hold (a racing or repeated call).
+    /// </summary>
+    Task<ReserveAllOutcome> ReserveAllAsync(IReadOnlyList<ReservationPlan> plans, CancellationToken cancellationToken);
+
+    /// <summary>The active holds of one source (another module's record), by source line.</summary>
+    Task<IReadOnlyList<SourceHold>> ActiveHoldsForSourceAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken);
+
+    /// <summary>On hand minus reserved now (0 when nothing was ever stocked there). A read, not a promise.</summary>
+    Task<decimal> AvailableAsync(Guid productId, Guid warehouseId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Ends an Active reservation as <paramref name="outcome"/> with one guarded update, then gives the hold back
     /// (Released, Expired) or takes the stock out (Consumed), with its movement, in one transaction. 404
     /// reservation.not_found; 409 reservation.not_active when it already ended (it lost a race, or it's a repeat);
@@ -45,6 +58,22 @@ public interface IStockLedger
 }
 
 public sealed record StockCommand(Guid ProductId, Guid WarehouseId, decimal Quantity, string? Reference, string? Note);
+
+public enum ReserveAllStatus
+{
+    Done,
+    Short,
+    AlreadyHeld,
+}
+
+/// <summary>How <see cref="IStockLedger.ReserveAllAsync"/> went; for Short, which plan (by index) and what was available.</summary>
+public sealed record ReserveAllOutcome(ReserveAllStatus Status, int? ShortPlanIndex = null, decimal Available = 0)
+{
+    public static readonly ReserveAllOutcome Done = new(ReserveAllStatus.Done);
+}
+
+/// <summary>An active reservation held for one line of a source.</summary>
+public sealed record SourceHold(int SourceLine, Guid ReservationId, Guid ProductId, Guid WarehouseId, decimal Quantity);
 
 /// <summary>A reservation the expiry job should end, and who made it (recorded as the one who closed it).</summary>
 public sealed record DueReservation(Guid Id, Guid ActorId);

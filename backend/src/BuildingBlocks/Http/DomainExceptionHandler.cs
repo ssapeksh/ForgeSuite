@@ -27,18 +27,22 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails
             _ => (StatusCodes.Status409Conflict, "Conflict"),
         };
 
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = domain.Message,
+            Extensions = { ["code"] = domain.Code },
+        };
+        foreach (var (name, value) in domain.Extensions)
+            problem.Extensions.TryAdd(name, value); // never replaces "code" (or anything already there)
+
         httpContext.Response.StatusCode = status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = status,
-                Title = title,
-                Detail = domain.Message,
-                Extensions = { ["code"] = domain.Code },
-            },
+            ProblemDetails = problem,
         });
     }
 }
