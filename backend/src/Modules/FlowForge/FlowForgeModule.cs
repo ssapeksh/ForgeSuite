@@ -26,6 +26,7 @@ public static class FlowForgeModule
         services.AddScoped<SubmitRequest>();
         services.AddScoped<DecideRequest>();
         services.AddScoped<RequestLineCatalog>(); // ADR-008: request lines checked through StockPilot's catalog contract
+        services.AddScoped<RequestNames>(); // P6-1: names and position titles for the screens, through Core's directory
 
         // Approval flows and the rules that choose them (ADR-010).
         services.AddScoped<IApprovalFlowStore, ApprovalFlowStore>();

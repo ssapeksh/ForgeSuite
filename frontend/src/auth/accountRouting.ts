@@ -19,7 +19,11 @@ export const paths = {
   incidentsOverdue: '/incidents/overdue',
   incidentsApproaching: '/incidents/approaching',
   incidentsEscalated: '/incidents/escalated',
+  requests: '/requests',
 } as const;
+
+/** One request's page (P6-1). */
+export const requestPath = (id: string) => `${paths.requests}/${id}`;
 
 /** One incident's page. */
 export const incidentPath = (id: string) => `${paths.incidents}/${id}`;

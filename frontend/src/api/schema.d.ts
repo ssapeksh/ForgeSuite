@@ -3620,6 +3620,7 @@ export interface paths {
           page?: number;
           pageSize?: number;
           createdByMe?: boolean;
+          status?: components['schemas']['RequestStatus'];
         };
         header?: never;
         path?: never;
@@ -8395,6 +8396,8 @@ export interface components {
       decidedAtUtc: null | string;
       note: null | string;
       comment: null | string;
+      approverPositionTitle?: null | string;
+      decidedByName?: null | string;
     };
     ApprovalStepInputDto: {
       name: string;
@@ -8921,6 +8924,7 @@ export interface components {
       details: null | string;
       /** Format: date-time */
       occurredAtUtc: string;
+      actorName?: null | string;
     };
     RequestLineDto: {
       /** Format: int32 */
@@ -8979,6 +8983,7 @@ export interface components {
       submittedAtUtc: null | string;
       approvalSteps: components['schemas']['ApprovalStepDto'][];
       eTag: string;
+      createdByName?: null | string;
     };
     /** @enum {unknown} */
     RequestStatus: 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected';

@@ -1,6 +1,19 @@
-import { Card, CardContent, Chip, List, ListItem, ListItemText, Skeleton, Stack, Typography } from '@mui/material';
+import {
+  Card,
+  CardContent,
+  Chip,
+  Link,
+  List,
+  ListItem,
+  ListItemText,
+  Skeleton,
+  Stack,
+  Typography,
+} from '@mui/material';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router';
 import type { Schemas } from '../../api/client';
+import { requestPath } from '../../auth/accountRouting';
 import { ErrorPanel } from '../../layout/ErrorPanel';
 
 type Page = Schemas['PagedResultOfRequestResponseDto'];
@@ -22,17 +35,19 @@ const statusColor: Record<Status, 'default' | 'warning' | 'success' | 'error'> =
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-/** A Dashboard card: the total, then the first few requests (read-only until the Requests screens arrive). */
+/** A Dashboard card: the total, then the first few requests, each opening its page (P6-1), and a link to all of them. */
 export function RequestPanel({
   id,
   title,
   empty,
   query,
+  seeAll,
 }: {
   id: string;
   title: string;
   empty: string;
   query: UseQueryResult<Page>;
+  seeAll: string;
 }) {
   const headingId = `${id}-heading`;
 
@@ -66,13 +81,20 @@ export function RequestPanel({
                 }
               >
                 <ListItemText
-                  primary={request.title}
+                  primary={
+                    <Link component={RouterLink} to={requestPath(request.id)}>
+                      {request.title}
+                    </Link>
+                  }
                   secondary={`${request.priority ?? 'Normal'} priority · ${dateFormat.format(new Date(request.createdAtUtc))}`}
                 />
               </ListItem>
             ))}
           </List>
         )}
+        <Link component={RouterLink} to={seeAll} sx={{ display: 'inline-block', mt: 1 }}>
+          See all
+        </Link>
       </CardContent>
     </Card>
   );
