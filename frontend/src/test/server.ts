@@ -61,12 +61,13 @@ export const page = (items: Schemas['RequestResponseDto'][], totalCount = items.
   totalPages: Math.ceil(totalCount / 5),
 });
 
-/** /me, both Dashboard lists, all answering 200. */
+/** /me, both request lists and my open incidents (the Dashboard tiles everyone sees), all answering 200. */
 export function activeUserHandlers(me = makeMe(), mine = page([]), awaiting = page([])) {
   return [
     http.get(api('/api/users/me'), () => HttpResponse.json(me)),
     http.get(api('/api/requests'), () => HttpResponse.json(mine)),
     http.get(api('/api/requests/awaiting-my-approval'), () => HttpResponse.json(awaiting)),
+    http.get(api('/api/incidents'), () => HttpResponse.json(page([]))),
   ];
 }
 

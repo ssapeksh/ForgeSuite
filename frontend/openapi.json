@@ -3662,6 +3662,39 @@
         }
       }
     },
+    "/api/usage": {
+      "get": {
+        "tags": ["UsageSummary"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummaryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          }
+        }
+      }
+    },
     "/api/approval-flow-rules": {
       "get": {
         "tags": ["ApprovalFlowRules"],
@@ -6075,6 +6108,14 @@
           },
           {
             "name": "assignedToMe",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "open",
             "in": "query",
             "schema": {
               "type": "boolean",
@@ -11331,6 +11372,41 @@
           }
         }
       },
+      "ClientMonthUsageDto": {
+        "required": ["clientId", "name", "isActive", "plan", "requests", "units", "monthlyQuota", "percentUsed"],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "plan": {
+            "type": ["null", "string"]
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "units": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "monthlyQuota": {
+            "type": ["null", "integer"],
+            "format": "int64"
+          },
+          "percentUsed": {
+            "type": ["null", "number"],
+            "format": "double"
+          }
+        }
+      },
       "ClientUsageDto": {
         "required": ["clientId", "plan", "fromUtc", "toUtc", "days", "topRoutes", "monthToDate"],
         "type": "object",
@@ -13513,6 +13589,59 @@
           }
         }
       },
+      "UsageSummaryDto": {
+        "required": ["monthStart", "asOfUtc", "totals", "clients"],
+        "type": "object",
+        "properties": {
+          "monthStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotalsDto"
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientMonthUsageDto"
+            }
+          }
+        }
+      },
+      "UsageTotalsDto": {
+        "required": ["requests", "units", "succeeded", "clientErrors", "rateLimited", "serverErrors"],
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "units": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clientErrors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rateLimited": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverErrors": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "UserDto": {
         "required": [
           "id",
@@ -13686,6 +13815,9 @@
     },
     {
       "name": "ClientUsage"
+    },
+    {
+      "name": "UsageSummary"
     },
     {
       "name": "ApprovalFlowRules"

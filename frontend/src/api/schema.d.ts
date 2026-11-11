@@ -2828,6 +2828,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['UsageSummaryDto'];
+            'application/json': components['schemas']['UsageSummaryDto'];
+            'text/json': components['schemas']['UsageSummaryDto'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/approval-flow-rules': {
     parameters: {
       query?: never;
@@ -4607,6 +4658,7 @@ export interface paths {
           unassigned?: boolean;
           reportedByMe?: boolean;
           assignedToMe?: boolean;
+          open?: boolean;
           overdue?: boolean;
           page?: number;
           pageSize?: number;
@@ -8523,6 +8575,21 @@ export interface components {
       updatedAtUtc: string;
       eTag: string;
     };
+    ClientMonthUsageDto: {
+      /** Format: uuid */
+      clientId: string;
+      name: string;
+      isActive: boolean;
+      plan: null | string;
+      /** Format: int64 */
+      requests: number;
+      /** Format: int64 */
+      units: number;
+      /** Format: int64 */
+      monthlyQuota: null | number;
+      /** Format: double */
+      percentUsed: null | number;
+    };
     ClientUsageDto: {
       /** Format: uuid */
       clientId: string;
@@ -9315,6 +9382,28 @@ export interface components {
       requests: number;
       /** Format: int32 */
       averageDurationMs: number;
+    };
+    UsageSummaryDto: {
+      /** Format: date */
+      monthStart: string;
+      /** Format: date-time */
+      asOfUtc: string;
+      totals: components['schemas']['UsageTotalsDto'];
+      clients: components['schemas']['ClientMonthUsageDto'][];
+    };
+    UsageTotalsDto: {
+      /** Format: int64 */
+      requests: number;
+      /** Format: int64 */
+      units: number;
+      /** Format: int64 */
+      succeeded: number;
+      /** Format: int64 */
+      clientErrors: number;
+      /** Format: int64 */
+      rateLimited: number;
+      /** Format: int64 */
+      serverErrors: number;
     };
     UserDto: {
       /** Format: uuid */

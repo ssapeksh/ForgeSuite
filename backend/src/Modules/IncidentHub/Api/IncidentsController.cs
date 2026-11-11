@@ -57,15 +57,15 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
 
     /// <summary>
     /// The incidents you may see, newest first. Filters combine: <c>status</c>, <c>priority</c>, <c>categoryId</c>,
-    /// <c>assigneeId</c>, <c>unassigned</c>, <c>reportedByMe</c>, <c>assignedToMe</c>, <c>overdue</c> (open and past a
-    /// deadline right now).
+    /// <c>assigneeId</c>, <c>unassigned</c>, <c>reportedByMe</c>, <c>assignedToMe</c>, <c>open</c> (not Resolved or Closed),
+    /// <c>overdue</c> (open and past a deadline right now).
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<IncidentDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<IncidentDto>>> List([FromQuery] IncidentStatus? status, [FromQuery] IncidentPriority? priority,
         [FromQuery] int? categoryId, [FromQuery] Guid? assigneeId, [FromQuery] bool unassigned = false, [FromQuery] bool reportedByMe = false,
-        [FromQuery] bool assignedToMe = false, [FromQuery] bool overdue = false, [FromQuery] int page = 1,
+        [FromQuery] bool assignedToMe = false, [FromQuery] bool open = false, [FromQuery] bool overdue = false, [FromQuery] int page = 1,
         [FromQuery] int pageSize = Paging.DefaultPageSize, CancellationToken cancellationToken = default)
     {
         if (!Paging.IsValid(page, pageSize))
@@ -87,6 +87,8 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
             query = query.Where(x => x.ReportedBy == me);
         if (assignedToMe)
             query = query.Where(x => x.AssigneeId == me);
+        if (open)
+            query = query.Where(IncidentQueries.Open());
         if (overdue)
             query = query.Where(IncidentQueries.OverdueAt(clock.GetUtcNow()));
 

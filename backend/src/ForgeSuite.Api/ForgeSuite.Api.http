@@ -822,6 +822,15 @@ POST {{host}}/api/inventory/reservations/{{holds.response.body.$.items[1].id}}/c
 Authorization: Bearer {{graceToken}}
 Idempotency-Key: p5-consume-1-{{run}}
 
+### 100. The admin Dashboard's tiles (P6-3): API usage this month across every client (admins only; 403 for anyone else)
+GET {{host}}/api/usage
+Authorization: Bearer {{adminToken}}
+
+###
+# Open incidents (not Resolved or Closed): all of them for support and admins, only your own for anyone else
+GET {{host}}/api/incidents?open=true&pageSize=5
+Authorization: Bearer {{adminToken}}
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

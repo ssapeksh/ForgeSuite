@@ -80,6 +80,12 @@ cd S:\Project\ForgeSuite\frontend
 node scripts/fetch-openapi.mjs http://localhost:5199/openapi/v1.json; npx prettier --write openapi.json; npm run gen:types
 ```
 
+## Dashboard (P6-3)
+
+`/dashboard`, the first page after signing in. Every active account sees _Awaiting my approval_, _My requests_ and _My open incidents_ (reported by you, not Resolved or Closed). More tiles follow the roles that act on them: **support and admins** get _Open incidents_ (how many are open, how many overdue, and the most overdue with the deadline each one missed), **inventory operators and admins** _Low stock_ (each product's available quantity against its reorder threshold), and **admins** _Registrations waiting_ and _API usage this month_ (calls, units, rate-limited and server errors across every client, and the five clients closest to their monthly quota, each linking to its Usage tab; `GET /api/usage`).
+
+Each tile asks its own module and loads, fails (with _Try again_) and refreshes on its own, so one slow or broken module never blanks the page. A tile you don't see sends no request. Incident and usage tiles refresh every minute and when the window gets focus; changes you make on the Incidents, Inventory or API client pages refresh the matching tile too.
+
 ## Request pages (P6-1)
 
 **Requests** in the top bar, for every active account:

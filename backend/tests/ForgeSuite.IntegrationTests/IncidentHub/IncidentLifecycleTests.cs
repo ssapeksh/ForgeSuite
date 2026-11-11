@@ -179,7 +179,39 @@ public sealed class IncidentLifecycleTests(ForgeSuiteApiFactory factory) : IAsyn
         Assert.Equal("Heidi (Support Engineer)", Assert.Single(mine!.Items).AssigneeName);
     }
 
+    [Fact]
+    public async Task TheOpenFilter_LeavesOutResolvedAndClosed_AndCombinesWithTheOthers() // P6-3 decision 3a
+    {
+        var reporter = NewReporter();
+        var fresh = await ReportAsync(reporter);
+        var assigned = await OkAsync(_heidi, await ReportAsync(reporter), "assign", new { assigneeId = _heidiId });
+        var working = await OkAsync(_heidi, assigned, "start"); // InProgress; a new one stays Assigned below
+        assigned = await OkAsync(_heidi, await ReportAsync(reporter), "assign", new { assigneeId = _heidiId });
+        var resolved = await OkAsync(_heidi, await OkAsync(_heidi,
+            await OkAsync(_heidi, await ReportAsync(reporter), "assign", new { assigneeId = _heidiId }), "start"), "resolve", new { note = "Fixed." });
+        var closed = await OkAsync(reporter, await OkAsync(_heidi, await OkAsync(_heidi,
+            await OkAsync(_heidi, await ReportAsync(reporter), "assign", new { assigneeId = _heidiId }), "start"), "resolve", new { note = "Done." }), "close");
+        var someoneElses = await ReportAsync(NewReporter());
+
+        var open = await ListAsync(reporter, "reportedByMe=true&open=true");
+        Assert.Equal(new[] { fresh.Id, assigned.Id, working.Id }.Order(), open.Items.Select(i => i.Id).Order());
+        Assert.Equal(3, open.TotalCount);
+        Assert.Equal(new[] { fresh.Id, assigned.Id, working.Id, resolved.Id, closed.Id }.Order(),
+            (await ListAsync(reporter, "reportedByMe=true")).Items.Select(i => i.Id).Order());
+
+        // Support sees everyone's incidents; open still leaves out the finished ones, and combines with unassigned.
+        var support = await ListAsync(_heidi, "open=true&pageSize=100");
+        Assert.All(support.Items, i => Assert.True(i.Status is not (IncidentStatus.Resolved or IncidentStatus.Closed), $"{i.Number}: {i.Status}"));
+        Assert.DoesNotContain(resolved.Id, support.Items.Select(i => i.Id));
+        var unassigned = await ListAsync(_heidi, "open=true&unassigned=true&pageSize=100");
+        Assert.Contains(someoneElses.Id, unassigned.Items.Select(i => i.Id));
+        Assert.DoesNotContain(assigned.Id, unassigned.Items.Select(i => i.Id));
+    }
+
     // ---------- helpers ----------
+
+    private static async Task<ForgeSuite.BuildingBlocks.Pagination.PagedResult<IncidentDto>> ListAsync(HttpClient client, string query) =>
+        (await client.GetFromJsonAsync<ForgeSuite.BuildingBlocks.Pagination.PagedResult<IncidentDto>>($"/api/incidents?{query}", Json))!;
 
     private static async Task<IncidentDto> ReportAsync(HttpClient client, int categoryId = 1, string priority = "P1Critical")
     {

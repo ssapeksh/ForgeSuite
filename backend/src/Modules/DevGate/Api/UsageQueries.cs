@@ -76,6 +76,58 @@ public sealed class UsageQueries(DevGateDbContext db)
             UsagePeriod.PercentUsed(units, plan.MonthlyQuota)));
     }
 
+    /// <summary>
+    /// This month across every client (P6-3, ISSUE-080). Two queries: the month's records grouped by client in SQL (the
+    /// OccurredAtUtc index bounds the scan to this month), then the clients with their plans; a client without calls gets
+    /// zeros instead of disappearing, which a plain GROUP BY over the records would do.
+    /// </summary>
+    public async Task<UsageSummaryDto> MonthSummaryAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var monthStart = UsagePeriod.MonthStart(now);
+        var used = await db.ApiUsageRecords.AsNoTracking()
+            .Where(x => x.OccurredAtUtc >= monthStart)
+            .GroupBy(x => x.ApiClientId)
+            .Select(g => new
+            {
+                ClientId = g.Key,
+                Requests = g.LongCount(),
+                Units = g.Sum(x => (long)x.Units),
+                Succeeded = g.LongCount(x => x.StatusCode < 400),
+                ClientErrors = g.LongCount(x => x.StatusCode >= 400 && x.StatusCode < 500 && x.StatusCode != 429),
+                RateLimited = g.LongCount(x => x.StatusCode == 429),
+                ServerErrors = g.LongCount(x => x.StatusCode >= 500),
+            })
+            .ToDictionaryAsync(x => x.ClientId, cancellationToken);
+
+        var clients = await db.ApiClients.AsNoTracking()
+            .Select(c => new
+            {
+                c.Id, c.Name, c.IsActive,
+                Plan = c.Subscriptions.Where(s => s.IsActive)
+                    .Join(db.SubscriptionPlans, s => s.SubscriptionPlanId, p => p.Id, (_, p) => new { p.Code, p.MonthlyQuota }).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var rows = clients
+            .Select(c =>
+            {
+                var u = used.GetValueOrDefault(c.Id);
+                var units = u?.Units ?? 0;
+                return new ClientMonthUsageDto(c.Id, c.Name, c.IsActive, c.Plan?.Code, u?.Requests ?? 0, units, c.Plan?.MonthlyQuota,
+                    UsagePeriod.PercentUsed(units, c.Plan?.MonthlyQuota));
+            })
+            .OrderBy(r => r.PercentUsed is null)
+            .ThenByDescending(r => r.PercentUsed)
+            .ThenByDescending(r => r.Units)
+            .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var all = used.Values;
+        var totals = new UsageTotalsDto(all.Sum(x => x.Requests), all.Sum(x => x.Units), all.Sum(x => x.Succeeded), all.Sum(x => x.ClientErrors),
+            all.Sum(x => x.RateLimited), all.Sum(x => x.ServerErrors));
+        return new UsageSummaryDto(DateOnly.FromDateTime(monthStart.UtcDateTime), now, totals, rows);
+    }
+
     /// <summary>Every day from <paramref name="first"/> to <paramref name="last"/>, with zeros where nothing was called.</summary>
     public static IReadOnlyList<UsageDayDto> FillDays(DateOnly first, DateOnly last, IEnumerable<UsageDayDto> found)
     {
