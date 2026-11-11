@@ -12,6 +12,7 @@ import {
   server,
   usersHandler,
 } from '../test/server';
+import { serveRoleTiles } from '../test/dashboard';
 import { fakeAuth, renderApp } from '../test/render';
 
 const signedIn = () => fakeAuth({ isAuthenticated: true });
@@ -46,6 +47,7 @@ describe('signed out', () => {
 
 describe('signed in', () => {
   it('an Active account goes from Home to the Dashboard: counts, rows and profile', async () => {
+    serveRoleTiles(); // an admin also gets the support, stock and usage tiles (features/dashboard tests them)
     server.use(
       ...activeUserHandlers(
         makeMe({ roles: ['Admin', 'Requester'] }),
@@ -118,6 +120,7 @@ describe('signed in', () => {
       }),
       http.get(api('/api/requests'), () => notActive('Deactivated')),
       http.get(api('/api/requests/awaiting-my-approval'), () => notActive('Deactivated')),
+      http.get(api('/api/incidents'), () => notActive('Deactivated')),
     );
 
     renderApp('/dashboard', signedIn());

@@ -1,22 +1,25 @@
-import { Box, Button, Card, CardContent, Chip, Link, Stack, Typography } from '@mui/material';
-import { Link as RouterLink } from 'react-router';
+import { Box, Card, CardContent, Chip, Link, Stack, Typography } from '@mui/material';
 import { paths } from '../../auth/accountRouting';
 import { accountConsoleUrl } from '../../auth/oidc';
-import { hasRole, Roles } from '../../auth/roles';
+import { catalogEditors, hasAnyRole, hasRole, incidentSupport, Roles } from '../../auth/roles';
 import { useMe } from '../../auth/useMe';
-import { useRegistrations } from '../admin/registrations/queries';
 import { useAwaitingMyApproval, useMyRequests } from './queries';
 import { RequestPanel } from './RequestPanel';
+import { LowStockTile, MyIncidentsTile, RegistrationsTile, SupportIncidentsTile, UsageTile } from './Tiles';
 
-/** Home for an Active account: what I've raised, what waits for me, and who ForgeSuite thinks I am. */
+/**
+ * Home for an Active account (P6-3): what waits for me and what I've raised for everyone, then the tiles my roles act
+ * on: open and overdue incidents for support, low stock for operators, registrations and API usage for admins. Each
+ * tile loads (and fails) on its own; a tile is only mounted, and its query only sent, for the roles that see it.
+ */
 export function DashboardPage() {
   const { data: me } = useMe();
   const mine = useMyRequests();
   const awaitingMe = useAwaitingMyApproval();
-  const registrations = useRegistrations('Pending');
 
   // The AccountGate only renders this page once "me" has loaded.
   if (!me) return null;
+  const isAdmin = hasRole(me, Roles.Admin);
 
   return (
     <Stack spacing={3}>
@@ -24,34 +27,13 @@ export function DashboardPage() {
         Welcome, {me.displayName}
       </Typography>
 
-      {hasRole(me, Roles.Admin) && (
-        <Card component="section" aria-labelledby="registrations-heading" variant="outlined">
-          <CardContent>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
-              <div>
-                <Typography id="registrations-heading" variant="h6" component="h2">
-                  Registrations waiting
-                </Typography>
-                <Typography variant="h4" component="p" data-testid="registrations-count">
-                  {registrations.data ? registrations.data.length : '–'}
-                </Typography>
-              </div>
-              <Button component={RouterLink} to={paths.registrations} variant="outlined">
-                Review registrations
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
-      )}
-
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-        <RequestPanel
-          id="mine"
-          title="My requests"
-          empty="You haven't raised any requests yet."
-          query={mine}
-          seeAll={`${paths.requests}?view=mine`}
-        />
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' },
+        }}
+      >
         <RequestPanel
           id="awaiting"
           title="Awaiting my approval"
@@ -59,6 +41,18 @@ export function DashboardPage() {
           query={awaitingMe}
           seeAll={`${paths.requests}?view=awaiting`}
         />
+        <RequestPanel
+          id="mine"
+          title="My requests"
+          empty="You haven't raised any requests yet."
+          query={mine}
+          seeAll={`${paths.requests}?view=mine`}
+        />
+        <MyIncidentsTile />
+        {hasAnyRole(me, incidentSupport) && <SupportIncidentsTile />}
+        {hasAnyRole(me, catalogEditors) && <LowStockTile />}
+        {isAdmin && <RegistrationsTile />}
+        {isAdmin && <UsageTile />}
       </Box>
 
       <Card component="section" aria-labelledby="profile-heading" variant="outlined">

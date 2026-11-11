@@ -85,3 +85,18 @@ public sealed record ClientUsageDto(
 
 /// <summary>What a key's holder sees about its own client: this month against the quota, and the last 30 days.</summary>
 public sealed record ExternalUsageDto(string Plan, UsageMonthDto MonthToDate, IReadOnlyList<UsageDayDto> Days);
+
+// ---------- usage across all clients (P6-3, ISSUE-080): the admin Dashboard ----------
+
+/// <summary>
+/// This UTC month so far, across every client: the totals, and one row per client (idle ones with zeros), the highest
+/// share of quota first and unlimited plans last.
+/// </summary>
+public sealed record UsageSummaryDto(DateOnly MonthStart, DateTimeOffset AsOfUtc, UsageTotalsDto Totals, IReadOnlyList<ClientMonthUsageDto> Clients);
+
+/// <summary>Every client's calls this month, counted the same way as <see cref="UsageDayDto"/>.</summary>
+public sealed record UsageTotalsDto(long Requests, long Units, long Succeeded, long ClientErrors, long RateLimited, long ServerErrors);
+
+/// <summary>One client's month so far against its plan's quota; PercentUsed is null for an unlimited plan.</summary>
+public sealed record ClientMonthUsageDto(
+    Guid ClientId, string Name, bool IsActive, string? Plan, long Requests, long Units, long? MonthlyQuota, decimal? PercentUsed);

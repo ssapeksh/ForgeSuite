@@ -32,6 +32,20 @@ public sealed class ClientUsageController(UsageQueries usage, TimeProvider clock
 }
 
 /// <summary>
+/// Admins: this month's usage across every client (P6-3, closes ISSUE-080), for the Dashboard. Month to date only
+/// (decision 4a): the quota it's measured against is monthly; one client's longer history is its own report.
+/// </summary>
+[ApiController]
+[Route("api/usage")]
+[Authorize(Roles = Roles.Admin)]
+public sealed class UsageSummaryController(UsageQueries usage, TimeProvider clock) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(UsageSummaryDto), StatusCodes.Status200OK)]
+    public Task<UsageSummaryDto> Get(CancellationToken cancellationToken) => usage.MonthSummaryAsync(clock.GetUtcNow(), cancellationToken);
+}
+
+/// <summary>
 /// A client's own usage (needs usage.read): this month against its plan's quota and the last 30 days. The call itself
 /// is recorded after it has answered, so it isn't in its own numbers yet.
 /// </summary>

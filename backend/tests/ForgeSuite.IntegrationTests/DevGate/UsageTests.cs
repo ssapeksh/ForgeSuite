@@ -112,6 +112,55 @@ public sealed class UsageTests(ForgeSuiteApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheSummary_HasEveryClient_ThisMonthOnly_HighestShareFirst_AndUnlimitedLast() // P6-3, ISSUE-080
+    {
+        // Other tests' clients share this database, so the totals are checked as a difference, and the order on these four.
+        var (busy, _) = await ClientWithKeyAsync(); // FREE: 10 000 units a month
+        var (quiet, _) = await ClientWithKeyAsync();
+        var (idle, _) = await ClientWithKeyAsync();
+        var (unlimited, _) = await ClientWithKeyAsync();
+        await ChangePlanAsync(unlimited.Id, ThreePerHourPlan); // no quota
+        var before = (await _admin.GetFromJsonAsync<UsageSummaryDto>("/api/usage", Json))!.Totals;
+
+        var now = DateTimeOffset.UtcNow;
+        var monthStart = UsagePeriod.MonthStart(now);
+        await WithDbAsync(async db =>
+        {
+            db.ApiUsageRecords.AddRange(Calls(busy.Id, 37, 200, now));
+            db.ApiUsageRecords.AddRange(Calls(busy.Id, 1, 404, now).Concat(Calls(busy.Id, 1, 429, now)).Concat(Calls(busy.Id, 1, 500, now)));
+            db.ApiUsageRecords.AddRange(Calls(busy.Id, 1, 200, monthStart)); // the first instant of the month counts
+            db.ApiUsageRecords.AddRange(Calls(busy.Id, 5, 200, monthStart.AddTicks(-1))); // last month doesn't
+            db.ApiUsageRecords.AddRange(Calls(quiet.Id, 10, 200, now));
+            db.ApiUsageRecords.AddRange(Calls(unlimited.Id, 500, 200, now));
+            return await db.SaveChangesAsync();
+        });
+
+        var summary = (await _admin.GetFromJsonAsync<UsageSummaryDto>("/api/usage", Json))!;
+
+        Assert.Equal(DateOnly.FromDateTime(monthStart.UtcDateTime), summary.MonthStart);
+        var row = summary.Clients.ToDictionary(c => c.ClientId);
+        Assert.Equal((41L, 40L, (long?)10_000, (decimal?)0.4m, "FREE"),
+            (row[busy.Id].Requests, row[busy.Id].Units, row[busy.Id].MonthlyQuota, row[busy.Id].PercentUsed, row[busy.Id].Plan));
+        Assert.Equal((10L, 10L, (decimal?)0.1m), (row[quiet.Id].Requests, row[quiet.Id].Units, row[quiet.Id].PercentUsed));
+        Assert.Equal((0L, 0L, (decimal?)0.0m, true), (row[idle.Id].Requests, row[idle.Id].Units, row[idle.Id].PercentUsed, row[idle.Id].IsActive));
+        Assert.Equal((500L, (long?)null, (decimal?)null), (row[unlimited.Id].Units, row[unlimited.Id].MonthlyQuota, row[unlimited.Id].PercentUsed));
+
+        var order = summary.Clients.Select(c => c.ClientId).ToList();
+        Assert.True(order.IndexOf(busy.Id) < order.IndexOf(quiet.Id) && order.IndexOf(quiet.Id) < order.IndexOf(idle.Id)
+                    && order.IndexOf(idle.Id) < order.IndexOf(unlimited.Id), "highest share first, unlimited plans last");
+        Assert.DoesNotContain(summary.Clients.SkipWhile(c => c.PercentUsed is not null), c => c.PercentUsed is not null); // no quota after unlimited
+
+        var after = summary.Totals;
+        Assert.Equal((551L, 550L, 548L, 1L, 1L, 1L), (after.Requests - before.Requests, after.Units - before.Units, after.Succeeded - before.Succeeded,
+            after.ClientErrors - before.ClientErrors, after.RateLimited - before.RateLimited, after.ServerErrors - before.ServerErrors));
+        Assert.Equal(after.Requests, summary.Clients.Sum(c => c.Requests));
+        Assert.Equal(after.Units, summary.Clients.Sum(c => c.Units));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.CreateClientAs("usage-requester", Roles.Requester).GetAsync("/api/usage")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/usage")).StatusCode);
+    }
+
+    [Fact]
     public async Task AClient_SeesOnlyItsOwnUsage_AndOnlyWithUsageRead()
     {
         var (_, other) = await ClientWithKeyAsync();
@@ -181,6 +230,9 @@ public sealed class UsageTests(ForgeSuiteApiFactory factory) : IAsyncLifetime
     // ---------- helpers ----------
 
     private async Task FlushAsync() => await factory.Services.GetRequiredService<IUsageRecorder>().FlushAsync(CancellationToken.None);
+
+    private static IEnumerable<ApiUsageRecord> Calls(Guid clientId, int count, int status, DateTimeOffset at) =>
+        Enumerable.Range(0, count).Select(_ => new ApiUsageRecord(clientId, null, "GET", "external/v1/whoami", status, 5, at));
 
     private HttpClient KeyClient(string? key)
     {

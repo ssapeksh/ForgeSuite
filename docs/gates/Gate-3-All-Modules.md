@@ -18,7 +18,7 @@ FlowForge is reviewed formally here for the first time: Gates 0 and 1 weren't wr
 The scope's example endpoints all exist, with two deliberate differences:
 
 - **IncidentHub** has one action per transition (`/assign`, `/start`, `/resolve`, `/reopen`, `/close`, `/triage`) instead of a generic `POST /status` (P3-1b decision 1a): each command has its own rules, notes and `If-Match`.
-- **DevGate** has no cross-client `GET /api/usage` (decided at this gate, 2a). Per-client reports (`GET /api/clients/{id}/usage`, the Usage tab) and a client's own usage (`GET /external/v1/usage`, scope `usage.read`) cover every acceptance criterion; an all-clients overview is added when an administrator needs one.
+- **DevGate** has no cross-client `GET /api/usage` (decided at this gate, 2a). Per-client reports (`GET /api/clients/{id}/usage`, the Usage tab) and a client's own usage (`GET /external/v1/usage`, scope `usage.read`) cover every acceptance criterion; an all-clients overview is added when an administrator needs one. **Closed in P6-3:** `GET /api/usage` (this month across every client) now backs the admin Dashboard's usage tile (ISSUE-080).
 
 ## 2. Acceptance criteria: the evidence
 

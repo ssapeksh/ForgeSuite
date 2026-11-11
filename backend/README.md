@@ -285,7 +285,7 @@ Other modules report too ([ADR-008](../docs/adr/ADR-008-cross-module-approval-re
 | P3Medium | 4 h | 3 days |
 | P4Low | 1 day | 5 days |
 
-Reporters see their own incidents, assignees theirs, `SupportAgent` and `Admin` see all; anyone else gets 404. `GET /api/incidents` filters by `status`, `priority`, `categoryId`, `assigneeId`, `unassigned`, `reportedByMe`, `assignedToMe` and `overdue`; `GET /api/incidents/{id}/history` is the status timeline. `GET /api/incidents/assignees` (support and admins) lists the support team: the members of the `IT-SUP` department and below (setting `IncidentHub:SupportDepartmentCode`). Reference lists: `/api/incident-categories`, `/api/sla-policies`, `/api/escalation-levels`.
+Reporters see their own incidents, assignees theirs, `SupportAgent` and `Admin` see all; anyone else gets 404. `GET /api/incidents` filters by `status`, `priority`, `categoryId`, `assigneeId`, `unassigned`, `reportedByMe`, `assignedToMe`, `open` (not Resolved or Closed; P6-3) and `overdue`; `GET /api/incidents/{id}/history` is the status timeline. `GET /api/incidents/assignees` (support and admins) lists the support team: the members of the `IT-SUP` department and below (setting `IncidentHub:SupportDepartmentCode`). Reference lists: `/api/incident-categories`, `/api/sla-policies`, `/api/escalation-levels`.
 
 **Lifecycle** (P3-1b): `POST /api/incidents/{id}/…`, each with `If-Match` (428 without, 412 stale):
 
@@ -347,7 +347,7 @@ Applications call `/external/v1/…` with their key in the **`X-Api-Key` header*
 
 Each key is looked up on every call, so a revoke, a deactivation or a scope change applies to the next request. Counters are kept in memory **per API instance** and reset on restart. `lastUsedAtUtc` is updated at most once a minute per key. The document for partners: `/openapi/external.json` (Development).
 
-**Usage** (P4-3, ADR-018 §Usage): every external call with an accepted key is recorded (route template, status, duration; never the URL), including 403 and 429; a 429 counts 0 units. Records are buffered and written in batches every 2 s, so they appear a moment after the call. Admins: `GET /api/clients/{id}/usage?fromUtc=&toUtc=` (by UTC day, top routes, month against the quota; default 30 days, at most 90). Records older than 90 days are deleted hourly (`DevGate:UsageRetentionDays`). **In Development both write to your database**; switch them off with `DevGate:UsageWriter:Enabled=false` (usage then stays in memory and is lost at shutdown) and `DevGate:UsagePurge:Enabled=false`.
+**Usage** (P4-3, ADR-018 §Usage): every external call with an accepted key is recorded (route template, status, duration; never the URL), including 403 and 429; a 429 counts 0 units. Records are buffered and written in batches every 2 s, so they appear a moment after the call. Admins: `GET /api/clients/{id}/usage?fromUtc=&toUtc=` (by UTC day, top routes, month against the quota; default 30 days, at most 90), and `GET /api/usage` for this UTC month across every client (P6-3, the admin Dashboard: totals, and one row per client with its plan and share of the quota, idle clients included, highest share first and unlimited plans last). Records older than 90 days are deleted hourly (`DevGate:UsageRetentionDays`). **In Development both write to your database**; switch them off with `DevGate:UsageWriter:Enabled=false` (usage then stays in memory and is lost at shutdown) and `DevGate:UsagePurge:Enabled=false`.
 
 ## Tests
 
