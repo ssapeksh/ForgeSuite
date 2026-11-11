@@ -726,6 +726,102 @@ X-Api-Key: {{apiKey.response.body.$.apiKey}}
 GET {{host}}/api/clients/{{apiClient.response.body.$.id}}/usage
 Authorization: Bearer {{adminToken}}
 
+### ---------- Phase 5: an approved stock request reserves stock (ADR-008) ----------
+# Across FlowForge, StockPilot and IncidentHub. Needs the migrations AddRequestLines (flowforge), AddReservationSource
+# (stockpilot) and AddIncidentSource (incidenthub); grace, alice and bob signed in (top of the file); @warehouseId (set above step 40).
+# The same story as the test CrossModule/StockRequestStoryTests. Bump @run for a fresh walkthrough.
+
+### 90. grace adds two products: bolts and cable
+# @name bolts
+POST {{host}}/api/products
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{ "sku": "BLT-M8-{{run}}", "name": "M8 bolt", "categoryId": 1, "unitOfMeasureId": 1, "reorderThreshold": 0 }
+
+###
+# @name cable
+POST {{host}}/api/products
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+
+{ "sku": "CBL-2C-{{run}}", "name": "Two-core cable (m)", "categoryId": 1, "unitOfMeasureId": 1, "reorderThreshold": 0 }
+
+### 91. grace receives 10 bolts and only 2 m of cable
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: p5-bolts-{{run}}
+
+{ "productId": "{{bolts.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 10 }
+
+###
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: p5-cable-{{run}}
+
+{ "productId": "{{cable.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 2 }
+
+### 92. alice asks for 6 bolts and 4 m of cable (a STOCK request with lines)
+# @name stockRequest
+POST {{host}}/api/requests
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "title": "Repair line 3", "description": "Bolts and cable for the conveyor.", "requestTypeCode": "STOCK", "priority": "High",
+  "lines": [
+    { "productId": "{{bolts.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 6 },
+    { "productId": "{{cable.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 4 }
+  ]
+}
+
+### 93. Its lines, as StockPilot's catalog describes them now; then alice submits (it goes to bob)
+GET {{host}}/api/requests/{{stockRequest.response.body.$.id}}/lines
+Authorization: Bearer {{aliceToken}}
+
+###
+POST {{host}}/api/requests/{{stockRequest.response.body.$.id}}/submit
+Authorization: Bearer {{aliceToken}}
+
+### 94. bob approves: 409 request.stock_unavailable. "shortages" says line 2 has 2 of 4; "incident" is the INC-n it was
+#      reported as (Inventory, P2 because the request is High). Nothing is held; the request stays pending.
+# @name shortage
+POST {{host}}/api/requests/{{stockRequest.response.body.$.id}}/approve
+Authorization: Bearer {{bobToken}}
+
+### 95. bob reported it, so bob can see the incident (support and admins too). Approving again now adds a comment to it.
+GET {{host}}/api/incidents/{{shortage.response.body.$.incident.id}}
+Authorization: Bearer {{bobToken}}
+
+### 96. The cable arrives: grace receives 3 m more
+POST {{host}}/api/inventory/receipts
+Authorization: Bearer {{graceToken}}
+Content-Type: application/json
+Idempotency-Key: p5-cable-more-{{run}}
+
+{ "productId": "{{cable.response.body.$.id}}", "warehouseId": "{{warehouseId}}", "quantity": 3 }
+
+### 97. bob approves again: 200 Approved. Every line is held now (the history says "Stock reserved for 2 line(s).")
+POST {{host}}/api/requests/{{stockRequest.response.body.$.id}}/approve
+Authorization: Bearer {{bobToken}}
+
+### 98. grace finds the request's holds (no expiry, the source is the request)
+# @name holds
+GET {{host}}/api/inventory/reservations?sourceId={{stockRequest.response.body.$.id}}&status=Active
+Authorization: Bearer {{graceToken}}
+
+### 99. grace takes the stock out: consume each hold (run once per hold; the second is items[1])
+POST {{host}}/api/inventory/reservations/{{holds.response.body.$.items[0].id}}/consume
+Authorization: Bearer {{graceToken}}
+Idempotency-Key: p5-consume-0-{{run}}
+
+###
+POST {{host}}/api/inventory/reservations/{{holds.response.body.$.items[1].id}}/consume
+Authorization: Bearer {{graceToken}}
+Idempotency-Key: p5-consume-1-{{run}}
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

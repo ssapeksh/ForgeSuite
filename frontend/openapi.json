@@ -11804,6 +11804,12 @@
           },
           "assigneeName": {
             "type": ["null", "string"]
+          },
+          "sourceModule": {
+            "type": ["null", "string"]
+          },
+          "sourceReference": {
+            "type": ["null", "string"]
           }
         }
       },

@@ -386,7 +386,11 @@ public sealed class IncidentsController(IncidentHubDbContext db, CurrentIncident
             x.Status != IncidentStatus.Resolved && x.Status != IncidentStatus.Closed
                 && ((x.FirstRespondedAtUtc == null && x.ResponseDueAtUtc < now) || x.ResolutionDueAtUtc < now),
             x.CreatedAtUtc, x.UpdatedAtUtc,
-            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName))));
+            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName)))
+        {
+            SourceModule = x.SourceModule,
+            SourceReference = x.SourceReference,
+        });
     }
 }
 

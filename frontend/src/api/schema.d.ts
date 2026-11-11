@@ -8661,6 +8661,8 @@ export interface components {
       eTag: string;
       reportedByName?: null | string;
       assigneeName?: null | string;
+      sourceModule?: null | string;
+      sourceReference?: null | string;
     };
     IncidentNoteDto: {
       note: string;

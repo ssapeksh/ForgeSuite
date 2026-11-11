@@ -2,7 +2,7 @@
 
 An enterprise operations platform built with ASP.NET Core 10, EF Core, SQL Server, React, and TypeScript. It covers workflow approvals, inventory management, incident/SLA tracking, and external API access management. It starts as a modular monolith and has a planned path to microservices.
 
-> **Status:** all four modules are built (Phases 1–4) and reviewed together at [Gate 3](docs/gates/Gate-3-All-Modules.md). Sign-in is through Keycloak with account approval by an administrator. The web app has inventory, incident and admin screens (registrations, API clients) and lists requests on the Dashboard; request forms and approvals in the browser come in Phase 6. Next: cross-module integration (Phase 5).
+> **Status:** all four modules are built (Phases 1–4) and reviewed together at [Gate 3](docs/gates/Gate-3-All-Modules.md). Sign-in is through Keycloak with account approval by an administrator. The web app has inventory, incident and admin screens (registrations, API clients) and lists requests on the Dashboard; request forms and approvals in the browser come in Phase 6. Cross-module integration is done (Phase 5, [ADR-008](docs/adr/ADR-008-cross-module-approval-reservation.md)): an approved stock request reserves its stock in StockPilot, and a shortage becomes an IncidentHub incident. Next: the remaining screens (Phase 6).
 
 ## Repository layout
 

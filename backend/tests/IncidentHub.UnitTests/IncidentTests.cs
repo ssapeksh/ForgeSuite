@@ -82,4 +82,25 @@ public sealed class IncidentTests
 
     [Fact]
     public void TheNumber_IsShownWithItsPrefix() => Assert.Equal("INC-1001", Incident.FormatNumber(1001));
+
+    // ---------- P5-3 (ADR-008): incidents another module reports ----------
+
+    [Fact]
+    public void AnIncidentFromAnotherModule_RemembersItsSource_OneReportedByAPersonHasNone()
+    {
+        var request = Guid.NewGuid().ToString("D");
+        var fromFlowForge = Incident.Report("Stock shortage: Repair line 3", "Line 2: 2 of 4 available.", App, IncidentPriority.P2High, null,
+            Reporter, new FixedTimeProvider(Now), new IncidentSource("flowforge.request", request));
+
+        Assert.Equal(("flowforge.request", request), (fromFlowForge.SourceModule, fromFlowForge.SourceReference));
+        Assert.Equal((null, null), (Report().SourceModule, Report().SourceReference));
+    }
+
+    [Theory]
+    [InlineData("", "ref")]
+    [InlineData("flowforge.request", " ")]
+    [InlineData("a-module-name-that-is-much-too-long", "ref")]
+    public void ASourceNeedsAModuleAndAReference(string module, string reference) =>
+        Assert.Throws<ArgumentException>(() => Incident.Report("Stock shortage", "Short.", App, IncidentPriority.P3Medium, null, Reporter,
+            new FixedTimeProvider(Now), new IncidentSource(module, reference)));
 }

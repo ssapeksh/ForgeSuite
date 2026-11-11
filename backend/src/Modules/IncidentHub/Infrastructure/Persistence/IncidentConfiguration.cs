@@ -65,6 +65,9 @@ internal sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
             table.HasCheckConstraint("CK_Incidents_Deadlines",
                 "([ResponseDueAtUtc] IS NULL AND [ResolutionDueAtUtc] IS NULL) OR "
                 + "([ResponseDueAtUtc] IS NOT NULL AND [ResolutionDueAtUtc] IS NOT NULL AND [ResolutionDueAtUtc] >= [ResponseDueAtUtc])");
+            // A source is both columns or neither (ADR-008).
+            table.HasCheckConstraint("CK_Incidents_Source",
+                "([SourceModule] IS NULL AND [SourceReference] IS NULL) OR ([SourceModule] IS NOT NULL AND [SourceReference] IS NOT NULL)");
         });
         incident.HasRowVersion();
         incident.Property(x => x.Id).ValueGeneratedNever();
@@ -78,8 +81,13 @@ internal sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
         incident.Property(x => x.Description).HasMaxLength(Incident.DescriptionMaxLength);
         incident.Property(x => x.Priority).HasConversion<string>().HasMaxLength(16);
         incident.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
-        incident.Property(x => x.SourceModule).HasMaxLength(32);
-        incident.Property(x => x.SourceReference).HasMaxLength(64);
+        incident.Property(x => x.SourceModule).HasMaxLength(Incident.SourceModuleMaxLength);
+        incident.Property(x => x.SourceReference).HasMaxLength(Incident.SourceReferenceMaxLength);
+        // ADR-008 decision 6a: one incident per source that isn't Closed, so repeated or racing reports of the same problem
+        // add to one incident. Once it's Closed, the next report opens a new one.
+        incident.HasIndex(x => new { x.SourceModule, x.SourceReference }).IsUnique()
+            .HasFilter("[Status] <> N'Closed' AND [SourceReference] IS NOT NULL")
+            .HasDatabaseName("UX_Incidents_OpenSource");
 
         incident.HasOne<IncidentCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         incident.HasOne<SlaPolicy>().WithMany().HasForeignKey(x => x.SlaPolicyId).OnDelete(DeleteBehavior.Restrict);

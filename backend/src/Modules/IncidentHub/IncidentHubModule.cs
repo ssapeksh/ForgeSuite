@@ -1,5 +1,6 @@
 using ForgeSuite.BuildingBlocks.BackgroundJobs;
 using ForgeSuite.BuildingBlocks.Persistence;
+using ForgeSuite.Contracts.Incidents;
 using ForgeSuite.Modules.IncidentHub.Application;
 using ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,7 @@ public static class IncidentHubModule
         services.AddScoped<SupportTeam>();
         services.AddScoped<PeopleNames>();
         services.AddScoped<ReportIncident>();
+        services.AddScoped<IIncidentReporter, IncidentsForOtherModules>(); // ADR-008: problems other modules report
         services.AddScoped<ChangeIncident>();
         services.AddScoped<CommentOnIncident>();
 
