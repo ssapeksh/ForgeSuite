@@ -4780,6 +4780,13 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RequestStatus"
+            }
           }
         ],
         "responses": {
@@ -11073,6 +11080,12 @@
           },
           "comment": {
             "type": ["null", "string"]
+          },
+          "approverPositionTitle": {
+            "type": ["null", "string"]
+          },
+          "decidedByName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -12510,6 +12523,9 @@
           "occurredAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "actorName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -12682,6 +12698,9 @@
           },
           "eTag": {
             "type": "string"
+          },
+          "createdByName": {
+            "type": ["null", "string"]
           }
         }
       },

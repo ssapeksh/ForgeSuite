@@ -45,12 +45,19 @@ export function DashboardPage() {
       )}
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-        <RequestPanel id="mine" title="My requests" empty="You haven't raised any requests yet." query={mine} />
+        <RequestPanel
+          id="mine"
+          title="My requests"
+          empty="You haven't raised any requests yet."
+          query={mine}
+          seeAll={`${paths.requests}?view=mine`}
+        />
         <RequestPanel
           id="awaiting"
           title="Awaiting my approval"
           empty="Nothing is waiting for you."
           query={awaitingMe}
+          seeAll={`${paths.requests}?view=awaiting`}
         />
       </Box>
 

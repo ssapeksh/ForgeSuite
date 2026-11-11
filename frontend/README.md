@@ -80,6 +80,17 @@ cd S:\Project\ForgeSuite\frontend
 node scripts/fetch-openapi.mjs http://localhost:5199/openapi/v1.json; npx prettier --write openapi.json; npm run gen:types
 ```
 
+## Request pages (P6-1)
+
+**Requests** in the top bar, for every active account:
+
+- **All requests** (`/requests`): the requests you may see ([ADR-013](../docs/adr/ADR-013-request-visibility.md): your own, the ones routed to a position you hold, the ones you decided; everything for admins). Views _All I can see_, _Mine_ and _Waiting for me_ (oldest first, no status filter), and a status filter, all in the address. Each row shows who raised it and which position it is waiting for, by name.
+- **A request** (`/requests/{id}`): its details, the approval route step by step (position, decision, who, when, comment), a stock request's lines with whether each is reserved yet, and its history by name. Buttons follow what the API allows: _Submit for approval_ for the creator of a draft; _Approve_ (optional comment) and _Reject_ (reason required) for a holder of the current step's position, never the creator. Every command sends the request's version (`If-Match`); if someone else acted first, the dialog closes with a warning and the page reloads.
+- **Not enough stock** ([ADR-008](../docs/adr/ADR-008-cross-module-approval-reservation.md)): approving a stock request that can't be held keeps the dialog open with the short lines (requested, available) and a link to the incident it was reported as (`INC-n`). Nothing is reserved and the request stays pending.
+- The Dashboard's _My requests_ and _Awaiting my approval_ link to each request and to the matching view.
+
+Creating and editing requests (with stock lines) is P6-2.
+
 ## Inventory pages (P2-6a)
 
 **Inventory** in the top bar: **Stock** (balances with on hand, reserved and available, plus low stock), **Products** (search), **Warehouses** for every active account. Inventory operators and admins also get **Movements** (the ledger, with date filters), **Transfers** and **Reservations** (each opens with its ledger lines). Paging and filters live in the address (`?page=2&warehouseId=…`), so reload, Back and shared links show the same page. The pages are one lazy chunk with the data grid, downloaded on the first visit to any of them. Changing things (P2-6b):

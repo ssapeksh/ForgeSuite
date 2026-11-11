@@ -26,7 +26,8 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 /// </summary>
 [ApiController]
 [Route("api/requests")]
-public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<FlowForgeOptions> options, CurrentRequestViewer viewer)
+public sealed class RequestsController(
+    FlowForgeDbContext dbContext, IOptions<FlowForgeOptions> options, CurrentRequestViewer viewer, RequestNames names)
     : ControllerBase
 {
     private string Currency => options.Value.Currency;
@@ -137,7 +138,7 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     public async Task<ActionResult<RequestResponseDto>> GetById(Guid id, CancellationToken cancellationToken)
     {
         var dto = await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
-        return dto is null ? NotFound() : WithETag(dto);
+        return dto is null ? NotFound() : WithETag(await NamedAsync(dto, cancellationToken));
     }
 
     /// <summary>The request's timeline, oldest first: who did what, when, and why (comments). Same visibility as the request.</summary>
@@ -149,11 +150,13 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         if (!await (await Visible(cancellationToken)).AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
-        return await dbContext.RequestHistory.AsNoTracking()
+        var entries = await dbContext.RequestHistory.AsNoTracking()
             .Where(x => x.BusinessRequestId == id)
             .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
             .Select(x => new RequestHistoryEntryDto(x.Action, x.FromStatus, x.ToStatus, x.StepNumber, x.ActorId, x.Comment, x.Details, x.OccurredAtUtc))
             .ToListAsync(cancellationToken);
+        var name = await names.PeopleAsync(entries.Select(e => (Guid?)e.ActorId), cancellationToken);
+        return entries.Select(e => e with { ActorName = name(e.ActorId) }).ToList();
     }
 
     /// <summary>
@@ -190,15 +193,15 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     }
 
     /// <summary>
-    /// The requests you may see (ADR-013), newest first; <c>?createdByMe=true</c> for only your own ("My requests").
-    /// The counts and pages only ever include visible requests.
+    /// The requests you may see (ADR-013), newest first; <c>?createdByMe=true</c> for only your own ("My requests"),
+    /// <c>?status=</c> for one status (P6-1). The counts and pages only ever include visible requests.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<RequestResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<RequestResponseDto>>> List(
         [FromQuery] int page = 1, [FromQuery] int pageSize = Paging.DefaultPageSize, [FromQuery] bool createdByMe = false,
-        CancellationToken cancellationToken = default)
+        [FromQuery] RequestStatus? status = null, CancellationToken cancellationToken = default)
     {
         if (!Paging.IsValid(page, pageSize))
             return InvalidPaging();
@@ -210,10 +213,13 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
             query = query.Where(x => x.CreatedBy == me);
         }
 
-        return await Project(query
+        if (status is { } wanted)
+            query = query.Where(x => x.Status == wanted);
+
+        return await NamedAsync(await Project(query
                 .OrderByDescending(x => x.CreatedAtUtc)
                 .ThenByDescending(x => x.Id))
-            .ToPagedResultAsync(page, pageSize, cancellationToken);
+            .ToPagedResultAsync(page, pageSize, cancellationToken), cancellationToken);
     }
 
     /// <summary>Requests whose current step is waiting for a position you hold, longest-waiting first. Never your own.</summary>
@@ -232,13 +238,13 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
         var myPositions = caller.PositionIds.ToList();
 
         // Already a subset of what the caller may see (routed to their positions); Visible keeps the rule in one place.
-        return await Project((await Visible(cancellationToken))
+        return await NamedAsync(await Project((await Visible(cancellationToken))
                 .Where(x => x.Status == RequestStatus.PendingApproval && x.CreatedBy != me)
                 .Where(x => x.ApprovalSteps.Any(s => s.Status == ApprovalStepStatus.Pending && myPositions.Contains(s.ApproverPositionId)))
                 // Submitted before Slice D: no SubmittedAtUtc, so fall back to the last change.
                 .OrderBy(x => x.SubmittedAtUtc ?? x.UpdatedAtUtc)
                 .ThenBy(x => x.Id))
-            .ToPagedResultAsync(page, pageSize, cancellationToken);
+            .ToPagedResultAsync(page, pageSize, cancellationToken), cancellationToken);
     }
 
     // [Required] has already refused missing values (400 with the field), so the nullable members are set here.
@@ -256,7 +262,29 @@ public sealed class RequestsController(FlowForgeDbContext dbContext, IOptions<Fl
     /// the caller can always see it (they created it, or just decided a step of it).
     /// </summary>
     private async Task<RequestResponseDto> ReadAsync(Guid id, CancellationToken cancellationToken) =>
-        WithETag(await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleAsync(cancellationToken));
+        WithETag(await NamedAsync(await Project((await Visible(cancellationToken)).Where(x => x.Id == id)).SingleAsync(cancellationToken),
+            cancellationToken));
+
+    // ---------- Names (P6-1 decision 3a): read through Core's directory after the query, once per response ----------
+
+    private async Task<RequestResponseDto> NamedAsync(RequestResponseDto dto, CancellationToken cancellationToken) =>
+        (await NamedAsync([dto], cancellationToken))[0];
+
+    private async Task<PagedResult<RequestResponseDto>> NamedAsync(PagedResult<RequestResponseDto> page, CancellationToken cancellationToken) =>
+        page with { Items = await NamedAsync(page.Items, cancellationToken) };
+
+    private async Task<IReadOnlyList<RequestResponseDto>> NamedAsync(IReadOnlyList<RequestResponseDto> items, CancellationToken cancellationToken)
+    {
+        var person = await names.PeopleAsync(items.SelectMany(r => r.ApprovalSteps.Select(s => s.DecidedBy).Append(r.CreatedBy)), cancellationToken);
+        var position = await names.PositionsAsync(items.SelectMany(r => r.ApprovalSteps.Select(s => s.ApproverPositionId)), cancellationToken);
+        return items.Select(r => r with
+        {
+            CreatedByName = person(r.CreatedBy),
+            ApprovalSteps = r.ApprovalSteps
+                .Select(s => s with { ApproverPositionTitle = position(s.ApproverPositionId), DecidedByName = person(s.DecidedBy) })
+                .ToList(),
+        }).ToList();
+    }
 
     private RequestResponseDto WithETag(RequestResponseDto dto)
     {

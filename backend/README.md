@@ -83,7 +83,7 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser
 | `GET /api/requests/{id}/history` | The request's timeline, oldest first: action, from/to status, step, actor, comment, details. Same visibility as the request |
 | `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold, longest-waiting first (`submittedAtUtc`) |
 | `GET /api/requests/{id}` | Get a request you may see, including its `approvalSteps` (otherwise 404) |
-| `GET /api/requests?page=1&pageSize=10&createdByMe=false` | Paged list of the requests you may see: `{ items, page, pageSize, totalCount, totalPages }`. `createdByMe=true`: only your own |
+| `GET /api/requests?page=1&pageSize=10&createdByMe=false&status=` | Paged list of the requests you may see: `{ items, page, pageSize, totalCount, totalPages }`. `createdByMe=true`: only your own; `status`: Draft, PendingApproval, Approved or Rejected. Requests carry names beside the ids (`createdByName`; per step `approverPositionTitle`, `decidedByName`), and history entries an `actorName`, read from Core's directory (P6-1) |
 | `GET /api/users/me` | Your profile, account `status`, roles and active assignments (primary first). Works while your account isn't Active yet |
 | `GET /api/org/departments` | Department tree (nested) |
 | `GET /api/org/positions?departmentId=` | Positions with rank and reports-to |

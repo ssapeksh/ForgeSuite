@@ -42,6 +42,15 @@ const incidentPage = (path: string, page: IncidentPage): RouteObject => ({
   lazy: async () => ({ Component: (await import('../features/incidents'))[page] }),
 });
 
+type RequestPage = 'RequestsPage' | 'RequestDetailPage';
+
+/** A request page (P6-1), from the requests chunk with the data grid: loaded on the first visit to either. */
+const requestPage = (path: string, page: RequestPage): RouteObject => ({
+  path,
+  hydrateFallbackElement: <PageLoading label="Loading the page" />,
+  lazy: async () => ({ Component: (await import('../features/requests'))[page] }),
+});
+
 /**
  * Public: Home. Active accounts only (AccountGate): Dashboard, Inventory (stock, products, warehouses) and Incidents;
  * for Admins (RequireRole) Registrations and API clients; for inventory operators and admins the stock history; for support and
@@ -58,6 +67,9 @@ export const routes: RouteObject[] = [
         element: <AccountGate />,
         children: [
           { path: 'dashboard', element: <DashboardPage /> },
+          // Requests (P6-1): everyone sees what ADR-013 allows; the API decides who may submit, approve or reject.
+          requestPage('requests', 'RequestsPage'),
+          requestPage('requests/:id', 'RequestDetailPage'),
           inventoryPage('inventory/stock', 'StockPage'),
           inventoryPage('inventory/products', 'ProductsPage'),
           inventoryPage('inventory/warehouses', 'WarehousesPage'),

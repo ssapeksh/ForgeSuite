@@ -21,7 +21,11 @@ public sealed record RequestResponseDto(
     DateTimeOffset? SubmittedAtUtc,
     IReadOnlyList<ApprovalStepDto> ApprovalSteps,
     // Same value as the ETag header; send it back in If-Match (ADR-004). Lists carry it per row.
-    string ETag);
+    string ETag)
+{
+    /// <summary>The creator's display name (P6-1), read through Core's directory after the query; null if unknown.</summary>
+    public string? CreatedByName { get; init; }
+}
 
 public sealed record ApprovalStepDto(
     int StepNumber,
@@ -31,7 +35,13 @@ public sealed record ApprovalStepDto(
     Guid? DecidedBy,
     DateTimeOffset? DecidedAtUtc,
     string? Note,
-    string? Comment);
+    string? Comment)
+{
+    /// <summary>The approver position's title and the decider's name (P6-1), from Core's directory; null if unknown.</summary>
+    public string? ApproverPositionTitle { get; init; }
+
+    public string? DecidedByName { get; init; }
+}
 
 /// <summary>
 /// One line of a stock request (GET /api/requests/{id}/lines), with what StockPilot's catalog says about it now. The
@@ -60,4 +70,8 @@ public sealed record RequestHistoryEntryDto(
     Guid ActorId,
     string? Comment,
     string? Details,
-    DateTimeOffset OccurredAtUtc);
+    DateTimeOffset OccurredAtUtc)
+{
+    /// <summary>Who did it, by name (P6-1), from Core's directory; null if unknown.</summary>
+    public string? ActorName { get; init; }
+}

@@ -55,6 +55,7 @@ export function AppShell() {
           >
             ForgeSuite
           </Typography>
+          {auth.isAuthenticated && <RequestsMenu />}
           {auth.isAuthenticated && <InventoryMenu />}
           {auth.isAuthenticated && <IncidentsMenu />}
           {auth.isAuthenticated && <AdminNav />}
@@ -70,6 +71,23 @@ export function AppShell() {
         <Outlet />
       </Container>
     </>
+  );
+}
+
+/** Requests (P6-1), for every active account: all you may see, and what waits for your decision. */
+function RequestsMenu() {
+  const { data: me } = useMe();
+  if (me?.status !== 'Active') return null;
+
+  return (
+    <NavMenu
+      id="requests-menu"
+      label="Requests"
+      items={[
+        { to: paths.requests, label: 'All requests' },
+        { to: `${paths.requests}?view=awaiting`, label: 'Waiting for me' },
+      ]}
+    />
   );
 }
 
