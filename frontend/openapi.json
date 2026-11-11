@@ -11249,7 +11249,22 @@
         }
       },
       "AssignmentDto": {
-        "required": ["id", "userId", "positionId", "isPrimary", "startsOnUtc", "endsOnUtc"],
+        "required": [
+          "id",
+          "userId",
+          "userDisplayName",
+          "positionId",
+          "positionTitle",
+          "departmentId",
+          "departmentName",
+          "isPrimary",
+          "startsOnUtc",
+          "endsOnUtc",
+          "createdBy",
+          "createdByName",
+          "updatedBy",
+          "updatedByName"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -11260,9 +11275,22 @@
             "type": "string",
             "format": "uuid"
           },
+          "userDisplayName": {
+            "type": "string"
+          },
           "positionId": {
             "type": "integer",
             "format": "int32"
+          },
+          "positionTitle": {
+            "type": "string"
+          },
+          "departmentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "departmentName": {
+            "type": "string"
           },
           "isPrimary": {
             "type": "boolean"
@@ -11274,6 +11302,20 @@
           "endsOnUtc": {
             "type": ["null", "string"],
             "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByName": {
+            "type": ["null", "string"]
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedByName": {
+            "type": ["null", "string"]
           }
         }
       },

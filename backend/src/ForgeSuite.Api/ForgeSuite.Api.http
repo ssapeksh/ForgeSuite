@@ -831,6 +831,10 @@ Authorization: Bearer {{adminToken}}
 GET {{host}}/api/incidents?open=true&pageSize=5
 Authorization: Bearer {{adminToken}}
 
+### 101. Admin › Users (P6-4a): every assignment with names, and who assigned and last changed it (null = the system)
+GET {{host}}/api/org/assignments?includeEnded=true
+Authorization: Bearer {{adminToken}}
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

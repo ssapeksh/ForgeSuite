@@ -53,6 +53,12 @@ const byCode: Record<string, string> = {
   'user.reason_required': "Give a reason. It's kept on the account for other administrators.",
   'user.self_action': "You can't change your own account's status.",
   'assignment.position_inactive': 'That position has been deactivated. Choose another one.',
+  'assignment.duplicate': 'They already hold that position.',
+  'assignment.primary_required': 'This is their primary position. Choose which remaining position becomes primary.',
+  'assignment.primary_invalid': 'Choose another of their current positions as the new primary.',
+  'assignment.ended': 'That assignment has already ended. The page has been refreshed.',
+  'conflict.duplicate':
+    'Another administrator saved a conflicting change at the same moment. The page has been refreshed.',
   'position.not_found': "That position doesn't exist any more. Choose another one.",
   'org.change_in_progress': 'Another change to the organisation structure is being saved. Try again in a moment.',
   'request.no_assignment': 'You need a position before you can submit requests. Ask an administrator to assign one.',

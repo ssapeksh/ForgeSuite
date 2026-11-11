@@ -8,6 +8,7 @@ export const paths = {
   awaitingApproval: '/account/pending',
   accountClosed: '/account/closed',
   registrations: '/admin/registrations',
+  users: '/admin/users',
   apiClients: '/admin/api-clients',
   stock: '/inventory/stock',
   products: '/inventory/products',
@@ -29,6 +30,9 @@ export const newRequestPath = `${paths.requests}/new`;
 
 /** One incident's page. */
 export const incidentPath = (id: string) => `${paths.incidents}/${id}`;
+
+/** One user's page in Admin › Users (P6-4a). */
+export const userPath = (id: string) => `${paths.users}/${id}`;
 
 /** One API client's page (P4-4), optionally on a tab. */
 export const apiClientPath = (id: string, tab?: string) => `${paths.apiClients}/${id}${tab ? `?tab=${tab}` : ''}`;
