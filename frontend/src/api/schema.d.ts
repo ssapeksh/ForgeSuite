@@ -4386,6 +4386,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/request-types': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['RequestTypeDto'][];
+            'application/json': components['schemas']['RequestTypeDto'][];
+            'text/json': components['schemas']['RequestTypeDto'][];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/incident-categories': {
     parameters: {
       query?: never;
@@ -8987,6 +9038,11 @@ export interface components {
     };
     /** @enum {unknown} */
     RequestStatus: 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected';
+    RequestTypeDto: {
+      code: string;
+      name: string;
+      requiresStock: boolean;
+    };
     /** @enum {unknown} */
     ReservationStatus: 'Active' | 'Released' | 'Consumed' | 'Expired';
     RevokeKeyDto: {

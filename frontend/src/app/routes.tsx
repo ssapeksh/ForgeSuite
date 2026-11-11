@@ -42,7 +42,7 @@ const incidentPage = (path: string, page: IncidentPage): RouteObject => ({
   lazy: async () => ({ Component: (await import('../features/incidents'))[page] }),
 });
 
-type RequestPage = 'RequestsPage' | 'RequestDetailPage';
+type RequestPage = 'RequestsPage' | 'RequestDetailPage' | 'NewRequestPage' | 'EditRequestPage';
 
 /** A request page (P6-1), from the requests chunk with the data grid: loaded on the first visit to either. */
 const requestPage = (path: string, page: RequestPage): RouteObject => ({
@@ -69,7 +69,9 @@ export const routes: RouteObject[] = [
           { path: 'dashboard', element: <DashboardPage /> },
           // Requests (P6-1): everyone sees what ADR-013 allows; the API decides who may submit, approve or reject.
           requestPage('requests', 'RequestsPage'),
+          requestPage('requests/new', 'NewRequestPage'),
           requestPage('requests/:id', 'RequestDetailPage'),
+          requestPage('requests/:id/edit', 'EditRequestPage'),
           inventoryPage('inventory/stock', 'StockPage'),
           inventoryPage('inventory/products', 'ProductsPage'),
           inventoryPage('inventory/warehouses', 'WarehousesPage'),

@@ -61,6 +61,9 @@ public sealed record RequestLineDto(
     decimal Quantity,
     Guid? ReservationId);
 
+/// <summary>A kind of request (GET /api/request-types); <c>requiresStock</c>: it lists the stock it needs (ADR-008).</summary>
+public sealed record RequestTypeDto(string Code, string Name, bool RequiresStock);
+
 /// <summary>One line of a request's timeline (GET /api/requests/{id}/history).</summary>
 public sealed record RequestHistoryEntryDto(
     RequestAction Action,

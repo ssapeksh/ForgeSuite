@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ifMatch, unwrap } from '../../api/client';
+import { ifMatch, unwrap, type Schemas } from '../../api/client';
 import { useApi } from '../../api/apiContext';
 import { ApiError, isConcurrencyConflict, messageFor } from '../../api/problem';
 import { requestKeys, type Request } from './queries';
@@ -30,6 +30,52 @@ export function useRequestCommand(request: Request) {
           );
         case 'reject':
           return unwrap(api.POST('/api/requests/{id}/reject', { ...options, body: { comment: command.comment } }));
+      }
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: requestKeys.all }),
+  });
+}
+
+export interface SaveRequest {
+  body: Schemas['UpdateRequestDto'];
+  /** Create only: the position it's raised from; null = the API's default, the creator's primary position. */
+  assignmentId: number | null;
+  /** Submit for approval straight after saving (P6-2 decision 3a). */
+  submit: boolean;
+}
+
+/** What a save did: the saved draft, and if submitting it afterwards was refused, why (the draft is saved anyway). */
+export interface SaveResult {
+  saved: Request;
+  submitError: unknown;
+}
+
+/**
+ * Create a draft, or replace one (PUT with the version being edited: a stale one gets 412, nothing is overwritten),
+ * then optionally submit it with the version the save returned. A refused submit doesn't undo the save.
+ */
+export function useSaveRequest(existing: Request | undefined) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ body, assignmentId, submit }: SaveRequest): Promise<SaveResult> => {
+      const saved = existing
+        ? await unwrap(
+            api.PUT('/api/requests/{id}', {
+              params: { path: { id: existing.id } },
+              headers: ifMatch(existing.eTag),
+              body,
+            }),
+          )
+        : await unwrap(api.POST('/api/requests', { body: assignmentId === null ? body : { ...body, assignmentId } }));
+      if (!submit) return { saved, submitError: null };
+      try {
+        await unwrap(
+          api.POST('/api/requests/{id}/submit', { params: { path: { id: saved.id } }, headers: ifMatch(saved.eTag) }),
+        );
+        return { saved, submitError: null };
+      } catch (submitError) {
+        return { saved, submitError };
       }
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: requestKeys.all }),

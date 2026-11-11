@@ -111,7 +111,7 @@ function capturePost(path: string, reply: () => Response) {
 describe('which buttons a request shows', () => {
   it('submit for the creator of a draft; approve and reject for the holder of the current step, never the creator', () => {
     const draft = makeRequest({ createdBy: alice.id });
-    expect(availableRequestActions(draft, alice)).toEqual(['submit']);
+    expect(availableRequestActions(draft, alice)).toEqual(['edit', 'submit']);
     expect(availableRequestActions(draft, bob)).toEqual([]);
 
     expect(availableRequestActions(pending(), bob)).toEqual(['approve', 'reject']);

@@ -22,8 +22,10 @@ export const paths = {
   requests: '/requests',
 } as const;
 
-/** One request's page (P6-1). */
+/** One request's page (P6-1), its edit page and the new-request page (P6-2). */
 export const requestPath = (id: string) => `${paths.requests}/${id}`;
+export const requestEditPath = (id: string) => `${paths.requests}/${id}/edit`;
+export const newRequestPath = `${paths.requests}/new`;
 
 /** One incident's page. */
 export const incidentPath = (id: string) => `${paths.incidents}/${id}`;

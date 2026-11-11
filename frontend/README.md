@@ -89,7 +89,7 @@ node scripts/fetch-openapi.mjs http://localhost:5199/openapi/v1.json; npx pretti
 - **Not enough stock** ([ADR-008](../docs/adr/ADR-008-cross-module-approval-reservation.md)): approving a stock request that can't be held keeps the dialog open with the short lines (requested, available) and a link to the incident it was reported as (`INC-n`). Nothing is reserved and the request stays pending.
 - The Dashboard's _My requests_ and _Awaiting my approval_ link to each request and to the matching view.
 
-Creating and editing requests (with stock lines) is P6-2.
+- **New request** (`/requests/new`) and **Edit** (`/requests/{id}/edit`, the creator of a draft; P6-2): title, description, type (from `GET /api/request-types`), priority, an optional amount and, when you hold more than one position, which one it's raised from. A **stock request** gets a table of lines: product (searched), warehouse, quantity, with a hint of what's available now (a hint, not a promise: approval decides); at most 20, one per product and warehouse. Switching to a type without stock warns that the lines will be removed. _Save draft_ or _Save and submit_ (if the submit is refused, the draft is saved anyway and its page says why). Problems from the server show under the field, or on the line they're about; an edit sends the draft's version, and if someone else changed it meanwhile nothing is overwritten and _Reload_ shows it as it is now.
 
 ## Inventory pages (P2-6a)
 

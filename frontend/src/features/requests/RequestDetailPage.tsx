@@ -17,9 +17,9 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router';
+import { Link as RouterLink, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../api/problem';
-import { paths } from '../../auth/accountRouting';
+import { paths, requestEditPath } from '../../auth/accountRouting';
 import { useMe } from '../../auth/useMe';
 import { ErrorPanel } from '../../layout/ErrorPanel';
 import { PageLoading } from '../../layout/PageLoading';
@@ -70,7 +70,9 @@ function RequestView({ request }: { request: Request }) {
   const { data: me } = useMe();
   const command = useRequestCommand(request);
   const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The form hands over what its save did (P6-2), e.g. "Saved, but it couldn't be submitted: …".
+  const handedOver = (useLocation().state as { outcome?: Outcome } | null)?.outcome ?? null;
+  const [outcome, setOutcome] = useState<Outcome | null>(handedOver);
   const actions = availableRequestActions(request, me);
 
   /** Runs one command; a request that moved on closes the dialog and says so, other errors go back to the caller. */
@@ -113,6 +115,11 @@ function RequestView({ request }: { request: Request }) {
 
       {actions.length > 0 && (
         <Stack direction="row" spacing={1} aria-label="Actions">
+          {actions.includes('edit') && (
+            <Button variant="outlined" component={RouterLink} to={requestEditPath(request.id)}>
+              Edit
+            </Button>
+          )}
           {actions.includes('submit') && (
             <Button
               variant="contained"
