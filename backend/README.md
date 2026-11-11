@@ -90,7 +90,7 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser
 | `GET /api/org/positions?departmentId=` | Positions with rank and reports-to |
 | `POST/PUT /api/org/departments`, `POST /api/org/departments/{id}/deactivate` | Manage departments (`Admin`) |
 | `POST/PUT /api/org/positions`, `POST /api/org/positions/{id}/deactivate` | Manage positions (`Admin`) |
-| `GET/POST /api/org/assignments`, `POST …/{id}/end`, `POST …/{id}/make-primary` | Who holds which position (`Admin`) |
+| `GET/POST /api/org/assignments`, `POST …/{id}/end`, `POST …/{id}/make-primary` | Who holds which position (`Admin`). Each assignment comes with names (user, position, department) and who assigned it and changed it last (`createdByName`/`updatedByName`; null = the system, e.g. the demo seeder) (P6-4a). `?userId=`, `?positionId=`, `?includeEnded=true` |
 | `GET /api/users?status=Pending`, `GET …/{id}` | List users (all, or one status) / one user, with `ETag` (`Admin`) |
 | `POST /api/users` | Pre-provision a user by `sub` before their first login; starts Active (`Admin`) |
 | `POST /api/users/{id}/approve` · `…/reject` · `…/deactivate` · `…/reactivate` | Move an account through its lifecycle (`Admin`, [ADR-012](../docs/adr/ADR-012-user-account-lifecycle.md)). Approve takes optional `{ "positionId": 12 }` (assigned in the same step); reject and deactivate need `{ "reason": "…" }` |

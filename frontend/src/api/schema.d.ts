@@ -8535,13 +8535,24 @@ export interface components {
       id: number;
       /** Format: uuid */
       userId: string;
+      userDisplayName: string;
       /** Format: int32 */
       positionId: number;
+      positionTitle: string;
+      /** Format: int32 */
+      departmentId: number;
+      departmentName: string;
       isPrimary: boolean;
       /** Format: date-time */
       startsOnUtc: string;
       /** Format: date-time */
       endsOnUtc: null | string;
+      /** Format: uuid */
+      createdBy: string;
+      createdByName: null | string;
+      /** Format: uuid */
+      updatedBy: string;
+      updatedByName: null | string;
     };
     AssignPositionDto: {
       /** Format: uuid */

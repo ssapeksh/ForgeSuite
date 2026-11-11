@@ -1,6 +1,6 @@
 # ForgeSuite — Web app (`forgesuite-web`)
 
-The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
+The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients** and P6-4a **Admin › Users** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
 
 ## Stack
 
@@ -117,9 +117,16 @@ Each tile asks its own module and loads, fails (with _Try again_) and refreshes 
 
 Badges and countdowns tick every 30 seconds; the incident and the queues refetch every minute and when the window gets focus again. The pages are one lazy chunk (about 7 kB gzip), downloaded on the first visit to any of them. **Actions write to whatever database your API uses.**
 
+## Admin › Users (P6-4a)
+
+**Admin › Users** (`/admin/users`, admins only): accounts that have been decided, with tabs _Active_, _Deactivated_ and _All_ (in the address, `?tab=deactivated`); columns name, email, status, primary position and last seen; search and sort in the grid. New registrations stay under **Registrations**. A row opens the user's page (`/admin/users/{id}`):
+
+- **Status:** _Deactivate_ (a reason is required and kept on the account; not offered on your own account) and _Reactivate_. Both send the account's version (`If-Match`); if another admin changed it first, the dialog closes with a warning and the page reloads. Deactivating doesn't disable the Keycloak sign-in (ADR-012). Roles are managed in Keycloak.
+- **Positions:** current ones (primary first, since when, assigned by whom) and past ones (ended by whom; "System" for the demo seeder and rows from before P6-4a). _Assign position_ offers active positions they don't hold yet (their first is always primary), _Make primary_, and _End_, which asks which remaining position becomes primary when you end the primary one. Two admins promoting different positions of one person at the same moment: one wins, the other sees a warning and the page as it is now.
+
 ## Admin › API clients (P4-4)
 
-The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_ and **API clients**:
+The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_, _Users_ and **API clients**:
 
 - **API clients** (`/admin/api-clients`): every application allowed to call the external API, with owner, plan, scopes and status. **Register client** asks for a name, contact email, owner (an Active user, you by default) and plan (Free by default), then opens the new client.
 - **A client** (`/admin/api-clients/{id}`), in tabs kept in the address (`?tab=keys`):

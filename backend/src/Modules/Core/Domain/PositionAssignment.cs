@@ -1,7 +1,9 @@
+using ForgeSuite.BuildingBlocks.Domain;
+
 namespace ForgeSuite.Modules.Core.Domain;
 
 /// <summary>A user holding a position. A user may hold several; exactly one active assignment is primary (ADR-009).</summary>
-public sealed class PositionAssignment
+public sealed class PositionAssignment : IAuditable
 {
     private PositionAssignment()
     {
@@ -25,6 +27,11 @@ public sealed class PositionAssignment
     public DateTimeOffset? EndsOnUtc { get; private set; }
 
     public bool IsActive => EndsOnUtc is null;
+
+    /// <summary>Who assigned it, and who changed it last (made it primary or not, ended it): filled when it's saved (IAuditable, P6-4a).</summary>
+    public Guid CreatedBy { get; private set; }
+
+    public Guid UpdatedBy { get; private set; }
 
     internal void SetPrimary(bool isPrimary) => IsPrimary = isPrimary;
 

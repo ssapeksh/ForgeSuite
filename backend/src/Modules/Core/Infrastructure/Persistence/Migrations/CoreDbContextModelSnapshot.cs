@@ -161,6 +161,9 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset?>("EndsOnUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -172,6 +175,9 @@ namespace ForgeSuite.Modules.Core.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("StartsOnUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");

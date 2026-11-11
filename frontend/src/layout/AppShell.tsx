@@ -178,7 +178,7 @@ function NavMenu({
   );
 }
 
-/** Admins only: Registrations (with how many are waiting, also on the menu button) and API clients (P4-4). */
+/** Admins only: Registrations (with how many are waiting, also on the menu button), Users (P6-4a) and API clients (P4-4). */
 function AdminNav() {
   const { data: me } = useMe();
   const pending = useRegistrations('Pending');
@@ -196,6 +196,7 @@ function AdminNav() {
       }
       items={[
         { to: paths.registrations, label: `Registrations (${String(waiting)} waiting)` },
+        { to: paths.users, label: 'Users' },
         { to: paths.apiClients, label: 'API clients' },
       ]}
     />

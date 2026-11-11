@@ -43,10 +43,14 @@ public sealed record AssignPositionDto(Guid UserId, [Range(1, int.MaxValue)] int
 
 public sealed record EndAssignmentDto(int? NewPrimaryAssignmentId);
 
-public sealed record AssignmentDto(int Id, Guid UserId, int PositionId, bool IsPrimary, DateTimeOffset StartsOnUtc, DateTimeOffset? EndsOnUtc)
-{
-    public static AssignmentDto From(PositionAssignment a) => new(a.Id, a.UserId, a.PositionId, a.IsPrimary, a.StartsOnUtc, a.EndsOnUtc);
-}
+/// <summary>
+/// One user holding one position, with names (P6-4a decision 4a): who, which position in which department, and who
+/// assigned it and changed it last. A null name with <see cref="Guid.Empty"/> is the system: a seeder, or a row from
+/// before the audit columns existed.
+/// </summary>
+public sealed record AssignmentDto(
+    int Id, Guid UserId, string UserDisplayName, int PositionId, string PositionTitle, int DepartmentId, string DepartmentName, bool IsPrimary,
+    DateTimeOffset StartsOnUtc, DateTimeOffset? EndsOnUtc, Guid CreatedBy, string? CreatedByName, Guid UpdatedBy, string? UpdatedByName);
 
 public sealed record PreProvisionUserDto(
     [Required, StringLength(200, MinimumLength = 1)] string ExternalSubjectId,
