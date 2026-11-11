@@ -5764,6 +5764,48 @@
         }
       }
     },
+    "/api/request-types": {
+      "get": {
+        "tags": ["RequestTypes"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestTypeDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestTypeDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestTypeDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          }
+        }
+      }
+    },
     "/api/incident-categories": {
       "get": {
         "tags": ["IncidentReferenceData"],
@@ -12707,6 +12749,21 @@
       "RequestStatus": {
         "enum": ["Draft", "PendingApproval", "Approved", "Rejected"]
       },
+      "RequestTypeDto": {
+        "required": ["code", "name", "requiresStock"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "requiresStock": {
+            "type": "boolean"
+          }
+        }
+      },
       "ReservationStatus": {
         "enum": ["Active", "Released", "Consumed", "Expired"]
       },
@@ -13638,6 +13695,9 @@
     },
     {
       "name": "Requests"
+    },
+    {
+      "name": "RequestTypes"
     },
     {
       "name": "IncidentReferenceData"

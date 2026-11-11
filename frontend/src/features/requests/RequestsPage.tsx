@@ -1,8 +1,8 @@
-import { Chip, Link, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Button, Chip, Link, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
 import { useMemo } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
-import { requestPath } from '../../auth/accountRouting';
+import { newRequestPath, requestPath } from '../../auth/accountRouting';
 import { PagedGrid } from '../inventory/shared';
 import { formatDateTime, useUrlState } from '../inventory/urlState';
 import {
@@ -89,9 +89,14 @@ export function RequestsPage() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h4" component="h1">
-        Requests
-      </Typography>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Typography variant="h4" component="h1">
+          Requests
+        </Typography>
+        <Button variant="contained" component={RouterLink} to={newRequestPath}>
+          New request
+        </Button>
+      </Stack>
 
       <Tabs
         value={view}

@@ -70,6 +70,16 @@ export function useRequestLines(id: string) {
   });
 }
 
+/** The kinds of request (P6-2): which exist, and which need stock lines (ADR-008). Reference data: cached for a while. */
+export function useRequestTypes() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['request-types'] as const,
+    queryFn: () => unwrap(api.GET('/api/request-types')),
+    staleTime: 10 * 60_000,
+  });
+}
+
 export function useRequestHistory(id: string) {
   const api = useApi();
   return useQuery({

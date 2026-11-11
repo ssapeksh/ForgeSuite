@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -57,6 +58,20 @@ public sealed class RequestScreensApiTests(ForgeSuiteApiFactory factory)
 
         var history = (await alice.GetFromJsonAsync<List<RequestHistoryEntryDto>>($"/api/requests/{request.Id}/history", Json))!;
         Assert.Equal([aliceSubject, aliceSubject, bobSubject], history.Select(h => h.ActorName));
+    }
+
+    [Fact]
+    public async Task TheRequestTypes_TellTheFormWhichNeedStock() // P6-2 decision 1a
+    {
+        var anyone = factory.CreateClientAs($"types-{Guid.NewGuid():N}", Roles.Requester);
+
+        var types = (await anyone.GetFromJsonAsync<List<RequestTypeDto>>("/api/request-types", Json))!;
+
+        Assert.Equal(
+            [("GENERAL", false), ("PURCHASE", false), ("STOCK", true), ("ACCESS", false)],
+            types.Select(t => (t.Code, t.RequiresStock)));
+        Assert.All(types, t => Assert.False(string.IsNullOrWhiteSpace(t.Name)));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/request-types")).StatusCode);
     }
 
     private static async Task<IReadOnlyList<Guid>> IdsAsync(HttpClient client, string query) =>
