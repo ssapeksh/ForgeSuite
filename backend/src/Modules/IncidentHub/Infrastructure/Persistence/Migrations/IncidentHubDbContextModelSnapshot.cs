@@ -242,11 +242,18 @@ namespace ForgeSuite.Modules.IncidentHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("ReportedBy", "CreatedAtUtc")
                         .IsDescending(false, true);
 
+                    b.HasIndex("SourceModule", "SourceReference")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Incidents_OpenSource")
+                        .HasFilter("[Status] <> N'Closed' AND [SourceReference] IS NOT NULL");
+
                     b.HasIndex("Status", "ResolutionDueAtUtc");
 
                     b.ToTable("Incidents", "incidenthub", t =>
                         {
                             t.HasCheckConstraint("CK_Incidents_Deadlines", "([ResponseDueAtUtc] IS NULL AND [ResolutionDueAtUtc] IS NULL) OR ([ResponseDueAtUtc] IS NOT NULL AND [ResolutionDueAtUtc] IS NOT NULL AND [ResolutionDueAtUtc] >= [ResponseDueAtUtc])");
+
+                            t.HasCheckConstraint("CK_Incidents_Source", "([SourceModule] IS NULL AND [SourceReference] IS NULL) OR ([SourceModule] IS NOT NULL AND [SourceReference] IS NOT NULL)");
                         });
                 });
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; amended 2026-11-11 (P5-2: decisions on one request are serialised, see the amendment below)
 - **Date:** 2026-11-10
-- **Context slice:** Phase 5 · P5-1 (`feature/flowforge-request-lines`): request lines; P5-2: approval reserves; P5-3: a shortage opens an incident
+- **Context slice:** Phase 5 · P5-1 (`feature/flowforge-request-lines`): request lines; P5-2 (`feature/stock-reservation-on-approval`): approval reserves; P5-3 (`feature/shortage-opens-incident`): a shortage opens an incident. Phase 5 complete.
 - **Relates to:** [ADR-002](ADR-002-module-layout.md) (contracts between modules), [ADR-003](ADR-003-schema-per-module.md) (a schema and DbContext per module), [ADR-005](ADR-005-idempotency-key.md) (idempotency), [ADR-010](ADR-010-configurable-approval-flows.md) (steps), [ADR-015](ADR-015-inventory-ledger-guarded-updates.md) (guarded reservations), [ADR-017](ADR-017-incident-lifecycle-and-sla.md) (incidents)
 
 ## Context
@@ -42,6 +42,16 @@ Red-proved: without the lock, `ApproveAndRejectAtOnce_NeverLeaveAnApprovedReques
 - The reservation list filters by `sourceId`; reservation responses show the source.
 
 **Known rare case:** an operator releasing a request's early hold at the very moment an approval retry re-reserves the same line can deadlock in SQL Server (the release holds the reservation row and waits for the balance; the reserve holds the balance and waits on the unique index entry). SQL Server picks a victim (error 1205) and that call fails; a retry succeeds. Accepted: it needs a crash *and* an operator acting on that request within milliseconds.
+
+## Built in P5-3 (2026-11-11): a shortage opens one incident per request
+
+- `ForgeSuite.Contracts/Incidents/IIncidentReporter`, implemented in IncidentHub (`IncidentsForOtherModules`): **report or add to** the incident about a source. It returns the incident's id and number and whether it was new (a result, not an exception).
+- **Open means "not Closed"** (P5-3 decision 1a): a repeat while the incident is New, Assigned, InProgress or even Resolved adds a comment to it; after Closed, the next shortage opens a new incident. `UX_Incidents_OpenSource` (unique on `SourceModule, SourceReference` where `Status <> 'Closed'`) makes two reports at once end up as one incident and comments. It reuses the `SourceModule`/`SourceReference` columns ADR-017 had left for Phase 5 (migration `AddIncidentSource` adds only `CK_Incidents_Source` and the index).
+- The **approver reports and comments** (decision 2a): they can see the incident; other approvers' comments are recorded but visibility stays as ADR-017 says (decision 5a). Category `INV`; priority Urgent/High → P2, Normal → P3, Low → P4, unchanged on repeats (decision 3a); the usual SLA policies and escalation apply.
+- The 409 `request.stock_unavailable` carries `incident: { id, number, created }` and says "Reported as INC-n" (decision 4a); `incident` is null when IncidentHub couldn't take it. That failure is logged as an error with the request id, and the approver still gets the shortage (decision 7a).
+- End to end: `CrossModule/StockRequestStoryTests` and `ForgeSuite.Api.http` steps 90–99.
+
+**Phase 5 is complete:** an approved stock request reserves stock across modules, shortages become incidents, no table is written by another module, and no outbox was needed (the plan's step X5). DevGate already protects the external StockPilot route (P4-2, X4).
 
 ## Consequences
 

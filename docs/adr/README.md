@@ -9,7 +9,7 @@
 | [005](ADR-005-idempotency-key.md) | Idempotency-Key for stock commands: key and command in one transaction, replay, 422 on reuse | Accepted |
 | [006](ADR-006-api-key-format-and-storage.md) | API keys: `fsk_{keyId}_{secret}`, HMAC-SHA256 with a pepper, shown once, revoke and rotate with grace, admin audit | Accepted; using keys: ADR-018 |
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
-| [008](ADR-008-cross-module-approval-reservation.md) | An approved stock request reserves stock: reserve first then save, idempotent per request, all or nothing, one incident per shortage; contracts between modules | Accepted (Phase 5; P5-1 request lines, P5-2 approval reserves), amended 2026-11-11 (decisions on one request serialised by a row lock) |
+| [008](ADR-008-cross-module-approval-reservation.md) | An approved stock request reserves stock: reserve first then save, idempotent per request, all or nothing, one incident per shortage; contracts between modules | Accepted (Phase 5, complete: P5-1 request lines, P5-2 approval reserves, P5-3 shortage → incident), amended 2026-11-11 (decisions on one request serialised by a row lock) |
 | [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted, amended 2026-10-31 (re-parenting serialised, ISSUE-024) and 2026-11-03 (two directory read methods, ADR-017) |
 | [010](ADR-010-configurable-approval-flows.md) | Configurable approval flows | Accepted |
 | [011](ADR-011-keycloak-for-development.md) | Keycloak for development; self-registration with approval; account emails; no SMS | Accepted |

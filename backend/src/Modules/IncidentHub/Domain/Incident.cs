@@ -60,7 +60,13 @@ public sealed class Incident : IAuditable
     public DateTimeOffset? ResolvedAtUtc { get; private set; }
     public DateTimeOffset? ClosedAtUtc { get; private set; }
 
-    /// <summary>Where an incident raised by another module came from (Phase 5, ADR-008); null for people.</summary>
+    public const int SourceModuleMaxLength = 32;
+    public const int SourceReferenceMaxLength = 64;
+
+    /// <summary>
+    /// Where an incident raised by another module came from (Phase 5, ADR-008), e.g. "flowforge.request" and the request's
+    /// id; null for people. At most one incident per source that isn't Closed (UX_Incidents_OpenSource).
+    /// </summary>
     public string? SourceModule { get; private set; }
 
     public string? SourceReference { get; private set; }
@@ -106,8 +112,11 @@ public sealed class Incident : IAuditable
     /// the clock for both deadlines starts now.
     /// </summary>
     public static Incident Report(string title, string description, IncidentCategory category, IncidentPriority priority,
-        SlaPolicy? policy, Guid reportedBy, TimeProvider clock)
+        SlaPolicy? policy, Guid reportedBy, TimeProvider clock, IncidentSource? source = null)
     {
+        if (source is not null && (string.IsNullOrWhiteSpace(source.Module) || source.Module.Length > SourceModuleMaxLength
+                                   || string.IsNullOrWhiteSpace(source.Reference) || source.Reference.Length > SourceReferenceMaxLength))
+            throw new ArgumentException("A source needs a module (at most 32 characters) and a reference (at most 64).", nameof(source));
         if (!category.IsActive)
             throw new DomainRuleViolationException("incident.category_inactive", $"Category '{category.Name}' is no longer in use.");
         if (policy is not null && policy.Priority != priority)
@@ -129,6 +138,8 @@ public sealed class Incident : IAuditable
             ResolutionDueAtUtc = deadlines?.ResolutionDueAtUtc,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
+            SourceModule = source?.Module,
+            SourceReference = source?.Reference,
         };
         incident.Record(null, reportedBy, now, policy is null ? "Reported; no SLA policy applies" : "Reported");
         return incident;
@@ -296,6 +307,9 @@ public sealed class Incident : IAuditable
 /// they are an Admin. Built from the token by the Application layer.
 /// </summary>
 public sealed record IncidentActor(Guid UserId, bool IsSupport, bool IsAdmin);
+
+/// <summary>Another module's record an incident is about (ADR-008).</summary>
+public sealed record IncidentSource(string Module, string Reference);
 
 /// <summary>One change of assignee. Append-only.</summary>
 public sealed class IncidentAssignmentChange

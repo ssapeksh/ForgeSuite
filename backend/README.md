@@ -79,7 +79,7 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser
 | `PUT /api/requests/{id}` | Edit a draft (creator only). Needs `If-Match`. Replaces the draft as a whole, `lines` included |
 | `GET /api/requests/{id}/lines` | A stock request's lines, with the product (SKU, name, unit) and warehouse as the StockPilot catalog describes them now. Same visibility as the request |
 | `POST /api/requests/{id}/submit` | Submit: the first matching rule picks the approval flow (no match: the default, **one level up**); each step skips vacant positions and the creator. Same approver on two steps → one step |
-| `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator. Body `{ "comment": "…" }`: optional on approve, **required on reject** (`400 request.comment_required`). The **final approval of a `STOCK` request reserves every line** in StockPilot first, all or nothing; when any line is short or its warehouse is closed: `409 request.stock_unavailable` with `shortages`, and the request stays pending. A reject releases any stock an earlier attempt held. Decisions on one request run one at a time ([ADR-008](../docs/adr/ADR-008-cross-module-approval-reservation.md)) |
+| `POST /api/requests/{id}/approve` · `…/reject` | Decide the current step: any current holder of that step's position, never the creator. Body `{ "comment": "…" }`: optional on approve, **required on reject** (`400 request.comment_required`). The **final approval of a `STOCK` request reserves every line** in StockPilot first, all or nothing; when any line is short or its warehouse is closed: `409 request.stock_unavailable` with `shortages` and the `incident` it was reported as (IncidentHub, one per request while open), and the request stays pending. Walkthrough: `ForgeSuite.Api.http` steps 90–99. A reject releases any stock an earlier attempt held. Decisions on one request run one at a time ([ADR-008](../docs/adr/ADR-008-cross-module-approval-reservation.md)) |
 | `GET /api/requests/{id}/history` | The request's timeline, oldest first: action, from/to status, step, actor, comment, details. Same visibility as the request |
 | `GET /api/requests/awaiting-my-approval` | Paged list of requests waiting for a position you hold, longest-waiting first (`submittedAtUtc`) |
 | `GET /api/requests/{id}` | Get a request you may see, including its `approvalSteps` (otherwise 404) |
@@ -274,6 +274,8 @@ No key, or one that isn't 1–100 printable ASCII characters without spaces: `40
 ## Incidents (IncidentHub, Phase 3, [ADR-017](../docs/adr/ADR-017-incident-lifecycle-and-sla.md))
 
 Anyone signed in can **report** an incident (`POST /api/incidents`: title, description, `categoryId`, optional `priority` P1Critical…P4Low, default P3Medium). It gets a number from a SQL sequence (`INC-1001`, …) and two SLA deadlines copied from the policy that applies at that moment (24/7, UTC): the category's own policy for that priority if there is one, else the priority's default.
+
+Other modules report too ([ADR-008](../docs/adr/ADR-008-cross-module-approval-reservation.md)): a stock shortage that blocks a request's final approval becomes an Inventory incident reported by the approver, with `sourceModule` `flowforge.request` and `sourceReference` the request's id. While it isn't Closed, the same shortage again adds a comment instead of a new incident.
 
 | Priority | Respond within | Resolve within |
 |---|---|---|

@@ -27,6 +27,14 @@ public sealed record IncidentDto(
     public string? ReportedByName { get; init; }
 
     public string? AssigneeName { get; init; }
+
+    /// <summary>
+    /// Raised by another module (ADR-008): e.g. "flowforge.request" and the request's id, for a stock shortage that blocked
+    /// its approval. Null for incidents people reported.
+    /// </summary>
+    public string? SourceModule { get; init; }
+
+    public string? SourceReference { get; init; }
 }
 
 // ---------- Lifecycle (P3-1b) ----------

@@ -260,6 +260,18 @@ sequenceDiagram
     end
 ```
 
+**As built (2026-11-11, [ADR-008](adr/ADR-008-cross-module-approval-reservation.md)): Phase 5 complete.**
+
+| Plan step | Delivered |
+|---|---|
+| X1 End-to-end scenario | P5-1 request lines (`IInventoryCatalog`), P5-2 the final approval reserves every line all or nothing (`IStockReservations`), P5-3 a shortage becomes one incident per request (`IIncidentReporter`); `CrossModule/StockRequestStoryTests`, `ForgeSuite.Api.http` steps 90–99 |
+| X2 In-process contracts, no cross-module table writes | Three contracts in `ForgeSuite.Contracts`, each implemented by the module that owns the data; results instead of exceptions |
+| X3 Failure path opens an incident | P5-3: best effort (a failure is logged; the approver still gets the 409); repeats while open become comments |
+| X4 DevGate protects external StockPilot routes | Done in P4-2 (`/external/v1/stock/balances`, scope `stock.read`) |
+| X5 Outbox only if failure handling needs it | Not needed: reserve-then-save, idempotent per source, plus an update lock per decision (ADR-008 amendment) keep the modules consistent |
+
+The diagram's two differences from the build: reserving happens only at the **final** approval, and decisions on one request are serialised first.
+
 ---
 
 ## 7. Timeline

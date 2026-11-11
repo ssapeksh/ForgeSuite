@@ -16,6 +16,17 @@ public interface IIncidentStore
     /// <summary>The incident if <paramref name="viewer"/> may see it (tracked, for a command); otherwise null.</summary>
     Task<Incident?> FindVisibleAsync(Guid id, IncidentViewer viewer, CancellationToken cancellationToken);
 
+    /// <summary>The incident about this source that isn't Closed, tracked (ADR-008); null when there is none.</summary>
+    Task<Incident?> FindOpenBySourceAsync(IncidentSource source, CancellationToken cancellationToken);
+
+    Task<IncidentCategory?> FindCategoryByCodeAsync(string code, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Inserts a new incident; false (and nothing saved, nothing left tracked) when a unique index refused it, e.g. an
+    /// open incident for the same source already exists (UX_Incidents_OpenSource).
+    /// </summary>
+    Task<bool> TryAddAsync(Incident incident, CancellationToken cancellationToken);
+
     /// <summary>412 concurrency.stale when <paramref name="ifMatch"/> isn't the incident's current version (ADR-004).</summary>
     void EnsureVersion(Incident incident, IfMatch ifMatch);
 
