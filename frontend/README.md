@@ -1,6 +1,6 @@
 # ForgeSuite — Web app (`forgesuite-web`)
 
-The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients** and P6-4a **Admin › Users** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
+The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients**, P6-4a **Admin › Users** and P6-4b **Admin › Organisation** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
 
 ## Stack
 
@@ -124,9 +124,17 @@ Badges and countdowns tick every 30 seconds; the incident and the queues refetch
 - **Status:** _Deactivate_ (a reason is required and kept on the account; not offered on your own account) and _Reactivate_. Both send the account's version (`If-Match`); if another admin changed it first, the dialog closes with a warning and the page reloads. Deactivating doesn't disable the Keycloak sign-in (ADR-012). Roles are managed in Keycloak.
 - **Positions:** current ones (primary first, since when, assigned by whom) and past ones (ended by whom; "System" for the demo seeder and rows from before P6-4a). _Assign position_ offers active positions they don't hold yet (their first is always primary), _Make primary_, and _End_, which asks which remaining position becomes primary when you end the primary one. Two admins promoting different positions of one person at the same moment: one wins, the other sees a warning and the page as it is now.
 
+## Admin › Organisation (P6-4b)
+
+**Admin › Organisation** (`/admin/organisation`, admins only): the department tree on the left (a real ARIA tree: arrow keys move, ArrowLeft/ArrowRight collapse and expand, Enter selects; inactive departments stay in it, greyed and marked _Inactive_) and the selected department on the right, kept in the address (`?department=12`):
+
+- **The department:** code, path (`Finance › Payables`), parent, status, who created it and who changed it last. _Edit_ renames or moves it (the parent picker leaves out the department itself and its own sub-departments), _New sub-department_, _Deactivate_ / _Reactivate_. _New department_ (top level) is above the tree.
+- **Its positions:** title, rank, reports to, held by (each holder links to their page in Admin › Users; "Vacant" otherwise), status. _Edit_ changes title, rank, department and reports to (positions that report to this one aren't offered, since that would make a loop), _Deactivate_ / _Reactivate_, _New position_.
+- Every edit sends the version it was made on (`If-Match`): if another admin saved first, the dialog closes with a warning and the page shows the current state. Rules the API enforces (a department with positions or sub-departments, a position someone holds, an inactive parent) stay in the dialog, saying what to do first.
+
 ## Admin › API clients (P4-4)
 
-The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_, _Users_ and **API clients**:
+The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_, _Users_, _Organisation_ and **API clients**:
 
 - **API clients** (`/admin/api-clients`): every application allowed to call the external API, with owner, plan, scopes and status. **Register client** asks for a name, contact email, owner (an Active user, you by default) and plan (Free by default), then opens the new client.
 - **A client** (`/admin/api-clients/{id}`), in tabs kept in the address (`?tab=keys`):

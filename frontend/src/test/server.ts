@@ -96,6 +96,23 @@ export function usersHandler(byStatus: Partial<Record<Schemas['UserStatus'], Sch
   });
 }
 
+/** A position with its version and audit actors (P6-4b); tests give what matters to them. */
+export function makePosition(
+  fields: Pick<Schemas['PositionDto'], 'id' | 'departmentId' | 'title'> & Partial<Schemas['PositionDto']>,
+): Schemas['PositionDto'] {
+  return {
+    rank: 1,
+    reportsToPositionId: null,
+    isActive: true,
+    createdBy: 'u-ada',
+    createdByName: 'Ada Admin',
+    updatedBy: 'u-ada',
+    updatedByName: 'Ada Admin',
+    eTag: `"p${String(fields.id)}-1"`,
+    ...fields,
+  };
+}
+
 /** The org data the approve dialog's position picker reads. */
 export function orgHandlers() {
   const departments: Schemas['DepartmentNodeDto'][] = [
@@ -109,11 +126,11 @@ export function orgHandlers() {
     { id: 2, code: 'IT', name: 'IT', isActive: true, children: [] },
   ];
   const positions: Schemas['PositionDto'][] = [
-    { id: 11, departmentId: 1, title: 'Finance Analyst', rank: 1, reportsToPositionId: 12, isActive: true },
-    { id: 12, departmentId: 1, title: 'Head of Finance', rank: 3, reportsToPositionId: null, isActive: true },
-    { id: 13, departmentId: 1, title: 'Retired role', rank: 2, reportsToPositionId: 12, isActive: false },
-    { id: 21, departmentId: 2, title: 'Infra Engineer', rank: 1, reportsToPositionId: null, isActive: true },
-    { id: 31, departmentId: 3, title: 'In a closed unit', rank: 1, reportsToPositionId: null, isActive: true },
+    makePosition({ id: 11, departmentId: 1, title: 'Finance Analyst', rank: 1, reportsToPositionId: 12 }),
+    makePosition({ id: 12, departmentId: 1, title: 'Head of Finance', rank: 3 }),
+    makePosition({ id: 13, departmentId: 1, title: 'Retired role', rank: 2, reportsToPositionId: 12, isActive: false }),
+    makePosition({ id: 21, departmentId: 2, title: 'Infra Engineer', rank: 1 }),
+    makePosition({ id: 31, departmentId: 3, title: 'In a closed unit', rank: 1 }),
   ];
   return [
     http.get(api('/api/org/departments'), () => HttpResponse.json(departments)),

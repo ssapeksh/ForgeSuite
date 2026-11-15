@@ -15,10 +15,13 @@ public sealed record UpdateDepartmentDto(
     [Required, StringLength(200, MinimumLength = 2)] string Name,
     int? ParentDepartmentId);
 
-public sealed record DepartmentDto(int Id, string Code, string Name, int? ParentDepartmentId, bool IsActive)
-{
-    public static DepartmentDto From(Department d) => new(d.Id, d.Code, d.Name, d.ParentDepartmentId, d.IsActive);
-}
+/// <summary>
+/// One department with its version (P6-4b: send it back in If-Match to edit) and who created and last changed it; a
+/// null name with <see cref="Guid.Empty"/> is the system (seeders, rows from before the audit columns).
+/// </summary>
+public sealed record DepartmentDto(
+    int Id, string Code, string Name, int? ParentDepartmentId, bool IsActive, Guid CreatedBy, string? CreatedByName, Guid UpdatedBy,
+    string? UpdatedByName, string ETag);
 
 public sealed record DepartmentNodeDto(int Id, string Code, string Name, bool IsActive, IReadOnlyList<DepartmentNodeDto> Children);
 
@@ -34,10 +37,10 @@ public sealed record UpdatePositionDto(
     [Range(0, 1000)] int Rank,
     int? ReportsToPositionId);
 
-public sealed record PositionDto(int Id, int DepartmentId, string Title, int Rank, int? ReportsToPositionId, bool IsActive)
-{
-    public static PositionDto From(Position p) => new(p.Id, p.DepartmentId, p.Title, p.Rank, p.ReportsToPositionId, p.IsActive);
-}
+/// <summary>One position with its version (P6-4b: send it back in If-Match to edit) and who created and last changed it.</summary>
+public sealed record PositionDto(
+    int Id, int DepartmentId, string Title, int Rank, int? ReportsToPositionId, bool IsActive, Guid CreatedBy, string? CreatedByName,
+    Guid UpdatedBy, string? UpdatedByName, string ETag);
 
 public sealed record AssignPositionDto(Guid UserId, [Range(1, int.MaxValue)] int PositionId, bool MakePrimary = false);
 

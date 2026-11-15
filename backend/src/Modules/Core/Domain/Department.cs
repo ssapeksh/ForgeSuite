@@ -3,7 +3,7 @@ using ForgeSuite.BuildingBlocks.Domain;
 namespace ForgeSuite.Modules.Core.Domain;
 
 /// <summary>An organisational unit. Departments form a tree through <see cref="ParentDepartmentId"/> (ADR-009).</summary>
-public sealed class Department
+public sealed class Department : IAuditable
 {
     private Department()
     {
@@ -27,6 +27,11 @@ public sealed class Department
     public string Name { get; private set; }
     public int? ParentDepartmentId { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>Who created it and who changed it last: filled when it's saved (IAuditable, P6-4b).</summary>
+    public Guid CreatedBy { get; private set; }
+
+    public Guid UpdatedBy { get; private set; }
 
     public void Rename(string name) => Name = name.Trim();
 
@@ -59,5 +64,13 @@ public sealed class Department
             throw new DomainRuleViolationException("department.has_active_positions", "Deactivate or move the department's positions first.");
 
         IsActive = false;
+    }
+
+    /// <summary>Back in use (P6-4b). Its parent has to be active: an active department under an inactive one would be hidden.</summary>
+    public void Reactivate(Department? parent)
+    {
+        if (parent is { IsActive: false })
+            throw new DomainRuleViolationException("department.parent_inactive", "Reactivate the parent department first.");
+        IsActive = true;
     }
 }

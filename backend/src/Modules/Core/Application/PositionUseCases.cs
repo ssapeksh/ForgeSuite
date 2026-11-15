@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.Modules.Core.Domain;
 
 namespace ForgeSuite.Modules.Core.Application;
@@ -19,13 +20,15 @@ public sealed class CreatePosition(IOrganizationStore store)
     }
 }
 
-public sealed record UpdatePositionCommand(int Id, int DepartmentId, string Title, int Rank, int? ReportsToPositionId);
+/// <summary>Title, rank, department and reports-to. <see cref="IfMatch"/> is the version the admin edited (required by the API, P6-4b).</summary>
+public sealed record UpdatePositionCommand(int Id, int DepartmentId, string Title, int Rank, int? ReportsToPositionId, IfMatch? IfMatch = null);
 
 public sealed class UpdatePosition(IOrganizationStore store)
 {
     public async Task<Position> HandleAsync(UpdatePositionCommand command, CancellationToken cancellationToken)
     {
         var position = await store.RequirePositionAsync(command.Id, cancellationToken);
+        store.EnsureVersion(position, command.IfMatch, "position");
         position.Update(command.Title, command.Rank);
 
         if (command.DepartmentId != position.DepartmentId)
@@ -59,12 +62,29 @@ public sealed class UpdatePosition(IOrganizationStore store)
 
 public sealed class DeactivatePosition(IOrganizationStore store)
 {
-    public async Task<Position> HandleAsync(int id, CancellationToken cancellationToken)
+    public async Task<Position> HandleAsync(int id, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
         var position = await store.RequirePositionAsync(id, cancellationToken);
+        store.EnsureVersion(position, ifMatch, "position");
         position.Deactivate(
             hasActiveHolders: await store.HasActiveHoldersAsync(id, cancellationToken),
             hasActiveReports: await store.HasActiveReportsAsync(id, cancellationToken));
+
+        await store.SaveChangesAsync(cancellationToken);
+        return position;
+    }
+}
+
+/// <summary>Inactive → active again (P6-4b). Its department, and the position it reports to (if any), must be active.</summary>
+public sealed class ReactivatePosition(IOrganizationStore store)
+{
+    public async Task<Position> HandleAsync(int id, IfMatch? ifMatch, CancellationToken cancellationToken)
+    {
+        var position = await store.RequirePositionAsync(id, cancellationToken);
+        store.EnsureVersion(position, ifMatch, "position");
+        var department = await store.RequireDepartmentAsync(position.DepartmentId, cancellationToken);
+        var reportsTo = position.ReportsToPositionId is { } managerId ? await store.RequirePositionAsync(managerId, cancellationToken) : null;
+        position.Reactivate(department, reportsTo);
 
         await store.SaveChangesAsync(cancellationToken);
         return position;

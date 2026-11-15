@@ -47,7 +47,7 @@ On real SQL Server (LocalDB): fixed-order tests (two tabs, stale flow edit, two 
 - Losers of a race get a clear "reload and try again" instead of a silent overwrite or a 500.
 - No locks are held between reads and writes. Throughput is unaffected; conflicts cost one retry for the loser.
 - **Write skew across rows (was not covered).** Two admins can each re-parent a different position (X under Y, Y under X) at the same moment. Each passes its own cycle check, and together they form a loop. Row versions can't see it, because different rows change. **Fixed 2026-10-31 (ISSUE-024):** re-parenting is serialised with an application lock (ADR-009 amendment). The general lesson stands: row versions guard the row you write, not the rows you read.
-- Core organisation entities (departments, positions, assignments) have no row version yet. Their admin edits are last-write-wins until that later slice.
+- Core organisation entities had no row version, so their admin edits were last-write-wins. **Closed in P6-4b (amendment 2 below)** for departments and positions; assignments deliberately have none (ADR-009 amendment, P6-4a).
 
 ## Alternatives considered
 
@@ -63,3 +63,11 @@ On real SQL Server (LocalDB): fixed-order tests (two tabs, stale flow edit, two 
 The rejected alternative above, "a `Version` int maintained by the application", is used for **one table**, `core.AppUsers`. Its rowversion would change on every `LastSeenAtUtc` write that a user's own sign-in makes. An admin approving or deactivating that user would then get a false `412`, though nothing they decide on had changed.
 
 `AppUser.StatusVersion` goes up by one only on a status change, and is the EF concurrency token. The ETag is `"v{n}"`. The "easy to forget" risk stays small: one private method (`ChangeStatus`) is the only place that increments it, and unit tests check that it does. Everything else in this ADR (412 / 428 / 409, optional If-Match on actions) applies unchanged.
+
+## Amendment 2 (2026-11-15): departments and positions, P6-4b
+
+- **Decision (P6-4 plan, 6a):** `core.Departments` and `core.Positions` get a `RowVersion` (migration `AddOrgRowVersionsAndAuditColumns`), and every read and command answer carries the ETag (lists too, so a screen can edit straight from a list).
+- **Same rules as the other modules:** `PUT /api/org/departments/{id}` and `PUT /api/org/positions/{id}` **require** `If-Match` (428 `concurrency.if_match_required` without, 412 `concurrency.stale` when it doesn't match). Deactivate and the new reactivate endpoints check it when sent. A change that lands between the check and the save still loses on the rowversion (409 `concurrency.conflict`).
+- **Breaking:** clients that PUT without `If-Match` now get 428. Only tests did (8 calls, updated); the web app's Organisation screen always sends it.
+- **Unchanged:** the re-parenting lock (ISSUE-024, ADR-009) still serialises moves. Row versions guard the row you write; the lock guards the chain you read.
+- **Assignments have no row version** on purpose: their commands are one-way and guarded by filtered unique indexes (ADR-009 amendment, P6-4a).

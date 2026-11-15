@@ -43,8 +43,8 @@ public sealed class OrganizationStructureLockTests(ForgeSuiteApiFactory factory)
         var (first, second) = SlowClients();
 
         var responses = await Task.WhenAll(
-            first.PutAsJsonAsync($"/api/org/positions/{x.Id}", new { departmentId = department.Id, title = "Pos X", rank = 2, reportsToPositionId = y.Id }),
-            second.PutAsJsonAsync($"/api/org/positions/{y.Id}", new { departmentId = department.Id, title = "Pos Y", rank = 2, reportsToPositionId = x.Id }));
+            PutAsync(first, $"/api/org/positions/{x.Id}", new { departmentId = department.Id, title = "Pos X", rank = 2, reportsToPositionId = y.Id }, x.ETag),
+            PutAsync(second, $"/api/org/positions/{y.Id}", new { departmentId = department.Id, title = "Pos Y", rank = 2, reportsToPositionId = x.Id }, y.ETag));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());
         await AssertCodeAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), "position.cycle");
@@ -61,8 +61,8 @@ public sealed class OrganizationStructureLockTests(ForgeSuiteApiFactory factory)
         var (first, second) = SlowClients();
 
         var responses = await Task.WhenAll(
-            first.PutAsJsonAsync($"/api/org/departments/{a.Id}", new { name = a.Name, parentDepartmentId = b.Id }),
-            second.PutAsJsonAsync($"/api/org/departments/{b.Id}", new { name = b.Name, parentDepartmentId = a.Id }));
+            PutAsync(first, $"/api/org/departments/{a.Id}", new { name = a.Name, parentDepartmentId = b.Id }, a.ETag),
+            PutAsync(second, $"/api/org/departments/{b.Id}", new { name = b.Name, parentDepartmentId = a.Id }, b.ETag));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());
         await AssertCodeAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), "department.cycle");
@@ -81,8 +81,8 @@ public sealed class OrganizationStructureLockTests(ForgeSuiteApiFactory factory)
 
         await using (await HoldLockAsync("core.reporting-lines"))
         {
-            var response = await impatient.PutAsJsonAsync($"/api/org/positions/{worker.Id}",
-                new { departmentId = department.Id, title = "Worker", rank = 1, reportsToPositionId = other.Id });
+            var response = await PutAsync(impatient, $"/api/org/positions/{worker.Id}",
+                new { departmentId = department.Id, title = "Worker", rank = 1, reportsToPositionId = other.Id }, worker.ETag);
 
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             await AssertCodeAsync(response, "org.change_in_progress");
@@ -100,8 +100,8 @@ public sealed class OrganizationStructureLockTests(ForgeSuiteApiFactory factory)
 
         await using (await HoldLockAsync("core.reporting-lines"))
         {
-            var response = await impatient.PutAsJsonAsync($"/api/org/positions/{position.Id}",
-                new { departmentId = department.Id, title = "After", rank = 1, reportsToPositionId = (int?)null });
+            var response = await PutAsync(impatient, $"/api/org/positions/{position.Id}",
+                new { departmentId = department.Id, title = "After", rank = 1, reportsToPositionId = (int?)null }, position.ETag);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
@@ -150,6 +150,14 @@ public sealed class OrganizationStructureLockTests(ForgeSuiteApiFactory factory)
             await transaction.RollbackAsync();
             await connection.DisposeAsync();
         }
+    }
+
+    /// <summary>A PUT with the version the test last saw: org edits need If-Match since P6-4b (428 without).</summary>
+    private static Task<HttpResponseMessage> PutAsync(HttpClient client, string path, object body, string eTag)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(body) };
+        request.Headers.TryAddWithoutValidation("If-Match", eTag);
+        return client.SendAsync(request);
     }
 
     private async Task<DepartmentDto> CreateDepartmentAsync(string code, int? parentId)

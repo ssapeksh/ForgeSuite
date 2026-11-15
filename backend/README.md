@@ -88,8 +88,8 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser
 | `GET /api/users/me` | Your profile, account `status`, roles and active assignments (primary first). Works while your account isn't Active yet |
 | `GET /api/org/departments` | Department tree (nested) |
 | `GET /api/org/positions?departmentId=` | Positions with rank and reports-to |
-| `POST/PUT /api/org/departments`, `POST /api/org/departments/{id}/deactivate` | Manage departments (`Admin`) |
-| `POST/PUT /api/org/positions`, `POST /api/org/positions/{id}/deactivate` | Manage positions (`Admin`) |
+| `POST/PUT /api/org/departments`, `POST /api/org/departments/{id}/deactivate`, `…/reactivate` | Manage departments (`Admin`). PUT needs `If-Match` (P6-4b); deactivate/reactivate check it when sent. Answers carry `eTag`, `createdByName`, `updatedByName` |
+| `POST/PUT /api/org/positions`, `POST /api/org/positions/{id}/deactivate`, `…/reactivate` | Manage positions (`Admin`), the same way; every position in a list carries its own `eTag` |
 | `GET/POST /api/org/assignments`, `POST …/{id}/end`, `POST …/{id}/make-primary` | Who holds which position (`Admin`). Each assignment comes with names (user, position, department) and who assigned it and changed it last (`createdByName`/`updatedByName`; null = the system, e.g. the demo seeder) (P6-4a). `?userId=`, `?positionId=`, `?includeEnded=true` |
 | `GET /api/users?status=Pending`, `GET …/{id}` | List users (all, or one status) / one user, with `ETag` (`Admin`) |
 | `POST /api/users` | Pre-provision a user by `sub` before their first login; starts Active (`Admin`) |

@@ -835,6 +835,19 @@ Authorization: Bearer {{adminToken}}
 GET {{host}}/api/org/assignments?includeEnded=true
 Authorization: Bearer {{adminToken}}
 
+### 102. Admin › Organisation (P6-4b): one department with its version (ETag) and who changed it
+# @name orgDepartment
+GET {{host}}/api/org/departments/1
+Authorization: Bearer {{adminToken}}
+
+### 103. Rename it with that version (If-Match). Without If-Match: 428; with an old one: 412
+PUT {{host}}/api/org/departments/1
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+If-Match: {{orgDepartment.response.headers.ETag}}
+
+{ "name": "{{orgDepartment.response.body.$.name}}", "parentDepartmentId": null }
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

@@ -49,7 +49,7 @@ public sealed class OrganizationTests(ForgeSuiteApiFactory factory)
         var parent = await CreateDepartmentAsync(Unique("CYA"), null);
         var child = await CreateDepartmentAsync(Unique("CYB"), parent.Id);
 
-        var response = await _admin.PutAsJsonAsync($"/api/org/departments/{parent.Id}", new { name = "Parent", parentDepartmentId = child.Id });
+        var response = await PutAsync(_admin, $"/api/org/departments/{parent.Id}", new { name = "Parent", parentDepartmentId = child.Id }, parent.ETag);
 
         await AssertProblemAsync(response, HttpStatusCode.Conflict, "department.cycle");
     }
@@ -80,8 +80,8 @@ public sealed class OrganizationTests(ForgeSuiteApiFactory factory)
         var head = await CreatePositionAsync(department.Id, "Head", 40, null);
         var lead = await CreatePositionAsync(department.Id, "Lead", 20, head.Id);
 
-        var response = await _admin.PutAsJsonAsync($"/api/org/positions/{head.Id}",
-            new { departmentId = department.Id, title = "Head", rank = 40, reportsToPositionId = lead.Id });
+        var response = await PutAsync(_admin, $"/api/org/positions/{head.Id}",
+            new { departmentId = department.Id, title = "Head", rank = 40, reportsToPositionId = lead.Id }, head.ETag);
 
         await AssertProblemAsync(response, HttpStatusCode.Conflict, "position.cycle");
     }
@@ -206,6 +206,14 @@ public sealed class OrganizationTests(ForgeSuiteApiFactory factory)
         Assert.Null(await directory.GetPositionAsync(int.MaxValue));
         Assert.Equal(new DepartmentInfo(child.Id, child.Code, child.Name, parent.Id, IsActive: true), await directory.GetDepartmentAsync(child.Id));
         Assert.Null(await directory.GetDepartmentAsync(int.MaxValue));
+    }
+
+    /// <summary>A PUT with the version the test last saw: org edits need If-Match since P6-4b (428 without).</summary>
+    private static Task<HttpResponseMessage> PutAsync(HttpClient client, string path, object body, string eTag)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(body) };
+        request.Headers.TryAddWithoutValidation("If-Match", eTag);
+        return client.SendAsync(request);
     }
 
     private async Task<DepartmentDto> CreateDepartmentAsync(string code, int? parentId)

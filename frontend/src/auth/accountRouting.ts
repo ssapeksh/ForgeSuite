@@ -9,6 +9,7 @@ export const paths = {
   accountClosed: '/account/closed',
   registrations: '/admin/registrations',
   users: '/admin/users',
+  organisation: '/admin/organisation',
   apiClients: '/admin/api-clients',
   stock: '/inventory/stock',
   products: '/inventory/products',
@@ -30,6 +31,9 @@ export const newRequestPath = `${paths.requests}/new`;
 
 /** One incident's page. */
 export const incidentPath = (id: string) => `${paths.incidents}/${id}`;
+
+/** Admin › Organisation with one department selected (P6-4b). */
+export const organisationPath = (departmentId: number) => `${paths.organisation}?department=${String(departmentId)}`;
 
 /** One user's page in Admin › Users (P6-4a). */
 export const userPath = (id: string) => `${paths.users}/${id}`;

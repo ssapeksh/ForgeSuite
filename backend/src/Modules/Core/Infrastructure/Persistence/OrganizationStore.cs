@@ -1,5 +1,7 @@
 using System.Data;
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.BuildingBlocks.Domain;
+using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.Core.Application;
 using ForgeSuite.Modules.Core.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -156,6 +158,8 @@ internal sealed class OrganizationStore(CoreDbContext db, IOptions<OrganizationO
     /// "B becomes primary" before "A stops being primary", the save would fail. Two passes in one
     /// transaction keep the database valid after every statement.
     /// </summary>
+    public void EnsureVersion(object entity, IfMatch? ifMatch, string what) => db.EnsureMatches(entity, ifMatch, what);
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         var promotions = db.ChangeTracker.Entries<PositionAssignment>()
