@@ -33,11 +33,14 @@ public sealed class RequestsController(
     private string Currency => options.Value.Currency;
 
     /// <summary>The requests the caller may see; the starting point of every read below.</summary>
+    /// <summary>Who may raise, edit and submit requests: requesters, and admins (Admin holds every role's permissions, 2026-11-15).</summary>
+    private const string Raisers = $"{Roles.Requester},{Roles.Admin}";
+
     private async Task<IQueryable<BusinessRequest>> Visible(CancellationToken cancellationToken) =>
         dbContext.BusinessRequests.VisibleTo(await viewer.GetAsync(cancellationToken));
 
     [HttpPost]
-    [Authorize(Roles = Roles.Requester)]
+    [Authorize(Roles = Raisers)]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -55,7 +58,7 @@ public sealed class RequestsController(
 
     /// <summary>Edit a draft. Only its creator; only while it's a draft. Needs If-Match (428 without, 412 when stale).</summary>
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = Roles.Requester)]
+    [Authorize(Roles = Raisers)]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -80,7 +83,7 @@ public sealed class RequestsController(
     /// is routed up the organisation, skipping vacant positions and the creator (ADR-010).
     /// </summary>
     [HttpPost("{id:guid}/submit")]
-    [Authorize(Roles = Roles.Requester)]
+    [Authorize(Roles = Raisers)]
     [ProducesResponseType(typeof(RequestResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

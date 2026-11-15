@@ -28,7 +28,7 @@ public sealed class TransfersController(StockPilotDbContext db) : ControllerBase
     /// 409 stock.insufficient when the source hasn't enough available; then nothing changes anywhere.
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockTransferDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

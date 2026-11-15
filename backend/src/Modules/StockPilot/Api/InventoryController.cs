@@ -26,7 +26,7 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
 
     /// <summary>Stock arrives: quantity on hand goes up. 201 with the movement and the balance after it.</summary>
     [HttpPost("receipts")]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -38,7 +38,7 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
 
     /// <summary>Stock leaves. Only what's available (on hand minus reserved) can be issued: otherwise 409 stock.insufficient.</summary>
     [HttpPost("issues")]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -50,7 +50,7 @@ public sealed class InventoryController(StockPilotDbContext db) : ControllerBase
 
     /// <summary>A correction with a reason. Out is limited to what's available, like an issue.</summary>
     [HttpPost("adjustments")]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

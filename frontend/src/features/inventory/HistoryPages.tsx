@@ -17,7 +17,7 @@ import type { GridColDef } from '@mui/x-data-grid';
 import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { paths } from '../../auth/accountRouting';
-import { hasRole, Roles } from '../../auth/roles';
+import { hasAnyRole, stockKeepers } from '../../auth/roles';
 import { useMe } from '../../auth/useMe';
 import { ErrorPanel } from '../../layout/ErrorPanel';
 import { PageLoading } from '../../layout/PageLoading';
@@ -330,7 +330,7 @@ function ReservationDialog({ id, onClose }: { id: string | undefined; onClose: (
   const reservation = useReservation(id);
   const r = reservation.data;
   const { data: me } = useMe();
-  const canAct = hasRole(me, Roles.InventoryOperator) && r?.status === 'Active';
+  const canAct = hasAnyRole(me, stockKeepers) && r?.status === 'Active';
   const keys = { release: useIdempotencyKey(), consume: useIdempotencyKey() };
   const action = useReservationAction();
   const [result, setResult] = useState<Outcome | null>(null);

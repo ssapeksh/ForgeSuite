@@ -109,12 +109,21 @@ beforeAll(async () => {
   await import('.');
 });
 
-describe('recording stock (inventory operators)', () => {
-  it('only operators get the buttons', async () => {
+describe('recording stock (inventory operators and admins)', () => {
+  it('operators and admins get the buttons; requesters do not', async () => {
     stockPage(requester);
 
     await screen.findByRole('grid', { name: 'Stock balances' });
     expect(screen.queryByRole('button', { name: 'Receive' })).toBeNull();
+  });
+
+  it('an admin with no operator role gets them too (Admin holds every permission, 2026-11-15)', async () => {
+    server.use(registrationsHandler());
+    stockPage(admin);
+
+    await screen.findByRole('grid', { name: 'Stock balances' });
+    for (const name of ['Receive', 'Issue', 'Adjust', 'Transfer', 'Reserve'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });
 
   it('a receipt sends the product, warehouse and quantity with an Idempotency-Key, then refreshes the stock', async () => {
@@ -231,7 +240,7 @@ describe('recording stock (inventory operators)', () => {
   });
 });
 
-describe('reservations (inventory operators)', () => {
+describe('reservations (inventory operators and admins)', () => {
   it('an operator releases an Active reservation; the dialog shows it', async () => {
     signedInAs(operator);
     let current = reservation();
@@ -254,7 +263,7 @@ describe('reservations (inventory operators)', () => {
     });
   });
 
-  it('an admin can look but not release or consume (the API allows only operators)', async () => {
+  it('an admin can release and consume too, like an operator (2026-11-15)', async () => {
     signedInAs(admin);
     server.use(registrationsHandler());
     recording('/api/inventory/reservations', () => paged([reservation()]));
@@ -262,8 +271,8 @@ describe('reservations (inventory operators)', () => {
     renderApp('/inventory/reservations?open=r-1', signedIn());
 
     const dialog = await screen.findByRole('dialog', { name: 'Reservation of 3 LAP-001 in WH-PUN' });
-    expect(within(dialog).queryByRole('button', { name: 'Release' })).toBeNull();
-    expect(within(dialog).queryByRole('button', { name: 'Consume' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Release' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Consume' })).toBeInTheDocument();
   });
 });
 

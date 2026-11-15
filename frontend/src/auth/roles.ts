@@ -22,6 +22,12 @@ export function hasAnyRole(me: Pick<Schemas['MeDto'], 'roles'> | undefined, role
 /** Who may read stock history (movements, transfers, reservations): the API's rule (P2-2 decision 3a). */
 export const inventoryHistoryReaders = [Roles.InventoryOperator, Roles.Admin] as const;
 
+/**
+ * Who records stock (receive, issue, adjust, transfer, reserve, release, consume): inventory operators, and admins, who
+ * hold every role's permissions (2026-11-15). The API's rule (CatalogAccess.StockKeepers).
+ */
+export const stockKeepers = [Roles.InventoryOperator, Roles.Admin] as const;
+
 /** Who may create, edit and (de)activate products and warehouses: the API's rule (P2-1). */
 export const catalogEditors = [Roles.InventoryOperator, Roles.Admin] as const;
 

@@ -115,13 +115,13 @@ public sealed class StockTransferTests(ForgeSuiteApiFactory factory)
     }
 
     [Fact]
-    public async Task OnlyOperators_Transfer_OperatorsAndAdmins_ReadTransfers()
+    public async Task OperatorsAndAdmins_Transfer_AndReadTransfers()
     {
         var (product, pune, mumbai) = await SetUpAsync();
         await ReceiveAsync(product, pune, 1);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await TransferAsync(product, pune, mumbai, 1, client: _requester)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await TransferAsync(product, pune, mumbai, 1, client: _admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await TransferAsync(product, pune, mumbai, 1, client: _admin)).StatusCode); // Admin: every permission (2026-11-15)
         Assert.Equal(HttpStatusCode.Forbidden, (await _requester.GetAsync("/api/inventory/transfers")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _admin.GetAsync("/api/inventory/transfers")).StatusCode);
     }
