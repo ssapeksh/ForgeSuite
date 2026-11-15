@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.Modules.Core.Domain;
 
@@ -21,13 +22,15 @@ public sealed class CreateDepartment(IOrganizationStore store)
     }
 }
 
-public sealed record UpdateDepartmentCommand(int Id, string Name, int? ParentDepartmentId);
+/// <summary>Rename and/or move. <see cref="IfMatch"/> is the version the admin edited (required by the API, P6-4b).</summary>
+public sealed record UpdateDepartmentCommand(int Id, string Name, int? ParentDepartmentId, IfMatch? IfMatch = null);
 
 public sealed class UpdateDepartment(IOrganizationStore store)
 {
     public async Task<Department> HandleAsync(UpdateDepartmentCommand command, CancellationToken cancellationToken)
     {
         var department = await store.RequireDepartmentAsync(command.Id, cancellationToken);
+        store.EnsureVersion(department, command.IfMatch, "department");
         department.Rename(command.Name);
 
         // Same write-skew risk as reporting lines (ISSUE-024): moves take turns, renames don't wait.
@@ -57,12 +60,28 @@ public sealed class UpdateDepartment(IOrganizationStore store)
 
 public sealed class DeactivateDepartment(IOrganizationStore store)
 {
-    public async Task<Department> HandleAsync(int id, CancellationToken cancellationToken)
+    public async Task<Department> HandleAsync(int id, IfMatch? ifMatch, CancellationToken cancellationToken)
     {
         var department = await store.RequireDepartmentAsync(id, cancellationToken);
+        store.EnsureVersion(department, ifMatch, "department");
         department.Deactivate(
             hasActiveChildren: await store.HasActiveChildDepartmentsAsync(id, cancellationToken),
             hasActivePositions: await store.HasActivePositionsAsync(id, cancellationToken));
+
+        await store.SaveChangesAsync(cancellationToken);
+        return department;
+    }
+}
+
+/// <summary>Inactive → active again (P6-4b). The parent, if any, must be active.</summary>
+public sealed class ReactivateDepartment(IOrganizationStore store)
+{
+    public async Task<Department> HandleAsync(int id, IfMatch? ifMatch, CancellationToken cancellationToken)
+    {
+        var department = await store.RequireDepartmentAsync(id, cancellationToken);
+        store.EnsureVersion(department, ifMatch, "department");
+        var parent = department.ParentDepartmentId is { } parentId ? await store.RequireDepartmentAsync(parentId, cancellationToken) : null;
+        department.Reactivate(parent);
 
         await store.SaveChangesAsync(cancellationToken);
         return department;

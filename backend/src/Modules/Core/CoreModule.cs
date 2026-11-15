@@ -40,9 +40,11 @@ public static class CoreModule
         services.AddScoped<CreateDepartment>();
         services.AddScoped<UpdateDepartment>();
         services.AddScoped<DeactivateDepartment>();
+        services.AddScoped<ReactivateDepartment>();
         services.AddScoped<CreatePosition>();
         services.AddScoped<UpdatePosition>();
         services.AddScoped<DeactivatePosition>();
+        services.AddScoped<ReactivatePosition>();
         services.AddScoped<AssignPosition>();
         services.AddScoped<EndAssignment>();
         services.AddScoped<MakeAssignmentPrimary>();

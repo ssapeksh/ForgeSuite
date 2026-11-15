@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,6 +14,7 @@ internal sealed class DepartmentConfiguration : IEntityTypeConfiguration<Departm
         department.Property(x => x.Code).HasMaxLength(32).IsRequired();
         department.Property(x => x.Name).HasMaxLength(200).IsRequired();
         department.HasIndex(x => x.Code).IsUnique();
+        department.HasRowVersion(); // admin edits are optimistic (ADR-004 amendment, P6-4b)
 
         // Adjacency list: each department points at its parent (ADR-009). NoAction because a department
         // is deactivated, never deleted, and SQL Server rejects cascades on self-references anyway.
@@ -28,6 +30,7 @@ internal sealed class PositionConfiguration : IEntityTypeConfiguration<Position>
         position.ToTable("Positions", t => t.HasCheckConstraint("CK_Positions_Rank", "[Rank] >= 0"));
         position.HasKey(x => x.Id);
         position.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        position.HasRowVersion(); // admin edits are optimistic (ADR-004 amendment, P6-4b)
 
         position.HasOne<Department>().WithMany()
             .HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.NoAction);

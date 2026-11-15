@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.Modules.Core.Domain;
 
 namespace ForgeSuite.Modules.Core.Application;
@@ -39,6 +40,12 @@ public interface IOrganizationStore
     /// Throws a 409 org.change_in_progress if the lock isn't free within OrganizationOptions.StructureLockTimeout.
     /// </summary>
     Task<IStructureLock> LockStructureAsync(OrgStructure structure, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 412 concurrency.stale when <paramref name="ifMatch"/> doesn't match the version the entity was read with
+    /// (ADR-004; departments and positions since P6-4b). A null <paramref name="ifMatch"/> checks nothing.
+    /// </summary>
+    void EnsureVersion(object entity, IfMatch? ifMatch, string what);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

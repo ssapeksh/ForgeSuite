@@ -42,6 +42,13 @@ const userAdminPage = (path: string, page: UserAdminPage): RouteObject => ({
   lazy: async () => ({ Component: (await import('../features/admin/users'))[page] }),
 });
 
+/** Admin › Organisation (P6-4b, admins only), from its own chunk with the tree view. */
+const organisationPage: RouteObject = {
+  path: 'admin/organisation',
+  hydrateFallbackElement: <PageLoading label="Loading the page" />,
+  lazy: async () => ({ Component: (await import('../features/admin/organisation')).OrganisationPage }),
+};
+
 type IncidentPage = 'IncidentsPage' | 'IncidentDetailPage' | 'OverduePage' | 'ApproachingPage' | 'EscalatedToMePage';
 
 /** An incident page (P3-3), from the incidents chunk: loaded on the first visit to any of them. */
@@ -62,7 +69,7 @@ const requestPage = (path: string, page: RequestPage): RouteObject => ({
 
 /**
  * Public: Home. Active accounts only (AccountGate): Dashboard, Inventory (stock, products, warehouses) and Incidents;
- * for Admins (RequireRole) Registrations, Users and API clients; for inventory operators and admins the stock history; for support and
+ * for Admins (RequireRole) Registrations, Users, Organisation and API clients; for inventory operators and admins the stock history; for support and
  * admins the incident SLA queues. One page per inactive status
  * (AccountStatusRoute).
  * Paths match accountRouting.paths.
@@ -118,6 +125,7 @@ export const routes: RouteObject[] = [
               },
               userAdminPage('admin/users', 'UsersPage'),
               userAdminPage('admin/users/:id', 'UserPage'),
+              organisationPage,
               apiClientPage('admin/api-clients', 'ApiClientsPage'),
               apiClientPage('admin/api-clients/:id', 'ApiClientPage'),
             ],

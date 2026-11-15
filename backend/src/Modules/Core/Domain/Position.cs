@@ -7,7 +7,7 @@ namespace ForgeSuite.Modules.Core.Domain;
 /// <see cref="ReportsToPositionId"/>, possibly in a parent department; people hold positions through
 /// assignments, so the hierarchy survives people joining and leaving (ADR-009).
 /// </summary>
-public sealed class Position
+public sealed class Position : IAuditable
 {
     private Position()
     {
@@ -36,6 +36,11 @@ public sealed class Position
 
     public int? ReportsToPositionId { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>Who created it and who changed it last: filled when it's saved (IAuditable, P6-4b).</summary>
+    public Guid CreatedBy { get; private set; }
+
+    public Guid UpdatedBy { get; private set; }
 
     public void Update(string title, int rank)
     {
@@ -71,6 +76,17 @@ public sealed class Position
             throw new DomainRuleViolationException("position.has_reports", "Positions still report to this one; re-point them first.");
 
         IsActive = false;
+    }
+
+    /// <summary>Back in use (P6-4b): its department, and the position it reports to (if any), have to be active.</summary>
+    public void Reactivate(Department department, Position? reportsTo)
+    {
+        if (!department.IsActive)
+            throw new DomainRuleViolationException("position.department_inactive", "Reactivate the position's department first.");
+        if (reportsTo is { IsActive: false })
+            throw new DomainRuleViolationException("position.manager_inactive",
+                "The position it reports to is inactive. Reactivate that one first, or re-point this one after reactivating.");
+        IsActive = true;
     }
 
     private static void EnsureReportsToIsUsable(Position? reportsTo)
