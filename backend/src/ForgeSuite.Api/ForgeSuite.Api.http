@@ -848,6 +848,10 @@ If-Match: {{orgDepartment.response.headers.ETag}}
 
 { "name": "{{orgDepartment.response.body.$.name}}", "parentDepartmentId": null }
 
+### 104. Admin › Approval flows (P6-5a): every version of the default flow, with who saved it (null = the system)
+GET {{host}}/api/approval-flows/default/versions
+Authorization: Bearer {{adminToken}}
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

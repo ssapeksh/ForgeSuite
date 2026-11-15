@@ -5007,6 +5007,89 @@
         }
       }
     },
+    "/api/approval-flows/{key}/reactivate": {
+      "post": {
+        "tags": ["ApprovalFlows"],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalFlowDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalFlowDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalFlowDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or one that is invalid or expired (ADR-001)."
+          },
+          "403": {
+            "description": "The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/requests": {
       "post": {
         "tags": ["Requests"],
@@ -11278,7 +11361,21 @@
         }
       },
       "ApprovalFlowDto": {
-        "required": ["key", "name", "version", "isCurrent", "isActive", "isDefault", "createdAtUtc", "steps", "eTag"],
+        "required": [
+          "key",
+          "name",
+          "version",
+          "isCurrent",
+          "isActive",
+          "isDefault",
+          "createdAtUtc",
+          "steps",
+          "eTag",
+          "createdBy",
+          "createdByName",
+          "updatedBy",
+          "updatedByName"
+        ],
         "type": "object",
         "properties": {
           "key": {
@@ -11312,6 +11409,20 @@
           },
           "eTag": {
             "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByName": {
+            "type": ["null", "string"]
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedByName": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -11328,7 +11439,11 @@
           "currency",
           "priority",
           "isActive",
-          "eTag"
+          "eTag",
+          "createdBy",
+          "createdByName",
+          "updatedBy",
+          "updatedByName"
         ],
         "type": "object",
         "properties": {
@@ -11379,6 +11494,20 @@
           },
           "eTag": {
             "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByName": {
+            "type": ["null", "string"]
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedByName": {
+            "type": ["null", "string"]
           }
         }
       },

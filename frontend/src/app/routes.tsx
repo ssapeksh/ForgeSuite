@@ -49,6 +49,15 @@ const organisationPage: RouteObject = {
   lazy: async () => ({ Component: (await import('../features/admin/organisation')).OrganisationPage }),
 };
 
+type FlowPage = 'FlowsPage' | 'FlowPage' | 'NewFlowPage' | 'EditFlowPage';
+
+/** An Admin › Approval flows page (P6-5a, admins only), from its own chunk. */
+const flowPage = (path: string, page: FlowPage): RouteObject => ({
+  path,
+  hydrateFallbackElement: <PageLoading label="Loading the page" />,
+  lazy: async () => ({ Component: (await import('../features/admin/approvalFlows'))[page] }),
+});
+
 type IncidentPage = 'IncidentsPage' | 'IncidentDetailPage' | 'OverduePage' | 'ApproachingPage' | 'EscalatedToMePage';
 
 /** An incident page (P3-3), from the incidents chunk: loaded on the first visit to any of them. */
@@ -69,7 +78,7 @@ const requestPage = (path: string, page: RequestPage): RouteObject => ({
 
 /**
  * Public: Home. Active accounts only (AccountGate): Dashboard, Inventory (stock, products, warehouses) and Incidents;
- * for Admins (RequireRole) Registrations, Users, Organisation and API clients; for inventory operators and admins the stock history; for support and
+ * for Admins (RequireRole) Registrations, Users, Organisation, Approval flows and API clients; for inventory operators and admins the stock history; for support and
  * admins the incident SLA queues. One page per inactive status
  * (AccountStatusRoute).
  * Paths match accountRouting.paths.
@@ -126,6 +135,10 @@ export const routes: RouteObject[] = [
               userAdminPage('admin/users', 'UsersPage'),
               userAdminPage('admin/users/:id', 'UserPage'),
               organisationPage,
+              flowPage('admin/approval-flows', 'FlowsPage'),
+              flowPage('admin/approval-flows/new', 'NewFlowPage'),
+              flowPage('admin/approval-flows/:key', 'FlowPage'),
+              flowPage('admin/approval-flows/:key/edit', 'EditFlowPage'),
               apiClientPage('admin/api-clients', 'ApiClientsPage'),
               apiClientPage('admin/api-clients/:id', 'ApiClientPage'),
             ],

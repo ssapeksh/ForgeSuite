@@ -1,6 +1,6 @@
 # ForgeSuite — Web app (`forgesuite-web`)
 
-The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients**, P6-4a **Admin › Users** and P6-4b **Admin › Organisation** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
+The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the shell: public Home, sign-in / register / sign-out through Keycloak, the account-status pages and the Dashboard. Slice U5 added **Admin › Registrations** (`/admin/registrations`): approve a new account with an optional position, or reject it with a reason. P4-4 added **Admin › API clients**, P6-4a **Admin › Users**, P6-4b **Admin › Organisation** and P6-5a **Admin › Approval flows** (below). Design decisions: [ADR-014](../docs/adr/ADR-014-spa-authentication-and-tokens.md).
 
 ## Stack
 
@@ -132,9 +132,15 @@ Badges and countdowns tick every 30 seconds; the incident and the queues refetch
 - **Its positions:** title, rank, reports to, held by (each holder links to their page in Admin › Users; "Vacant" otherwise), status. _Edit_ changes title, rank, department and reports to (positions that report to this one aren't offered, since that would make a loop), _Deactivate_ / _Reactivate_, _New position_.
 - Every edit sends the version it was made on (`If-Match`): if another admin saved first, the dialog closes with a warning and the page shows the current state. Rules the API enforces (a department with positions or sub-departments, a position someone holds, an inactive parent) stay in the dialog, saying what to do first.
 
+## Admin › Approval flows (P6-5a)
+
+**Admin › Approval flows** (`/admin/approval-flows`, admins only): every flow's current version with its key, number of steps, version, status (_Default_, _Active_ / _Inactive_) and who saved it. A flow's page (`/admin/approval-flows/{key}`) describes each step in words ("One level up the reporting line", "Head of Finance (Finance), wherever it sits", "The first position up the reporting line with rank 30 or more") and lists every version with who saved it and its steps. _Deactivate_ / _Reactivate_ (the default flow can't be deactivated; a flow that rules still use can't either, and the dialog says so).
+
+_New flow_ and _Edit_ (`…/new`, `…/{key}/edit`) open the step editor: key (new flows only), name, and up to 10 steps, each with a name, an approver kind and that kind's one setting (levels up, a minimum rank, or a position). Steps can be added, moved up or down and removed. Saving an edit adds the next version on top of the one shown (`If-Match`); if another admin saved first, nothing is saved, your form stays as it is, and _Reload_ shows their version. Problems the server finds (an inactive position, a key already used) appear on the field or step they're about.
+
 ## Admin › API clients (P4-4)
 
-The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_, _Users_, _Organisation_ and **API clients**:
+The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_, _Users_, _Organisation_, _Approval flows_ and **API clients**:
 
 - **API clients** (`/admin/api-clients`): every application allowed to call the external API, with owner, plan, scopes and status. **Register client** asks for a name, contact email, owner (an Active user, you by default) and plan (Free by default), then opens the new client.
 - **A client** (`/admin/api-clients/{id}`), in tabs kept in the address (`?tab=keys`):

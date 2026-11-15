@@ -33,6 +33,7 @@ public static class FlowForgeModule
         services.AddScoped<CreateApprovalFlow>();
         services.AddScoped<UpdateApprovalFlow>();
         services.AddScoped<DeactivateApprovalFlow>();
+        services.AddScoped<ReactivateApprovalFlow>();
         services.AddScoped<CreateApprovalFlowRule>();
         services.AddScoped<UpdateApprovalFlowRule>();
         services.AddScoped<DeactivateApprovalFlowRule>();

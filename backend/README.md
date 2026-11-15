@@ -94,8 +94,8 @@ The API listens on `http://localhost:5181` and `https://localhost:7181`. Browser
 | `GET /api/users?status=Pending`, `GET …/{id}` | List users (all, or one status) / one user, with `ETag` (`Admin`) |
 | `POST /api/users` | Pre-provision a user by `sub` before their first login; starts Active (`Admin`) |
 | `POST /api/users/{id}/approve` · `…/reject` · `…/deactivate` · `…/reactivate` | Move an account through its lifecycle (`Admin`, [ADR-012](../docs/adr/ADR-012-user-account-lifecycle.md)). Approve takes optional `{ "positionId": 12 }` (assigned in the same step); reject and deactivate need `{ "reason": "…" }` |
-| `GET /api/approval-flows`, `GET …/{key}`, `GET …/{key}/versions` | Approval flows (current version; every version, newest first) |
-| `POST /api/approval-flows`, `PUT …/{key}`, `POST …/{key}/deactivate` | Manage flows (`Admin`). `PUT` (needs `If-Match`) adds the next version; submitted requests keep their steps. Each step is `{ name, kind }` plus its kind's one parameter: `ReportingLine` → `levelsUp`, `UpToRank` → `minRank`, `FixedPosition` → `positionId` |
+| `GET /api/approval-flows`, `GET …/{key}`, `GET …/{key}/versions` | Approval flows (current version; every version, newest first), each with who saved it (`createdByName`) and who changed it last (`updatedByName`; null = the system, e.g. the seeded default flow) (P6-5a) |
+| `POST /api/approval-flows`, `PUT …/{key}`, `POST …/{key}/deactivate`, `POST …/{key}/reactivate` (P6-5a) | Manage flows (`Admin`). `PUT` (needs `If-Match`) adds the next version; submitted requests keep their steps. Each step is `{ name, kind }` plus its kind's one parameter: `ReportingLine` → `levelsUp`, `UpToRank` → `minRank`, `FixedPosition` → `positionId` |
 | `GET /api/approval-flow-rules?includeInactive=`, `GET …/{id}` | Rules in evaluation order |
 | `POST/PUT /api/approval-flow-rules`, `POST …/{id}/deactivate` | Manage rules (`Admin`; `PUT` needs `If-Match`): `evaluationOrder` (unique, first match wins), `flowKey`, and optional `departmentId` (includes sub-departments), `requestTypeCode`, `minAmount` (inclusive), `maxAmount` (exclusive), `priority` |
 

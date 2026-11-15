@@ -3896,6 +3896,81 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/approval-flows/{key}/reactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          key: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ApprovalFlowDto'];
+            'application/json': components['schemas']['ApprovalFlowDto'];
+            'text/json': components['schemas']['ApprovalFlowDto'];
+          };
+        };
+        /** @description No token, or one that is invalid or expired (ADR-001). */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The account isn't active (ProblemDetails, code user.not_active, ADR-012) or lacks the role this needs. */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Precondition Failed */
+        412: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/requests': {
     parameters: {
       query?: never;
@@ -8678,6 +8753,12 @@ export interface components {
       createdAtUtc: string;
       steps: components['schemas']['ApprovalFlowStepDto'][];
       eTag: string;
+      /** Format: uuid */
+      createdBy: string;
+      createdByName: null | string;
+      /** Format: uuid */
+      updatedBy: string;
+      updatedByName: null | string;
     };
     ApprovalFlowRuleDto: {
       /** Format: int32 */
@@ -8697,6 +8778,12 @@ export interface components {
       priority: null | components['schemas']['RequestPriority'];
       isActive: boolean;
       eTag: string;
+      /** Format: uuid */
+      createdBy: string;
+      createdByName: null | string;
+      /** Format: uuid */
+      updatedBy: string;
+      updatedByName: null | string;
     };
     ApprovalFlowRuleInputDto: {
       name: string;

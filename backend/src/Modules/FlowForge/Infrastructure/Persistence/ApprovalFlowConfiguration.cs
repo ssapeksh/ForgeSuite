@@ -1,3 +1,4 @@
+using ForgeSuite.BuildingBlocks.Domain;
 using ForgeSuite.BuildingBlocks.Persistence;
 using ForgeSuite.Modules.FlowForge.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,8 @@ internal sealed class ApprovalFlowConfiguration : IEntityTypeConfiguration<Appro
             IsCurrent = true,
             IsActive = true,
             CreatedAtUtc = new DateTimeOffset(2026, 10, 20, 0, 0, 0, TimeSpan.Zero),
+            CreatedBy = AuditActor.System, // seeded by the migration: nobody signed in (P6-5a)
+            UpdatedBy = AuditActor.System,
         });
     }
 }
