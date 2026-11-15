@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client';
 import { heidi, makeIncident, reporter } from '../../test/incidents';
 import { paged, recording, signedInAs } from '../../test/inventory';
@@ -9,6 +9,11 @@ import { fakeAuth, renderApp } from '../../test/render';
 import { api, problem, server } from '../../test/server';
 
 const signedIn = () => fakeAuth({ isAuthenticated: true });
+
+// The pages are a lazy chunk with the data grid; load it once so tests measure the pages, not the import (ISSUE-039).
+beforeAll(async () => {
+  await import('.');
+});
 const user = () => userEvent.setup({ delay: null });
 
 const categories: Schemas['IncidentCategoryDto'][] = [
