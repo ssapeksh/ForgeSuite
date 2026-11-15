@@ -79,3 +79,9 @@ Constraints and inputs:
 
 - **A third layer.** Authentication says who you are. Account status (ADR-012) says whether you may work here. **Object-level rules** say which requests you may see: your own, those routed to a position you hold, those you decided; Admins see all.
 - Invisible requests answer **404**, through reads and commands, so the API never confirms they exist.
+
+## Amendment 5 (2026-11-15): Admin holds every role's permissions
+
+- **Decision (user, 2026-11-15):** an `Admin` may do everything any role may do. Until now stock commands (receipts, issues, adjustments, transfers, reserve / release / consume) were `InventoryOperator` only, and raising, editing and submitting requests was `Requester` only (the demo admin had `Requester` through the realm's default roles, an admin without them didn't).
+- **How: Admin is listed on every role gate**, not granted by a global bypass. Each `[Authorize(Roles = …)]` still says who may call it (`CatalogAccess.StockKeepers`, FlowForge's `Raisers`), and `AdminAccessTests.EveryRoleGatedEndpoint_LetsAdminIn` fails when any role-gated endpoint leaves Admin out, so a new endpoint can't forget. The web app mirrors it (`stockKeepers` in `auth/roles.ts`). Rejected: an authorization handler or claims transformation that lets Admin pass any role check: less code, but every role list would stop telling the truth.
+- **Not a role question, so unchanged:** approving or rejecting needs the position the step waits for, and nobody approves their own request (ADR-009, ADR-010). An admin who should approve is given that position under Admin › Users. Rejected: an admin override of approvals (it would break separation of duties and the "approved as …" record).

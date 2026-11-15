@@ -94,13 +94,14 @@ public sealed class StockLedgerTests(ForgeSuiteApiFactory factory)
     }
 
     [Fact]
-    public async Task OnlyInventoryOperators_MoveStock_EveryoneSeesBalances_HistoryIsForOperatorsAndAdmins()
+    public async Task OperatorsAndAdmins_MoveStock_EveryoneSeesBalances_HistoryIsForOperatorsAndAdmins()
     {
         var (product, warehouse) = await StockLocationAsync();
         await ReceiveAsync(product, warehouse, 1);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await _requester.PostAsJsonAsync("/api/inventory/receipts", Movement(product, warehouse, 1))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _admin.PostAsJsonAsync("/api/inventory/issues", Movement(product, warehouse, 1))).StatusCode);
+        // Admin holds every role's permissions (2026-11-15), here with no InventoryOperator role at all.
+        Assert.Equal(HttpStatusCode.Created, (await PostAsync("issues", Movement(product, warehouse, 1), _admin)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _requester.GetAsync($"/api/inventory/balances?productId={product}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _requester.GetAsync($"/api/inventory/movements?productId={product}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _admin.GetAsync($"/api/inventory/movements?productId={product}")).StatusCode);
@@ -233,7 +234,8 @@ public sealed class StockLedgerTests(ForgeSuiteApiFactory factory)
         new { productId = product, warehouseId = warehouse, direction, quantity, reasonId };
 
     // Each call is a new action, so a new Idempotency-Key (ADR-005; IdempotencyTests covers retries).
-    private Task<HttpResponseMessage> PostAsync(string command, object body) => _operator.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/inventory/{command}")
+    private Task<HttpResponseMessage> PostAsync(string command, object body, HttpClient? client = null) =>
+        (client ?? _operator).SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/inventory/{command}")
     {
         Content = JsonContent.Create(body),
         Headers = { { "Idempotency-Key", Guid.NewGuid().ToString() } },

@@ -25,7 +25,7 @@ public sealed class ReservationsController(StockPilotDbContext db) : ControllerB
 
     /// <summary>Holds stock: reserved goes up, available goes down. 409 stock.insufficient when not enough is available.</summary>
     [HttpPost]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockReservationDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -42,7 +42,7 @@ public sealed class ReservationsController(StockPilotDbContext db) : ControllerB
 
     /// <summary>Gives the held stock back to available. 409 reservation.not_active when it has already ended.</summary>
     [HttpPost("{id:guid}/release")]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockReservationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -59,7 +59,7 @@ public sealed class ReservationsController(StockPilotDbContext db) : ControllerB
     /// has ended, reservation.expired when it's past its expiry time.
     /// </summary>
     [HttpPost("{id:guid}/consume")]
-    [Authorize(Roles = Roles.InventoryOperator)]
+    [Authorize(Roles = CatalogAccess.StockKeepers)]
     [Idempotent<StockPilotDbContext>]
     [ProducesResponseType(typeof(StockReservationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

@@ -218,7 +218,7 @@ The second command reports what it added (`"action": "ADDED"` for `grace`) and s
 
 ### Stock ledger ([ADR-015](../docs/adr/ADR-015-inventory-ledger-guarded-updates.md))
 
-`InventoryOperator` (grace) records stock with `POST /api/inventory/receipts`, `/issues` and `/adjustments` (direction `In`/`Out` plus a reason), each with an `Idempotency-Key` (below). An issue or adjustment out only succeeds while enough is available (on hand minus reserved); otherwise `409 stock.insufficient` says how much there is. Every change appends one line to the movement ledger with the balance right after it; nothing edits or deletes a line.
+`InventoryOperator` (grace) and `Admin` record stock with `POST /api/inventory/receipts`, `/issues` and `/adjustments` (direction `In`/`Out` plus a reason), each with an `Idempotency-Key` (below). An issue or adjustment out only succeeds while enough is available (on hand minus reserved); otherwise `409 stock.insufficient` says how much there is. Every change appends one line to the movement ledger with the balance right after it; nothing edits or deletes a line.
 
 | Read | Who |
 |---|---|
@@ -230,7 +230,7 @@ A warehouse can't be deactivated while it holds stock; a deactivated product can
 
 ### Transfers
 
-`POST /api/inventory/transfers` (`InventoryOperator`, with an `Idempotency-Key`) moves stock between two warehouses: `productId`, `fromWarehouseId`, `toWarehouseId`, `quantity`, optional `reference` and `note`. It's instant and all-or-nothing. The source's available stock goes down and the destination's goes up in one transaction, written as two ledger lines (`TransferOut`, `TransferIn`) that carry the transfer's id. Not enough available at the source: `409 stock.insufficient`, and nothing changes anywhere. The same warehouse twice: `400 transfer.same_warehouse`. A deactivated warehouse on either side: `409 warehouse.inactive`. A discontinued product can still be moved.
+`POST /api/inventory/transfers` (`InventoryOperator` or `Admin`, with an `Idempotency-Key`) moves stock between two warehouses: `productId`, `fromWarehouseId`, `toWarehouseId`, `quantity`, optional `reference` and `note`. It's instant and all-or-nothing. The source's available stock goes down and the destination's goes up in one transaction, written as two ledger lines (`TransferOut`, `TransferIn`) that carry the transfer's id. Not enough available at the source: `409 stock.insufficient`, and nothing changes anywhere. The same warehouse twice: `400 transfer.same_warehouse`. A deactivated warehouse on either side: `409 warehouse.inactive`. A discontinued product can still be moved.
 
 | Read | Who |
 |---|---|
@@ -239,7 +239,7 @@ A warehouse can't be deactivated while it holds stock; a deactivated product can
 
 ### Reservations
 
-A reservation holds stock for someone: it stays on hand but can't be issued, transferred or reserved again. `InventoryOperator`, each with an `Idempotency-Key`:
+A reservation holds stock for someone: it stays on hand but can't be issued, transferred or reserved again. `InventoryOperator` or `Admin`, each with an `Idempotency-Key`:
 
 | Request | Effect |
 |---|---|

@@ -130,12 +130,12 @@ public sealed class StockReservationTests(ForgeSuiteApiFactory factory)
     }
 
     [Fact]
-    public async Task OnlyOperators_Reserve_OperatorsAndAdmins_ReadReservations()
+    public async Task OperatorsAndAdmins_Reserve_AndReadReservations()
     {
         var (product, warehouse) = await SetUpAsync(onHand: 1);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await ReserveAsync(product, warehouse, 1, client: _requester)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await ReserveAsync(product, warehouse, 1, client: _admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ReserveAsync(product, warehouse, 1, client: _admin)).StatusCode); // Admin: every permission (2026-11-15)
         Assert.Equal(HttpStatusCode.Forbidden, (await _requester.GetAsync("/api/inventory/reservations")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _admin.GetAsync("/api/inventory/reservations")).StatusCode);
     }

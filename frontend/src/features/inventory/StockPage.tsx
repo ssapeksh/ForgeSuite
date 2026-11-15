@@ -3,7 +3,7 @@ import { GridActionsCellItem, type GridColDef } from '@mui/x-data-grid';
 import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { paths } from '../../auth/accountRouting';
-import { hasRole, Roles } from '../../auth/roles';
+import { hasAnyRole, stockKeepers } from '../../auth/roles';
 import { useMe } from '../../auth/useMe';
 import { ErrorPanel } from '../../layout/ErrorPanel';
 import { useBalances, useLowStock, type Balance } from './queries';
@@ -38,7 +38,7 @@ export function StockPage() {
   const warehouseId = get('warehouseId');
   const balances = useBalances({ productId, warehouseId, page, pageSize });
   const { data: me } = useMe();
-  const canMoveStock = hasRole(me, Roles.InventoryOperator); // the API's rule for stock commands (P2-2 decision 4a)
+  const canMoveStock = hasAnyRole(me, stockKeepers); // the API's rule for stock commands (operators and admins)
   const [dialog, setDialog] = useState<{ kind: CommandKind; prefill?: CommandPrefill } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
