@@ -10,6 +10,7 @@ export const paths = {
   registrations: '/admin/registrations',
   users: '/admin/users',
   organisation: '/admin/organisation',
+  approvalFlows: '/admin/approval-flows',
   apiClients: '/admin/api-clients',
   stock: '/inventory/stock',
   products: '/inventory/products',
@@ -34,6 +35,11 @@ export const incidentPath = (id: string) => `${paths.incidents}/${id}`;
 
 /** Admin › Organisation with one department selected (P6-4b). */
 export const organisationPath = (departmentId: number) => `${paths.organisation}?department=${String(departmentId)}`;
+
+/** One approval flow's page, its editor, and the new-flow page (P6-5a). */
+export const flowPath = (key: string) => `${paths.approvalFlows}/${encodeURIComponent(key)}`;
+export const flowEditPath = (key: string) => `${flowPath(key)}/edit`;
+export const newFlowPath = `${paths.approvalFlows}/new`;
 
 /** One user's page in Admin › Users (P6-4a). */
 export const userPath = (id: string) => `${paths.users}/${id}`;

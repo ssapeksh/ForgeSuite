@@ -2,6 +2,7 @@ using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.BuildingBlocks.Http;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Persistence;
+using ForgeSuite.Contracts.Organization;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Application;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -20,7 +21,8 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 /// </summary>
 [ApiController]
 [Route("api/approval-flow-rules")]
-public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IOptions<FlowForgeOptions> options) : ControllerBase
+public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IOptions<FlowForgeOptions> options, IOrganizationDirectory directory)
+    : ControllerBase
 {
     /// <summary>Rules in the order they are evaluated. Deactivated rules only with includeInactive=true.</summary>
     [HttpGet]
@@ -31,8 +33,8 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
         if (!includeInactive)
             query = query.Where(x => x.IsActive);
 
-        return await Project(query.OrderByDescending(x => x.IsActive).ThenBy(x => x.EvaluationOrder).ThenBy(x => x.Id))
-            .ToListAsync(cancellationToken);
+        return await NamedAsync(await Project(query.OrderByDescending(x => x.IsActive).ThenBy(x => x.EvaluationOrder).ThenBy(x => x.Id))
+            .ToListAsync(cancellationToken), cancellationToken);
     }
 
     [HttpGet("{id:int}")]
@@ -41,7 +43,7 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
     public async Task<ActionResult<ApprovalFlowRuleDto>> GetById(int id, CancellationToken cancellationToken)
     {
         var rule = await Project(dbContext.ApprovalFlowRules.AsNoTracking().Where(x => x.Id == id)).SingleOrDefaultAsync(cancellationToken);
-        return rule is null ? NotFound() : WithETag(rule);
+        return rule is null ? NotFound() : WithETag((await NamedAsync([rule], cancellationToken))[0]);
     }
 
     [HttpPost]
@@ -87,7 +89,18 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
         new(dto.Name, dto.EvaluationOrder, dto.FlowKey, dto.DepartmentId, dto.RequestTypeCode, dto.MinAmount, dto.MaxAmount, dto.Priority);
 
     private async Task<ApprovalFlowRuleDto> ReadAsync(int id, CancellationToken cancellationToken) =>
-        WithETag(await Project(dbContext.ApprovalFlowRules.AsNoTracking().Where(x => x.Id == id)).SingleAsync(cancellationToken));
+        WithETag((await NamedAsync([await Project(dbContext.ApprovalFlowRules.AsNoTracking().Where(x => x.Id == id)).SingleAsync(cancellationToken)],
+            cancellationToken))[0]);
+
+    /// <summary>Who created each rule and who changed it last, by name, in one directory call.</summary>
+    private async Task<IReadOnlyList<ApprovalFlowRuleDto>> NamedAsync(IReadOnlyList<ApprovalFlowRuleDto> rules, CancellationToken cancellationToken)
+    {
+        var ids = rules.SelectMany(r => new[] { r.CreatedBy, r.UpdatedBy }).Where(id => id != Guid.Empty).ToHashSet();
+        var names = ids.Count == 0 ? new Dictionary<Guid, string>() : await directory.GetDisplayNamesAsync(ids, cancellationToken);
+        return rules.Select(r => r with { CreatedByName = names.GetValueOrDefault(r.CreatedBy), UpdatedByName = names.GetValueOrDefault(r.UpdatedBy) })
+            .ToList();
+    }
+
 
     private ApprovalFlowRuleDto WithETag(ApprovalFlowRuleDto dto)
     {
@@ -102,6 +115,6 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
             x.Id, x.Name, x.EvaluationOrder, x.FlowKey, x.DepartmentId,
             dbContext.RequestTypes.Where(t => t.Id == x.RequestTypeId).Select(t => t.Code).SingleOrDefault(),
             x.MinAmount, x.MaxAmount, currency, x.Priority, x.IsActive,
-            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName))));
+            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName)), x.CreatedBy, null, x.UpdatedBy, null));
     }
 }

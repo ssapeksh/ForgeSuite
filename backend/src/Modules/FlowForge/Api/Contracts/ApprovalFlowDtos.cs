@@ -41,10 +41,12 @@ public sealed record UpdateApprovalFlowDto(
     [Required, StringLength(ApprovalFlow.MaxNameLength, MinimumLength = 3)] string Name,
     [Required, MinLength(1), MaxLength(ApprovalFlow.MaxSteps)] IReadOnlyList<ApprovalStepInputDto> Steps);
 
-/// <param name="ETag">Same value as the ETag header; PUT and deactivate take it in If-Match (ADR-004).</param>
+/// <param name="ETag">Same value as the ETag header; PUT, deactivate and reactivate take it in If-Match (ADR-004).</param>
+/// <param name="CreatedByName">Who saved this version (P6-5a); null with <see cref="Guid.Empty"/> is the system (the seeded default flow, rows from before the audit columns).</param>
+/// <param name="UpdatedByName">Who changed this version's row last: deactivated, reactivated or replaced it.</param>
 public sealed record ApprovalFlowDto(
     string Key, string Name, int Version, bool IsCurrent, bool IsActive, bool IsDefault, DateTimeOffset CreatedAtUtc,
-    IReadOnlyList<ApprovalFlowStepDto> Steps, string ETag);
+    IReadOnlyList<ApprovalFlowStepDto> Steps, string ETag, Guid CreatedBy, string? CreatedByName, Guid UpdatedBy, string? UpdatedByName);
 
 public sealed record ApprovalFlowStepDto(int StepNumber, string Name, ApproverKind Kind, int? LevelsUp, int? MinRank, int? PositionId);
 
@@ -59,6 +61,8 @@ public sealed record ApprovalFlowRuleInputDto(
     [Range(typeof(decimal), "0", "9999999999999999.99")] decimal? MaxAmount = null,
     RequestPriority? Priority = null);
 
+/// <param name="CreatedByName">Who created the rule (P6-5a); null with <see cref="Guid.Empty"/> is the system.</param>
 public sealed record ApprovalFlowRuleDto(
     int Id, string Name, int EvaluationOrder, string FlowKey, int? DepartmentId, string? RequestTypeCode,
-    decimal? MinAmount, decimal? MaxAmount, string Currency, RequestPriority? Priority, bool IsActive, string ETag);
+    decimal? MinAmount, decimal? MaxAmount, string Currency, RequestPriority? Priority, bool IsActive, string ETag,
+    Guid CreatedBy, string? CreatedByName, Guid UpdatedBy, string? UpdatedByName);

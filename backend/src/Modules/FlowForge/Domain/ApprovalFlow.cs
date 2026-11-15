@@ -8,7 +8,7 @@ namespace ForgeSuite.Modules.FlowForge.Domain;
 /// changing a flow adds version N+1 and leaves N untouched, so every request can say exactly which
 /// definition routed it. Rules point at the <see cref="Key"/> and always use the current version.
 /// </summary>
-public sealed partial class ApprovalFlow
+public sealed partial class ApprovalFlow : IAuditable
 {
     /// <summary>The flow used when no rule matches. It always exists (seeded by the migration) and can't be deactivated.</summary>
     public const string DefaultKey = "default";
@@ -63,6 +63,14 @@ public sealed partial class ApprovalFlow
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
+    /// <summary>
+    /// Who saved this version (each edit is a new version, so this is the version's author) and who changed the row last
+    /// (deactivated, reactivated, or replaced it): filled when it's saved (IAuditable, P6-5a).
+    /// </summary>
+    public Guid CreatedBy { get; private set; }
+
+    public Guid UpdatedBy { get; private set; }
+
     public IReadOnlyList<ApprovalFlowStep> Steps => _steps;
 
     public bool IsDefault => Key == DefaultKey;
@@ -88,6 +96,14 @@ public sealed partial class ApprovalFlow
             throw new DomainRuleViolationException("flow.in_use", $"Active rules still route to '{Key}'; deactivate or re-point them first.");
 
         IsActive = false;
+    }
+
+    /// <summary>Back in use (P6-5a). Only the current version: older versions are history.</summary>
+    public void Reactivate()
+    {
+        if (!IsCurrent)
+            throw new DomainRuleViolationException("flow.not_current", $"Version {Version} of '{Key}' has been replaced; reactivate the current version.");
+        IsActive = true;
     }
 
     /// <summary>Lower-case letters, digits and hyphens, so keys are safe in URLs and easy to type.</summary>

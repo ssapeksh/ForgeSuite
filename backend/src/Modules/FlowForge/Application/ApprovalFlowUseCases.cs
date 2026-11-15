@@ -55,6 +55,19 @@ public sealed class DeactivateApprovalFlow(IApprovalFlowStore store)
     }
 }
 
+/// <summary>Deactivated → active again (P6-5a). Its steps are used as they are; a fixed position that is inactive now is skipped at submit, as always.</summary>
+public sealed class ReactivateApprovalFlow(IApprovalFlowStore store)
+{
+    public async Task<ApprovalFlow> HandleAsync(string key, IfMatch? ifMatch, CancellationToken cancellationToken)
+    {
+        var flow = await store.RequireFlowAsync(key, cancellationToken);
+        store.EnsureVersion(flow, ifMatch);
+        flow.Reactivate();
+        await store.SaveChangesAsync(cancellationToken);
+        return flow;
+    }
+}
+
 public sealed record ApprovalFlowRuleInput(
     string Name, int EvaluationOrder, string FlowKey, int? DepartmentId, string? RequestTypeCode,
     decimal? MinAmount, decimal? MaxAmount, RequestPriority? Priority);

@@ -2,6 +2,7 @@ using ForgeSuite.BuildingBlocks.Concurrency;
 using ForgeSuite.BuildingBlocks.Http;
 using ForgeSuite.BuildingBlocks.Identity;
 using ForgeSuite.BuildingBlocks.Persistence;
+using ForgeSuite.Contracts.Organization;
 using ForgeSuite.Modules.FlowForge.Api.Contracts;
 using ForgeSuite.Modules.FlowForge.Application;
 using ForgeSuite.Modules.FlowForge.Domain;
@@ -20,13 +21,14 @@ namespace ForgeSuite.Modules.FlowForge.Api;
 /// </summary>
 [ApiController]
 [Route("api/approval-flows")]
-public sealed class ApprovalFlowsController(FlowForgeDbContext dbContext) : ControllerBase
+public sealed class ApprovalFlowsController(FlowForgeDbContext dbContext, IOrganizationDirectory directory) : ControllerBase
 {
     /// <summary>The current version of every flow, active and deactivated.</summary>
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<ApprovalFlowDto>), StatusCodes.Status200OK)]
     public async Task<IReadOnlyList<ApprovalFlowDto>> List(CancellationToken cancellationToken) =>
-        await Project(dbContext.ApprovalFlows.Where(x => x.IsCurrent).OrderBy(x => x.Key)).ToListAsync(cancellationToken);
+        await NamedAsync(await Project(dbContext.ApprovalFlows.Where(x => x.IsCurrent).OrderBy(x => x.Key)).ToListAsync(cancellationToken),
+            cancellationToken);
 
     [HttpGet("{key}")]
     [ProducesResponseType(typeof(ApprovalFlowDto), StatusCodes.Status200OK)]
@@ -35,7 +37,7 @@ public sealed class ApprovalFlowsController(FlowForgeDbContext dbContext) : Cont
     {
         var normalized = key.Trim().ToLowerInvariant();
         var flow = await Project(dbContext.ApprovalFlows.Where(x => x.Key == normalized && x.IsCurrent)).SingleOrDefaultAsync(cancellationToken);
-        return flow is null ? NotFound() : WithETag(flow);
+        return flow is null ? NotFound() : WithETag((await NamedAsync([flow], cancellationToken))[0]);
     }
 
     /// <summary>Every version of a flow, newest first.</summary>
@@ -47,7 +49,7 @@ public sealed class ApprovalFlowsController(FlowForgeDbContext dbContext) : Cont
         var normalized = key.Trim().ToLowerInvariant();
         var versions = await Project(dbContext.ApprovalFlows.Where(x => x.Key == normalized).OrderByDescending(x => x.Version))
             .ToListAsync(cancellationToken);
-        return versions.Count == 0 ? NotFound() : versions;
+        return versions.Count == 0 ? NotFound() : (await NamedAsync(versions, cancellationToken)).ToList();
     }
 
     [HttpPost]
@@ -95,9 +97,31 @@ public sealed class ApprovalFlowsController(FlowForgeDbContext dbContext) : Cont
         return await ReadAsync(flow.Id, cancellationToken);
     }
 
+    /// <summary>Deactivated → active again (P6-5a). If-Match optional. Already active: no change.</summary>
+    [HttpPost("{key}/reactivate")]
+    [Authorize(Roles = Roles.Admin)]
+    [ProducesResponseType(typeof(ApprovalFlowDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    public async Task<ApprovalFlowDto> Reactivate(string key, [FromServices] ReactivateApprovalFlow useCase, CancellationToken cancellationToken)
+    {
+        var flow = await useCase.HandleAsync(key, Request.OptionalIfMatch(), cancellationToken);
+        return await ReadAsync(flow.Id, cancellationToken);
+    }
+
     /// <summary>A version as it is now, with its ETag also in the response header.</summary>
     private async Task<ApprovalFlowDto> ReadAsync(int id, CancellationToken cancellationToken) =>
-        WithETag(await Project(dbContext.ApprovalFlows.Where(x => x.Id == id)).SingleAsync(cancellationToken));
+        WithETag((await NamedAsync([await Project(dbContext.ApprovalFlows.Where(x => x.Id == id)).SingleAsync(cancellationToken)], cancellationToken))[0]);
+
+    /// <summary>Who saved each version and who changed it last, by name, in one directory call (FlowForge can't read Core's users).</summary>
+    private async Task<IReadOnlyList<ApprovalFlowDto>> NamedAsync(IReadOnlyList<ApprovalFlowDto> flows, CancellationToken cancellationToken)
+    {
+        var ids = flows.SelectMany(f => new[] { f.CreatedBy, f.UpdatedBy }).Where(id => id != Guid.Empty).ToHashSet();
+        var names = ids.Count == 0 ? new Dictionary<Guid, string>() : await directory.GetDisplayNamesAsync(ids, cancellationToken);
+        return flows.Select(f => f with { CreatedByName = names.GetValueOrDefault(f.CreatedBy), UpdatedByName = names.GetValueOrDefault(f.UpdatedBy) })
+            .ToList();
+    }
+
 
     private ApprovalFlowDto WithETag(ApprovalFlowDto dto)
     {
@@ -112,7 +136,7 @@ public sealed class ApprovalFlowsController(FlowForgeDbContext dbContext) : Cont
             x.Steps.OrderBy(s => s.StepNumber)
                 .Select(s => new ApprovalFlowStepDto(s.StepNumber, s.Name, s.Kind, s.LevelsUp, s.MinRank, s.PositionId))
                 .ToList(),
-            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName))));
+            EntityTag.Format(EF.Property<byte[]>(x, RowVersionExtensions.PropertyName)), x.CreatedBy, null, x.UpdatedBy, null));
 
     private static List<ApprovalStepDefinition> ToDefinitions(IReadOnlyList<ApprovalStepInputDto> steps) =>
         steps.Select((step, i) => step.ToDefinition(i + 1)).ToList();

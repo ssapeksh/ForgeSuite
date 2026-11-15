@@ -34,6 +34,9 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -56,6 +59,9 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Version")
                         .HasColumnType("int");
 
@@ -73,10 +79,12 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         {
                             Id = 1,
                             CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 10, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = new Guid("00000000-0000-0000-0000-000000000000"),
                             IsActive = true,
                             IsCurrent = true,
                             Key = "default",
                             Name = "Default: manager approval",
+                            UpdatedBy = new Guid("00000000-0000-0000-0000-000000000000"),
                             Version = 1
                         });
                 });
@@ -88,6 +96,9 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int?>("DepartmentId")
                         .HasColumnType("int");
@@ -128,6 +139,9 @@ namespace ForgeSuite.Modules.FlowForge.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 

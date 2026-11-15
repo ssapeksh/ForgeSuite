@@ -76,3 +76,9 @@ Each kind has its own `IApproverResolver` class, and adding a kind means adding 
 - **A rule expression language (e.g. `amount > 50000 && type == 'PURCHASE'`).** Powerful, but it needs a parser, sandboxing and its own tests. Fixed conditions cover the stated needs.
 - **Editing flows in place.** Simpler, but it loses the record of which definition routed a request. Versions cost one row per change.
 - **`UpToRank` as "every manager up to that rank".** A real pattern (approval up to an authority limit), but one flow step would then become several request steps. It can be added later as a separate kind (`ChainUpToRank`) without changing the existing ones.
+
+## Amendment 1 (2026-11-15): who saved each version, reactivate, the admin screen (P6-5a)
+
+- **Audit columns:** `ApprovalFlows` and `ApprovalFlowRules` record `CreatedBy`/`UpdatedBy` (`IAuditable`, migration `AddApprovalFlowAuditColumns`). Because every edit is a new version row, a version's `CreatedBy` **is** its author ("version 3 by Ada"); `UpdatedBy` is whoever last changed that row (deactivated, reactivated, or replaced it by saving the next version). Existing rows, including the seeded default flow, are the system (`Guid.Empty`). Names come from `IOrganizationDirectory.GetDisplayNamesAsync`: FlowForge doesn't read Core's tables (ADR-002).
+- **Reactivate:** `POST /api/approval-flows/{key}/reactivate` (Admin, If-Match optional) brings a deactivated flow back without a new version. A deactivated flow still can't be edited (`409 flow.inactive`): reactivate first.
+- **Admin › Approval flows** (web, P6-5a): the flows, each flow's steps in words, its version history, and a step editor that sends only each step's kind parameter. Rules get their screen in P6-5b, with an advisory "this rule can never match" warning (the gap noted under Consequences).

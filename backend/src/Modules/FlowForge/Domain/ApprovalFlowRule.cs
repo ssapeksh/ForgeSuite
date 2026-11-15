@@ -14,7 +14,7 @@ public sealed record RoutingFacts(IReadOnlyCollection<int> DepartmentAncestry, i
 /// Chooses a flow for matching requests (ADR-010). Active rules are tried in <see cref="EvaluationOrder"/>
 /// and the first match wins; when none matches, the default flow is used.
 /// </summary>
-public sealed class ApprovalFlowRule
+public sealed class ApprovalFlowRule : IAuditable
 {
     public const int MaxNameLength = 100;
 
@@ -51,6 +51,11 @@ public sealed class ApprovalFlowRule
 
     public RequestPriority? Priority { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>Who created the rule and who changed it last: filled when it's saved (IAuditable, P6-5a).</summary>
+    public Guid CreatedBy { get; private set; }
+
+    public Guid UpdatedBy { get; private set; }
 
     public void Update(string name, int evaluationOrder, string flowKey, RuleConditions conditions)
     {
