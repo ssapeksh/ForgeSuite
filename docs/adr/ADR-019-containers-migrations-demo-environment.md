@@ -70,7 +70,7 @@ To run in a container, the API needs answers to five questions:
   Probed directly, the login is refused `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` and `TRUNCATE`.
 - **Idempotent start:** a second `up` applies no migrations ("already up to date" for all five), and the seeders add nothing (every demo row once). EF Core 9+ also takes `sp_getapplock '__EFMigrationsLock'` while migrating, so two migrators can't race.
 - **Logs:** EF Core's `Executed DbCommand` (Information) made up 422 of the first 435 lines, so Demo raises `Microsoft.EntityFrameworkCore.Database.Command` to Warning (10 lines for the same run). What remains is worth reading:
-  - an **Error on every idempotent replay**: EF logs the unique violation before the filter handles it (ISSUE-101; open, fix proposed);
+  - an **Error on every idempotent replay**: EF logs the unique violation before the filter handles it (ISSUE-101; fixed the same day by looking the key up first, ADR-005 amendment 1);
   - a split-query warning (ISSUE-102, harmless);
   - two **Data Protection** warnings: keys are kept only inside the container, unencrypted. Nothing in ForgeSuite protects data with them (bearer tokens, no cookies), so they're harmless now. **A BFF or any cookie must first move the keys to shared, persistent storage** (Phase 7 decision 9a keeps that for later).
 - **Image sizes:** API 269 MB (chiseled-extra); migrator 631 MB (it runs once per start and isn't exposed). A first build downloads about 3 GB of base images; afterwards a code change rebuilds the publish layer only.
