@@ -37,6 +37,7 @@ public static class FlowForgeModule
         services.AddScoped<CreateApprovalFlowRule>();
         services.AddScoped<UpdateApprovalFlowRule>();
         services.AddScoped<DeactivateApprovalFlowRule>();
+        services.AddScoped<ReactivateApprovalFlowRule>();
 
         // Approval routing (ADR-010): one resolver per step kind.
         services.AddScoped<ApprovalFlowSelector>();

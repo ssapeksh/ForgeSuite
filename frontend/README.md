@@ -138,6 +138,8 @@ Badges and countdowns tick every 30 seconds; the incident and the queues refetch
 
 _New flow_ and _Edit_ (`…/new`, `…/{key}/edit`) open the step editor: key (new flows only), name, and up to 10 steps, each with a name, an approver kind and that kind's one setting (levels up, a minimum rank, or a position). Steps can be added, moved up or down and removed. Saving an edit adds the next version on top of the one shown (`If-Match`); if another admin saved first, nothing is saved, your form stays as it is, and _Reload_ shows their version. Problems the server finds (an inactive position, a key already used) appear on the field or step they're about.
 
+**Rules** (the _Rules_ tab, `/admin/approval-flows?tab=rules`, P6-5b): the rules that pick a flow for each request, in the order they're tried (first match wins; no match → the default flow), each with its conditions in words ("Finance and below · STOCK · 50,000 INR or more"), its flow, status and who changed it last. A rule that an earlier active rule always beats is marked **Never used**, naming the rule that wins instead (advisory: it can still be saved). _New rule_ (its order starts after the last active rule) and _Edit_ (name, order, flow, and the conditions: department and everything below it, request type, an amount band "from … under …", priority; empty means "any"), _Deactivate_ / _Reactivate_. An order another active rule has, or an inactive flow or department, is reported on that field or in the dialog.
+
 ## Admin › API clients (P4-4)
 
 The **Admin** menu (admins only; its badge counts waiting registrations) has _Registrations_, _Users_, _Organisation_, _Approval flows_ and **API clients**:

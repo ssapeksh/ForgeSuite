@@ -852,6 +852,10 @@ If-Match: {{orgDepartment.response.headers.ETag}}
 GET {{host}}/api/approval-flows/default/versions
 Authorization: Bearer {{adminToken}}
 
+### 105. Admin › Approval flows › Rules (P6-5b): every rule, deactivated ones too, with who changed it
+GET {{host}}/api/approval-flow-rules?includeInactive=true
+Authorization: Bearer {{adminToken}}
+
 ### OpenAPI documents (Development only, anonymous): the web app's, and the external API's
 GET {{host}}/openapi/v1.json
 

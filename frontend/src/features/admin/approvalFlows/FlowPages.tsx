@@ -16,15 +16,17 @@ import {
   ListItemText,
   Snackbar,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tabs,
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router';
+import { Link as RouterLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { isConcurrencyConflict, messageFor } from '../../../api/problem';
 import { flowEditPath, flowPath, newFlowPath, paths } from '../../../auth/accountRouting';
 import { ErrorPanel } from '../../../layout/ErrorPanel';
@@ -32,6 +34,7 @@ import { PageLoading } from '../../../layout/PageLoading';
 import { describeStep, type Flow } from './flowForm';
 import { usePositionName } from './names';
 import { useFlow, useFlows, useFlowVersions, useSetFlowActive } from './queries';
+import { RulesTab } from './RulesTab';
 
 export interface Outcome {
   severity: 'success' | 'warning';
@@ -51,11 +54,14 @@ function FlowChips({ flow }: { flow: Flow }) {
 }
 
 /**
- * Admin › Approval flows (P6-5a): the current version of every flow. Rules (which flow a request uses) come in P6-5b;
- * the default flow is used when no rule matches (ADR-010).
+ * Admin › Approval flows: the current version of every flow (P6-5a), and on the Rules tab (?tab=rules) the rules that
+ * pick a flow for each request (P6-5b). The default flow is used when no rule matches (ADR-010).
  */
 export function FlowsPage() {
   const flows = useFlows();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'rules' ? 'rules' : 'flows';
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   return (
     <Stack spacing={3}>
@@ -63,18 +69,33 @@ export function FlowsPage() {
         <Typography variant="h4" component="h1">
           Approval flows
         </Typography>
-        <Button component={RouterLink} to={newFlowPath} variant="contained" startIcon={<Add />}>
-          New flow
-        </Button>
+        {tab === 'flows' && (
+          <Button component={RouterLink} to={newFlowPath} variant="contained" startIcon={<Add />}>
+            New flow
+          </Button>
+        )}
       </Stack>
-      <Typography color="text.secondary">
-        A flow is the list of approval steps a request goes through. Every save adds a new version; requests already
-        submitted keep the steps they were given. When no rule picks a flow, the default flow is used.
-      </Typography>
+      <Tabs
+        value={tab}
+        onChange={(_, next: 'flows' | 'rules') => {
+          setSearchParams(next === 'flows' ? {} : { tab: next });
+        }}
+        aria-label="Flows or rules"
+      >
+        <Tab value="flows" label="Flows" />
+        <Tab value="rules" label="Rules" />
+      </Tabs>
 
-      {flows.isPending && <PageLoading label="Loading the flows" />}
-      {flows.isError && <ErrorPanel error={flows.error} onRetry={() => void flows.refetch()} />}
-      {flows.data && (
+      {tab === 'rules' && <RulesTab onOutcome={setOutcome} />}
+      {tab === 'flows' && (
+        <Typography color="text.secondary">
+          A flow is the list of approval steps a request goes through. Every save adds a new version; requests already
+          submitted keep the steps they were given. When no rule picks a flow, the default flow is used.
+        </Typography>
+      )}
+      {tab === 'flows' && flows.isPending && <PageLoading label="Loading the flows" />}
+      {tab === 'flows' && flows.isError && <ErrorPanel error={flows.error} onRetry={() => void flows.refetch()} />}
+      {tab === 'flows' && flows.data && (
         <Table aria-label="Approval flows">
           <TableHead>
             <TableRow>
@@ -108,7 +129,30 @@ export function FlowsPage() {
           </TableBody>
         </Table>
       )}
+      <OutcomeSnackbar
+        outcome={outcome}
+        onClose={() => {
+          setOutcome(null);
+        }}
+      />
     </Stack>
+  );
+}
+
+function OutcomeSnackbar({ outcome, onClose }: { outcome: Outcome | null; onClose: () => void }) {
+  return (
+    <Snackbar
+      open={outcome !== null}
+      autoHideDuration={6000}
+      onClose={onClose}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+    >
+      {outcome ? (
+        <Alert severity={outcome.severity} variant="filled" onClose={onClose}>
+          {outcome.message}
+        </Alert>
+      ) : undefined}
+    </Snackbar>
   );
 }
 
