@@ -1,15 +1,15 @@
 # The gateway image (ADR-020). Build context: the backend folder (props files); compose.yml builds it.
-# Same pinned bases and shared NuGet cache mount as the API image (ADR-019).
+# Same pinned bases and shared, locked NuGet cache mount as the API image (ADR-019, ISSUE-115).
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0.403-noble AS build
 WORKDIR /src
 
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ForgeSuite.Gateway/ForgeSuite.Gateway.csproj src/ForgeSuite.Gateway/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/ForgeSuite.Gateway/ForgeSuite.Gateway.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/ForgeSuite.Gateway/ForgeSuite.Gateway.csproj
 
 COPY src/ForgeSuite.Gateway/ src/ForgeSuite.Gateway/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/ForgeSuite.Gateway/ForgeSuite.Gateway.csproj -c Release --no-restore -o /app -p:UseAppHost=false
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/ForgeSuite.Gateway/ForgeSuite.Gateway.csproj -c Release --no-restore -o /app -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.14-noble-chiseled-extra AS runtime
 WORKDIR /app
