@@ -6,7 +6,7 @@
 | [002](ADR-002-module-layout.md) | Module layout and boundary enforcement | Accepted, amended 2026-10-19 (`ForgeSuite.Contracts`) |
 | [003](ADR-003-schema-per-module.md) | One DbContext and SQL schema per module | Accepted |
 | [004](ADR-004-optimistic-concurrency.md) | Optimistic concurrency: RowVersion, ETag, If-Match (412/428/409) | Accepted; `AppUser` uses a status counter instead (ADR-012) |
-| [005](ADR-005-idempotency-key.md) | Idempotency-Key for stock commands: key and command in one transaction, replay, 422 on reuse | Accepted |
+| [005](ADR-005-idempotency-key.md) | Idempotency-Key for stock commands: key and command in one transaction, replay, 422 on reuse | Accepted, amended 2026-11-18 (look the key up before inserting, so ordinary retries log no error; ISSUE-101) |
 | [006](ADR-006-api-key-format-and-storage.md) | API keys: `fsk_{keyId}_{secret}`, HMAC-SHA256 with a pepper, shown once, revoke and rotate with grace, admin audit | Accepted; using keys: ADR-018 |
 | [007](ADR-007-integration-test-database.md) | Integration-test database strategy | Accepted |
 | [008](ADR-008-cross-module-approval-reservation.md) | An approved stock request reserves stock: reserve first then save, idempotent per request, all or nothing, one incident per shortage; contracts between modules | Accepted (Phase 5, complete: P5-1 request lines, P5-2 approval reserves, P5-3 shortage → incident), amended 2026-11-11 (decisions on one request serialised by a row lock) |

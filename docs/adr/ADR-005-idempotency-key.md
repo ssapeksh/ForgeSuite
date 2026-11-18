@@ -39,6 +39,12 @@ The database design (§8) sketched an `IdempotencyRecords` table with an `InProg
 - **Retention: 24 hours** (`ExpiresAtUtc`). An expired row is deleted in the same transaction and the request runs as new. A purge job (`PurgeIdempotencyRecords`, every 15 minutes, batches of 1,000, [ADR-016](ADR-016-background-jobs-in-process.md)) deletes expired rows using the index on `ExpiresAtUtc`.
 - **Applied to** `POST /api/inventory/receipts`, `/issues` and `/adjustments`. The OpenAPI document lists the header as required (an operation transformer reads the attribute), so the web client's types do too.
 
+### Amendment 1 (2026-11-18): look first, insert second (ISSUE-101)
+- The Docker stack's JSON logs (P7-1) showed an **Error with a stack trace on every ordinary retry**. EF Core logs a failed `SaveChanges` at Error before the filter catches the unique violation and replays. An expected outcome looked like a fault.
+- The filter now **reads the key's row before inserting**. A retry after the first attempt committed (the usual case) is answered from that row: replay, or 422 for a different request. There's no failed insert and no Error.
+- The unique index stays the guarantee for attempts that arrive **at the same moment**: both read nothing, one claims the key, and the other's insert waits and then fails as before. That rare race still logs one Error, which is acceptable for a genuine collision. Under READ COMMITTED the read also waits on an uncommitted claim, so it sees the committed result. Correctness doesn't depend on that.
+- Cost: one indexed read per idempotent command. Proven by `IdempotencyTests.AnOrdinaryRetry_IsAnsweredWithoutAFailedInsert_SoNothingIsLoggedAsAnError` (log capture; fails on the old filter). The existing replay, 422, per-user scope and concurrent-claim tests are unchanged and green.
+
 ## Consequences
 
 - Proven by `IdempotencyTests`. Among them, 20 parallel copies of one receipt (×3 rounds) give exactly one movement, one original response and 19 replays with the same movement id. **With the attribute removed, the same test fails (0 replays: 20 receipts).** Further tests cover a retry, a reused key (422), per-user and per-operation scope, a failure that isn't remembered, expiry, and a missing or malformed key.

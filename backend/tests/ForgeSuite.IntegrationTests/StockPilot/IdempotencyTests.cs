@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -9,7 +10,9 @@ using ForgeSuite.BuildingBlocks.Pagination;
 using ForgeSuite.Modules.StockPilot.Api.Contracts;
 using ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ForgeSuite.IntegrationTests.StockPilot;
 
@@ -45,6 +48,31 @@ public sealed class IdempotencyTests(ForgeSuiteApiFactory factory)
         Assert.Equal("application/json", retry.Content.Headers.ContentType?.MediaType);
         Assert.Single(await HistoryAsync(product));
         Assert.Equal(5m, await OnHandAsync(product));
+    }
+
+    [Fact]
+    public async Task AnOrdinaryRetry_IsAnsweredWithoutAFailedInsert_SoNothingIsLoggedAsAnError()
+    {
+        // ISSUE-101: the replay used to come from a failed insert, which EF Core logs at Error before the filter
+        // handles it. A retry after the first attempt finished must leave no Error in the log.
+        var logs = new CapturingLoggerProvider();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(logs)));
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            factory.Tokens.Create("idem-operator", Roles.Requester, Roles.InventoryOperator));
+        var (product, warehouse) = await StockLocationAsync();
+        var key = NewKey();
+
+        var first = await PostAsync(client, "receipts", Movement(product, warehouse, 3), key);
+        var retry = await PostAsync(client, "receipts", Movement(product, warehouse, 3), key);
+        var reused = await PostAsync(client, "receipts", Movement(product, warehouse, 4), key);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal("true", Assert.Single(retry.Headers.GetValues(IdempotencyKey.ReplayedHeaderName)));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, reused.StatusCode);
+        Assert.Equal(3m, await OnHandAsync(product));
+        Assert.NotEmpty(logs.Lines); // the capture works
+        Assert.DoesNotContain(logs.Lines, line => line.StartsWith("Error ", StringComparison.Ordinal) || line.StartsWith("Critical ", StringComparison.Ordinal));
     }
 
     [Fact]

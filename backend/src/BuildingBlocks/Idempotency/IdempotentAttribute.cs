@@ -28,14 +28,16 @@ public sealed class IdempotentAttribute<TContext>() : TypeFilterAttribute(typeof
     where TContext : DbContext;
 
 /// <summary>
-/// One transaction around the whole command: claim the key (insert its row), run the action, store its response,
-/// commit. Because the key row and the command's changes commit together, a crash anywhere rolls both back and a
-/// retry runs again safely. A request with a key that's already taken:
+/// One transaction around the whole command: look for the key, claim it (insert its row), run the action, store its
+/// response, commit. Because the key row and the command's changes commit together, a crash anywhere rolls both back
+/// and a retry runs again safely. A request with a key that's already taken:
 /// <list type="bullet">
 /// <item>same request (same hash) → the stored response is replayed, with <c>Idempotent-Replayed: true</c>;</item>
 /// <item>a different request → 422 <c>idempotency.key_reused</c>;</item>
-/// <item>the first one still running → SQL Server makes the insert wait for it, then one of the above.</item>
+/// <item>the first one still running → SQL Server makes the read or the insert wait for it, then one of the above.</item>
 /// </list>
+/// The read answers ordinary retries without a failed insert (ISSUE-101); the unique index stays the guarantee when
+/// two attempts arrive together.
 /// Only successful (2xx) responses are stored. A failure rolls back with everything else, so the key is free again.
 /// </summary>
 internal sealed class IdempotencyFilter<TContext>(
@@ -58,6 +60,15 @@ internal sealed class IdempotencyFilter<TContext>(
         // A key past its retention is forgotten, so this request runs as new.
         await records.Where(x => x.Scope == scope && x.Key == key && x.ExpiresAtUtc <= now).ExecuteDeleteAsync(cancellationToken);
 
+        // A retry after the first attempt finished (the usual case) is answered from the stored record without writing,
+        // so nothing fails and EF Core logs no error (ISSUE-101). Only committed records exist: a failure rolls back.
+        var stored = await records.AsNoTracking().SingleOrDefaultAsync(x => x.Scope == scope && x.Key == key, cancellationToken);
+        if (stored is not null)
+        {
+            context.Result = ReplayOrRefuse(stored, hash, http.Response);
+            return;
+        }
+
         var record = IdempotencyRecord.Start(scope, key, hash, now);
         records.Add(record);
         try
@@ -66,15 +77,12 @@ internal sealed class IdempotencyFilter<TContext>(
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException sql && SqlServerErrors.UniqueViolations.Contains(sql.Number))
         {
-            // Taken, and committed (an uncommitted claim makes the insert wait rather than fail). Nothing to write:
-            // leaving without a commit rolls the transaction back.
+            // Two attempts at the same moment: both found nothing, and the unique index let one claim the key. The other
+            // waited for that claim to commit (an uncommitted claim makes the insert wait rather than fail) and lands
+            // here. Nothing to write: leaving without a commit rolls the transaction back.
             db.Entry(record).State = EntityState.Detached;
-            var stored = await records.AsNoTracking().SingleAsync(x => x.Scope == scope && x.Key == key, cancellationToken);
-            if (!stored.RequestHash.AsSpan().SequenceEqual(hash))
-                throw new DomainUnprocessableException("idempotency.key_reused",
-                    $"This {IdempotencyKey.HeaderName} was already used for a different request. Use a new key for a new action.");
-
-            context.Result = Replay(stored, http.Response);
+            var winner = await records.AsNoTracking().SingleAsync(x => x.Scope == scope && x.Key == key, cancellationToken);
+            context.Result = ReplayOrRefuse(winner, hash, http.Response);
             return;
         }
 
@@ -140,6 +148,16 @@ internal sealed class IdempotencyFilter<TContext>(
             CreatedAtRouteResult created => (created.UrlHelper ?? urlHelperFactory.GetUrlHelper(context)).Link(created.RouteName, created.RouteValues),
             _ => null,
         };
+    }
+
+    /// <summary>The same request gets its stored response again; a different one under the same key is refused (422).</summary>
+    private static ContentResult ReplayOrRefuse(IdempotencyRecord stored, byte[] hash, HttpResponse response)
+    {
+        if (!stored.RequestHash.AsSpan().SequenceEqual(hash))
+            throw new DomainUnprocessableException("idempotency.key_reused",
+                $"This {IdempotencyKey.HeaderName} was already used for a different request. Use a new key for a new action.");
+
+        return Replay(stored, response);
     }
 
     private static ContentResult Replay(IdempotencyRecord stored, HttpResponse response)
