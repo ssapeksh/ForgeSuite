@@ -1,0 +1,112 @@
+# The whole ForgeSuite stack in containers (ADR-019): SQL Server, Keycloak, Mailpit, the migrator and the API.
+# Separate from compose.dev.yml (own project name, volumes and ports), so both can run at the same time.
+#
+#   (once) add SQL_SA_PASSWORD, SQL_APP_PASSWORD and DEVGATE_KEY_PEPPER to S:\Project\ForgeSuite\deploy\docker\.env (see .env.example)
+#   docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml up -d --build
+#
+# API http://localhost:5280 (until the gateway arrives in P7-2) · Keycloak http://localhost:8180 · Mailpit http://localhost:8125
+# SQL Server localhost,14333 (sa) · Logs: docker compose -f … logs -f api · Start over: docker compose -f … down -v
+name: forgesuite
+
+services:
+  sqlserver:
+    # Developer edition: free, for non-production use. Pinned; the same major version as CI's service container.
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?add SQL_SA_PASSWORD to deploy/docker/.env (see .env.example)}
+    ports:
+      - "127.0.0.1:14333:1433" # localhost only, for SSMS / sqlcmd
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      # $$ leaves the variable for the container's shell, so the password isn't written into the compose model.
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  db-init:
+    # The database and the API's least-privilege login (deploy/docker/sql/init.sql). Runs once per `up`, then exits.
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd", "-S", "sqlserver", "-U", "sa", "-C", "-b", "-i", "/init/init.sql"]
+    environment:
+      SQLCMDPASSWORD: ${SQL_SA_PASSWORD}
+      APP_LOGIN_PASSWORD: ${SQL_APP_PASSWORD:?add SQL_APP_PASSWORD to deploy/docker/.env (see .env.example)}
+    volumes:
+      - ./sql:/init:ro
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+
+  migrator:
+    # Every module's EF Core migration bundle, in order (ADR-019). Exits 0 when the schema is current.
+    build:
+      context: ../../backend
+      dockerfile: ../deploy/docker/migrator/Dockerfile
+      additional_contexts:
+        scripts: ./migrator
+    image: forgesuite-migrator:local
+    environment:
+      ConnectionStrings__ForgeSuite: "Server=sqlserver,1433;Database=ForgeSuite;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    build:
+      context: ../../backend
+      dockerfile: src/ForgeSuite.Api/Dockerfile
+    image: forgesuite-api:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Demo
+      ConnectionStrings__ForgeSuite: "Server=sqlserver,1433;Database=ForgeSuite;User Id=forgesuite_app;Password=${SQL_APP_PASSWORD};TrustServerCertificate=True"
+      DevGate__KeyPepper: ${DEVGATE_KEY_PEPPER:?add DEVGATE_KEY_PEPPER to deploy/docker/.env (see .env.example)}
+      # Tokens carry the issuer the browser sees (KC_HOSTNAME below); the API fetches the signing keys over the
+      # container network, because "localhost" inside this container is the container itself (ADR-011 amendment).
+      Authentication__Schemes__Bearer__Authority: http://localhost:8180/realms/forgesuite
+      Authentication__Schemes__Bearer__MetadataAddress: http://keycloak:8080/realms/forgesuite/.well-known/openid-configuration
+      Authentication__Schemes__Bearer__RequireHttpsMetadata: "false"
+      Authentication__Schemes__Bearer__ValidAudiences__0: forgesuite-api
+      Seed__DemoOrganization: "true"
+      Seed__DemoCatalog: "true"
+    ports:
+      - "127.0.0.1:5280:8080" # direct access until the gateway (P7-2) fronts it
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+
+  keycloak:
+    # Same pinned version and realm as compose.dev.yml (ADR-011), in start-dev mode (Phase 7 decision 8a).
+    image: quay.io/keycloak/keycloak:26.7.5
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?copy .env.example to .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?copy .env.example to .env}
+      KC_HEALTH_ENABLED: "true"
+      # The one public URL: every token's issuer is this, however Keycloak was reached. Backchannel calls from other
+      # containers (http://keycloak:8080/…) get endpoint URLs they can reach.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ../keycloak/forgesuite-realm.json:/opt/keycloak/data/import/forgesuite-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:v1.31.4
+    ports:
+      - "127.0.0.1:8125:8025" # web inbox; SMTP stays inside the network (keycloak → mailpit:1025)
+
+volumes:
+  sqlserver-data:
+  keycloak-data:

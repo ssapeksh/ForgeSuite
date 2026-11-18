@@ -1,0 +1,13 @@
+# What `docker build` may see of the backend folder (ADR-019). Smaller context = faster builds, and nothing local leaks
+# into an image: no build output, no tests, no per-developer settings or secrets.
+**/bin/
+**/obj/
+tests/
+**/TestResults/
+**/.vs/
+**/*.user
+**/secrets.json
+**/appsettings.*.local.json
+**/*.http
+.env
+.env.*

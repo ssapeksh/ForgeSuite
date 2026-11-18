@@ -34,7 +34,8 @@ backend/
 
 - .NET 10 SDK (`dotnet --list-sdks`)
 - SQL Server LocalDB (Windows), or another SQL Server instance (see [Using your own SQL Server](#using-your-own-sql-server))
-- `dotnet-ef` 10.x (`dotnet tool update --global dotnet-ef`)
+- `dotnet-ef` 10.x: `dotnet tool restore` in `backend/` installs the pinned version from [`dotnet-tools.json`](dotnet-tools.json) (or `dotnet tool update --global dotnet-ef`)
+- Docker Desktop, only for Keycloak in development and for [the whole stack](#the-whole-stack-in-docker-adr-019)
 - A trusted HTTPS development certificate. Run `dotnet dev-certs https --trust` once per machine. The API redirects HTTP to HTTPS, so without a trusted certificate, browsers and PowerShell reject every call.
 
 ## Using your own SQL Server
@@ -348,6 +349,47 @@ Applications call `/external/v1/…` with their key in the **`X-Api-Key` header*
 Each key is looked up on every call, so a revoke, a deactivation or a scope change applies to the next request. Counters are kept in memory **per API instance** and reset on restart. `lastUsedAtUtc` is updated at most once a minute per key. The document for partners: `/openapi/external.json` (Development).
 
 **Usage** (P4-3, ADR-018 §Usage): every external call with an accepted key is recorded (route template, status, duration; never the URL), including 403 and 429; a 429 counts 0 units. Records are buffered and written in batches every 2 s, so they appear a moment after the call. Admins: `GET /api/clients/{id}/usage?fromUtc=&toUtc=` (by UTC day, top routes, month against the quota; default 30 days, at most 90), and `GET /api/usage` for this UTC month across every client (P6-3, the admin Dashboard: totals, and one row per client with its plan and share of the quota, idle clients included, highest share first and unlimited plans last). Records older than 90 days are deleted hourly (`DevGate:UsageRetentionDays`). **In Development both write to your database**; switch them off with `DevGate:UsageWriter:Enabled=false` (usage then stays in memory and is lost at shutdown) and `DevGate:UsagePurge:Enabled=false`.
+
+## The whole stack in Docker ([ADR-019](../docs/adr/ADR-019-containers-migrations-demo-environment.md))
+
+SQL Server, Keycloak, Mailpit, a migrator and the API in containers, with demo data, in one command. It's separate from your development setup (its own Compose project, volumes and ports), so it runs beside `compose.dev.yml` and your SQL Server Express.
+
+```powershell
+# once: add SQL_SA_PASSWORD, SQL_APP_PASSWORD and DEVGATE_KEY_PEPPER to your git-ignored .env (rules in .env.example)
+notepad S:\Project\ForgeSuite\deploy\docker\.env
+
+# build the images and start everything (the first build downloads ~3 GB of base images)
+docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml up -d --build
+
+# is the API ready? (every module's database reachable)
+curl.exe http://localhost:5280/health/ready
+```
+
+| Service | Address (localhost only) | Notes |
+|---|---|---|
+| API | `http://localhost:5280` | `ASPNETCORE_ENVIRONMENT=Demo`: production settings (no OpenAPI pages, JSON logs, a real pepper) plus the demo seeders. The gateway replaces this port in P7-2 |
+| Keycloak | `http://localhost:8180` | Same realm and demo users as in development (password `ForgeSuite-Demo-1`); tokens' issuer is `http://localhost:8180/realms/forgesuite` |
+| Mailpit | `http://localhost:8125` | Account emails from the stack's Keycloak |
+| SQL Server | `localhost,14333` | `sa` / your `SQL_SA_PASSWORD`; the API itself uses the `forgesuite_app` login (data only, no schema changes) |
+
+Start order: `sqlserver` (healthy) → `db-init` (database + app login) → `migrator` (every module's migration bundle) → `api`. If a migration fails, the API doesn't start: `docker compose -f … logs migrator`.
+
+**Changing `SQL_SA_PASSWORD` later needs a reset** (`down -v`): SQL Server sets the `sa` password only when its data volume is created. `SQL_APP_PASSWORD` can change at any time (`db-init` updates the login on every start).
+
+A token for the stack, e.g. alice (from any folder):
+```powershell
+$t = (Invoke-RestMethod -Method Post http://localhost:8180/realms/forgesuite/protocol/openid-connect/token -Body @{ grant_type = "password"; client_id = "forgesuite-dev-cli"; username = "alice"; password = "ForgeSuite-Demo-1" }).access_token
+Invoke-RestMethod http://localhost:5280/api/users/me -Headers @{ Authorization = "Bearer $t" }
+```
+
+| Task | Command (any folder) |
+|---|---|
+| Follow the API's logs (one JSON object per line, with `CorrelationId`) | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml logs -f api` |
+| Stop, keeping the data | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml down` |
+| **Start over** (empty database, fresh realm import, demo data again) | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml down -v` |
+| Rebuild after code changes | `… up -d --build` (only changed layers rebuild) |
+
+The images use .NET 10.0.14 and SQL Server 2022 CU27, pinned in the Dockerfiles and `compose.yml`. `dotnet-ef` is pinned in [`dotnet-tools.json`](dotnet-tools.json) (`dotnet tool restore` in `backend/` gives you the same version).
 
 ## Tests
 

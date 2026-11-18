@@ -1,0 +1,5 @@
+# Files that run inside Linux containers keep LF line endings whatever the checkout does (core.autocrlf on Windows):
+# a shell script with CRLF fails there with "/bin/sh^M: not found" or "set: Illegal option -" (same family as ISSUE-040).
+*.sh          text eol=lf
+Dockerfile    text eol=lf
+.dockerignore text eol=lf

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace ForgeSuite.Modules.StockPilot.Infrastructure.Persistence;
 
 /// <summary>
-/// Development-only demo catalog (enabled by Seed:DemoCatalog=true). Idempotent: anything that already exists (by SKU or
+/// Demo catalog for Development and the Demo stack (enabled by Seed:DemoCatalog=true). Idempotent: anything that already exists (by SKU or
 /// warehouse code) is left alone. Uses the reference data the migration seeds.
 /// </summary>
 internal sealed class DemoCatalogSeeder(StockPilotDbContext db, TimeProvider clock, ILogger<DemoCatalogSeeder> logger)

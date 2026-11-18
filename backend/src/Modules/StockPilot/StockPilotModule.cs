@@ -55,7 +55,7 @@ public static class StockPilotModule
         return mvc;
     }
 
-    /// <summary>Creates the demo catalog (Development only; see DemoCatalogSeeder). Safe to run repeatedly.</summary>
+    /// <summary>Creates the demo catalog (Development and Demo only; see DemoCatalogSeeder). Safe to run repeatedly.</summary>
     public static async Task SeedDemoCatalogAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();

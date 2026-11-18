@@ -80,14 +80,14 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Development only, opt-in (User Secrets: Seed:DemoOrganization=true). Needs the core migration applied.
-if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoOrganization"))
+// Development or Demo only, opt-in (User Secrets or compose: Seed:DemoOrganization=true). Needs the core migration applied.
+if (app.Environment.AllowsDemoData() && app.Configuration.GetValue<bool>("Seed:DemoOrganization"))
 {
     await app.Services.SeedDemoOrganizationAsync();
 }
 
-// Development only, opt-in (User Secrets: Seed:DemoCatalog=true). Needs the stockpilot migration applied.
-if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoCatalog"))
+// Development or Demo only, opt-in (User Secrets or compose: Seed:DemoCatalog=true). Needs the stockpilot migration applied.
+if (app.Environment.AllowsDemoData() && app.Configuration.GetValue<bool>("Seed:DemoCatalog"))
 {
     await app.Services.SeedDemoCatalogAsync();
 }
@@ -97,12 +97,16 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 // Testing too, so OpenApiDocumentTests can check the contract the web client's types are generated from.
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment(HostEnvironments.Testing))
 {
     app.MapOpenApi().AllowAnonymous();
 }
 
-app.UseHttpsRedirection();
+// Off where TLS ends in front of the API (the Demo stack's gateway, ADR-019): the container itself speaks plain HTTP.
+if (app.Configuration.GetValue("Https:Redirect", defaultValue: true))
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("Frontend");
 app.UseExternalApiUsage(); // wraps authentication, authorization and the rate limiter: sees 403 and 429 too (P4-3)
 app.UseAuthentication();
