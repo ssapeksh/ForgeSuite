@@ -76,6 +76,10 @@ describe('the incident list', () => {
       expect(calls.at(-1)?.get('assignedToMe')).toBe('true');
     });
     expect(screen.getByRole('tab', { name: 'Assigned to me' })).toHaveAttribute('aria-selected', 'true');
+    // Sent is not answered: check the page once the grid's loading bar is gone, not mid-fetch (ISSUE-114).
+    await waitFor(() => {
+      expect(within(grid).queryByRole('progressbar')).not.toBeInTheDocument();
+    });
     await expectNoAxeViolations();
   });
 
