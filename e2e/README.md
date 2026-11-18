@@ -22,6 +22,15 @@ Everything at once (backend, frontend, stack, end-to-end), with one summary:
 powershell -ExecutionPolicy Bypass -File S:\Project\ForgeSuite\e2e\run-all.ps1
 ```
 
+The README's screenshots come from a separate, non-test run that seeds a small realistic story into a **fresh** stack and saves `docs/screenshots/*.png`:
+
+```powershell
+docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml down -v
+docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml up -d --build
+cd S:\Project\ForgeSuite\e2e
+npm run screenshots
+```
+
 | Setting | Default | Use |
 |---|---|---|
 | `E2E_BASE_URL` | `https://localhost:8443` | Another stack address |

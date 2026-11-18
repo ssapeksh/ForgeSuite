@@ -55,6 +55,18 @@ describe('which tiles each role sees (P6-3)', () => {
     await expectNoAxeViolations();
   });
 
+  it("the profile lists ForgeSuite's roles only, not Keycloak's internal ones (P7-4)", async () => {
+    await showDashboard(
+      makeMe({ roles: ['default-roles-forgesuite', 'offline_access', 'Requester', 'uma_authorization', 'Admin'] }),
+    );
+
+    const profile = screen.getByRole('region', { name: 'Your profile' });
+    expect(within(profile).getByText('Requester')).toBeInTheDocument();
+    expect(within(profile).getByText('Admin')).toBeInTheDocument();
+    for (const internal of ['default-roles-forgesuite', 'offline_access', 'uma_authorization'])
+      expect(within(profile).queryByText(internal)).not.toBeInTheDocument();
+  });
+
   it("a requester's Dashboard sends no query for tiles it doesn't show", async () => {
     // No serveRoleTiles(): a call to the stock, overdue, usage or users endpoint would fail the test (unhandled).
     server.use(...activeUserHandlers(requester, page([]), page([])));

@@ -7,6 +7,9 @@ import { useAwaitingMyApproval, useMyRequests } from './queries';
 import { RequestPanel } from './RequestPanel';
 import { LowStockTile, MyIncidentsTile, RegistrationsTile, SupportIncidentsTile, UsageTile } from './Tiles';
 
+/** The roles ForgeSuite gives meaning to (ADR-001); a token also carries Keycloak's own. */
+const forgeSuiteRoles: readonly string[] = Object.values(Roles);
+
 /**
  * Home for an Active account (P6-3): what waits for me and what I've raised for everyone, then the tiles my roles act
  * on: open and overdue incidents for support, low stock for operators, registrations and API usage for admins. Each
@@ -82,9 +85,12 @@ export function DashboardPage() {
             Roles
           </Typography>
           <Stack direction="row" spacing={1} sx={{ my: 1, flexWrap: 'wrap' }}>
-            {me.roles.map((role) => (
-              <Chip key={role} label={role} variant="outlined" size="small" />
-            ))}
+            {/* Keycloak adds its own (offline_access, uma_authorization, default-roles-…); they mean nothing here (ADR-011) */}
+            {me.roles
+              .filter((role) => forgeSuiteRoles.includes(role))
+              .map((role) => (
+                <Chip key={role} label={role} variant="outlined" size="small" />
+              ))}
           </Stack>
 
           <Link href={accountConsoleUrl} target="_blank" rel="noopener noreferrer">
