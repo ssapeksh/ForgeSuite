@@ -150,6 +150,10 @@ describe('the request list', () => {
       expect(calls.at(-1)?.get('status')).toBe('Approved');
     });
     expect(calls.at(-1)?.get('createdByMe')).toBe('true');
+    // Sent is not answered: check the page once the grid's loading bar is gone, not mid-fetch (ISSUE-114).
+    await waitFor(() => {
+      expect(within(grid).queryByRole('progressbar')).not.toBeInTheDocument();
+    });
     await expectNoAxeViolations();
   });
 

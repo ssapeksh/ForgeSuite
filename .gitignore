@@ -37,3 +37,6 @@ learning/
 
 # Local project progress tracker (never committed)
 PROGRESS.md
+
+# Local database and run guide (personal notes, never committed)
+docs/ForgeSuite_Database_and_Run_Guide.md
