@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace ForgeSuite.Modules.Core.Infrastructure.Organization;
 
 /// <summary>
-/// Development-only demo organisation (enabled by Seed:DemoOrganization=true). Idempotent: anything that
+/// Demo organisation for Development and the Demo stack (enabled by Seed:DemoOrganization=true). Idempotent: anything that
 /// already exists (by department code, position title within its department, or user subject) is reused.
 /// Users match the demo accounts in deploy/keycloak/forgesuite-realm.json (ADR-011): their Keycloak user
 /// ids, which are the tokens' "sub", are fixed there and listed in <see cref="KeycloakDemoUserIds"/>.

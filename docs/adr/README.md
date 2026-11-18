@@ -12,7 +12,7 @@
 | [008](ADR-008-cross-module-approval-reservation.md) | An approved stock request reserves stock: reserve first then save, idempotent per request, all or nothing, one incident per shortage; contracts between modules | Accepted (Phase 5, complete: P5-1 request lines, P5-2 approval reserves, P5-3 shortage → incident), amended 2026-11-11 (decisions on one request serialised by a row lock) |
 | [009](ADR-009-organization-model.md) | Organisation model: departments, positions, assignments | Accepted, amended 2026-10-31 (re-parenting serialised, ISSUE-024) and 2026-11-03 (two directory read methods, ADR-017) |
 | [010](ADR-010-configurable-approval-flows.md) | Configurable approval flows | Accepted |
-| [011](ADR-011-keycloak-for-development.md) | Keycloak for development; self-registration with approval; account emails; no SMS | Accepted |
+| [011](ADR-011-keycloak-for-development.md) | Keycloak for development; self-registration with approval; account emails; no SMS | Accepted, amended 2026-11-18 (the issuer when the API runs in a container: `KC_HOSTNAME` + `MetadataAddress`, ADR-019) |
 | [012](ADR-012-user-account-lifecycle.md) | User account lifecycle and the active-user gate | Accepted |
 | [013](ADR-013-request-visibility.md) | Request visibility (object-level authorization, closes ISSUE-013) | Accepted |
 | [014](ADR-014-spa-authentication-and-tokens.md) | Web app sign-in and token handling: public PKCE client, sessionStorage, refresh-token renewal | Accepted (BFF to revisit in Phase 7) |
@@ -20,5 +20,6 @@
 | [016](ADR-016-background-jobs-in-process.md) | Background jobs inside the API process: periodic-job host, guarded writes instead of leader election | Accepted |
 | [017](ADR-017-incident-lifecycle-and-sla.md) | Incident lifecycle, SLA semantics (24/7 snapshot, response = first assignment, reopen), support team from the organisation, visibility; lifecycle commands (P3-1b) | Accepted, extended 2026-11-04 (§6 lifecycle commands, §7 SLA queues and escalation, §8 names in responses) |
 | [018](ADR-018-external-api-authentication-and-rate-limits.md) | External API: `ApiKey` scheme beside JWT, one gate per endpoint, one 401 for every refused key, scopes (403), per-client rate limits (429 + Retry-After, per instance), its own OpenAPI document | Accepted, amended 2026-11-06 (§Usage: buffered recording, reports, 90-day retention, P4-3) |
+| [019](ADR-019-containers-migrations-demo-environment.md) | Containers, migrations and the Demo environment: multi-stage chiseled API image, EF Core migration bundles in a one-shot migrator, least-privilege app login, `Demo` = production settings + demo seeders, JSON logs | Accepted (Phase 7, P7-1) |
 
 Template: Context → Decision → Consequences → Alternatives considered.

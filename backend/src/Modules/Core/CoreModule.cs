@@ -55,7 +55,7 @@ public static class CoreModule
         return mvc;
     }
 
-    /// <summary>Creates the demo organisation (Development only; see DemoOrganizationSeeder). Safe to run repeatedly.</summary>
+    /// <summary>Creates the demo organisation (Development and Demo only; see DemoOrganizationSeeder). Safe to run repeatedly.</summary>
     public static async Task SeedDemoOrganizationAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();

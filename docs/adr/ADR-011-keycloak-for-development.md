@@ -56,6 +56,13 @@ The user's decisions (2026-10-20):
 ### Self-registration with approval
 A newly registered account can sign in once its email is verified, but **ForgeSuite** decides whether it may do anything (`AppUser.Status`, Slice U2). Roles stay in the token (ADR-001); approval is ForgeSuite's own state. ForgeSuite does not call the Keycloak admin API (YAGNI).
 
+### Amendment 1 (2026-11-18, P7-1): the issuer when the API runs in a container ([ADR-019](ADR-019-containers-migrations-demo-environment.md) §5)
+In the Docker stack the browser reaches Keycloak at `http://localhost:8180`, but the API container can't: its `localhost` is itself, and it reaches Keycloak as `http://keycloak:8080`. Keycloak names its issuer after the URL a request used, so a browser token (`iss = localhost:8180`) would fail the API's issuer check against metadata fetched from `keycloak:8080`.
+- **Keycloak:** `KC_HOSTNAME=http://localhost:8180`, so every token carries one public issuer, plus `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true` so callers on the container network get endpoint URLs they can reach.
+- **API:** `MetadataAddress=http://keycloak:8080/realms/forgesuite/.well-known/openid-configuration` and `RequireHttpsMetadata=false` (inside the network only). Issuer and keys still come from that document, and its `issuer` is the public URL.
+- Configuration only, in `deploy/docker/compose.yml`; Development (API on the host, Keycloak on `localhost:8080`) is unchanged. Verified by the P7-1 smoke run: a token from `localhost:8180` is accepted by the API in the container.
+- The stack's Keycloak still runs `start-dev` with the demo realm (Phase 7 decision 8a). Production-mode Keycloak (its own database, TLS, no dev client) remains pre-production work.
+
 ## Consequences
 
 - Developers run `docker compose … up -d` before starting the API in Development (one command, documented in `backend/README.md`).
