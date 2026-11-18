@@ -11,6 +11,7 @@ using ForgeSuite.Modules.StockPilot;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,6 +79,20 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()
         .WithExposedHeaders("ETag", IdempotencyKey.ReplayedHeaderName)));
 
+// Behind the Demo stack's gateway (ADR-020): X-Forwarded-For/Proto/Host are believed only from the networks in
+// ForwardedHeaders:KnownNetworks, so links the API builds (Location) name the public origin, not http://api:8080.
+// None configured (Development, tests): the middleware isn't added and the headers are ignored.
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    foreach (var host in configuration.GetSection("ForwardedHeaders:AllowedHosts").Get<string[]>() ?? [])
+        options.AllowedHosts.Add(host);
+});
+
 var app = builder.Build();
 
 // Development or Demo only, opt-in (User Secrets or compose: Seed:DemoOrganization=true). Needs the core migration applied.
@@ -90,6 +105,11 @@ if (app.Environment.AllowsDemoData() && app.Configuration.GetValue<bool>("Seed:D
 if (app.Environment.AllowsDemoData() && app.Configuration.GetValue<bool>("Seed:DemoCatalog"))
 {
     await app.Services.SeedDemoCatalogAsync();
+}
+
+if (app.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() is { Length: > 0 })
+{
+    app.UseForwardedHeaders();
 }
 
 app.UseCorrelationId();

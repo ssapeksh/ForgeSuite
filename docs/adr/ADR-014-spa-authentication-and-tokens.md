@@ -39,6 +39,11 @@ The IETF's *OAuth 2.0 for Browser-Based Applications* (draft BCP) ranks the BFF 
 - **Keycloak must allow the SPA's origin** (`webOrigins`) for the token endpoint, and the API must allow it in CORS (with `ETag` exposed, ADR-004). Both are already configured.
 - The design stays provider-neutral: `oidc-client-ts` speaks plain OIDC, so Entra ID or Auth0 means new settings, not new code (ADR-001).
 
+### Amendment 1 (2026-11-18, P7-2, Phase 7 decision 9a): CSP at the gateway; the BFF stays a pre-production requirement
+- The Demo stack's gateway ([ADR-020](ADR-020-gateway-one-origin-security-headers.md)) serves the app, the API and Keycloak on **one HTTPS origin** and sends a strict **Content-Security-Policy** with every page: `script-src 'self'` (no inline or third-party script can run), `connect-src 'self'` (an injected script can't send tokens to another host), `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`. `style-src` allows `'unsafe-inline'` because MUI/emotion injects `<style>` tags. That's a weaker spot for CSS injection, but not script execution.
+- That's the mitigation this ADR promised "when the app is hosted". On one origin, CORS isn't needed in the stack at all.
+- **Revisited and kept:** the public PKCE client with `sessionStorage`. A BFF (cookie session, tokens server-side, CSRF protection, Data Protection keys shared and persisted, ADR-019) is **still required before real data or an internet-facing deployment**. For the local demo, CSP plus 5-minute tokens is the accepted risk.
+
 ## Alternatives considered
 
 | Option | Why not (now) |

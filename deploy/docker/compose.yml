@@ -1,14 +1,52 @@
-# The whole ForgeSuite stack in containers (ADR-019): SQL Server, Keycloak, Mailpit, the migrator and the API.
-# Separate from compose.dev.yml (own project name, volumes and ports), so both can run at the same time.
+# The whole ForgeSuite stack in containers (ADR-019, ADR-020): a gateway in front of the web app, the API and Keycloak,
+# plus SQL Server, Mailpit and a migrator. Separate from compose.dev.yml (own project name, volumes and ports), so both
+# can run at the same time.
 #
-#   (once) add SQL_SA_PASSWORD, SQL_APP_PASSWORD and DEVGATE_KEY_PEPPER to S:\Project\ForgeSuite\deploy\docker\.env (see .env.example)
+#   (once) add SQL_SA_PASSWORD, SQL_APP_PASSWORD, DEVGATE_KEY_PEPPER and GATEWAY_CERT_PASSWORD to
+#          S:\Project\ForgeSuite\deploy\docker\.env and export the HTTPS certificate (see .env.example)
 #   docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml up -d --build
 #
-# API http://localhost:5280 (until the gateway arrives in P7-2) · Keycloak http://localhost:8180 · Mailpit http://localhost:8125
-# SQL Server localhost,14333 (sa) · Logs: docker compose -f … logs -f api · Start over: docker compose -f … down -v
+# https://localhost:8443 : the web app; /api, /external, /health the API; /auth Keycloak (admin console /auth/admin)
+# http://localhost:8000 redirects to it · Mailpit http://localhost:8125 · SQL Server localhost,14333 (sa)
+# Logs: docker compose -f … logs -f gateway api · Start over: docker compose -f … down -v
 name: forgesuite
 
 services:
+  gateway:
+    # The one public entry point (ADR-020): HTTPS, security headers, per-IP limits on /external.
+    build:
+      context: ../../backend
+      dockerfile: src/ForgeSuite.Gateway/Dockerfile
+    image: forgesuite-gateway:local
+    environment:
+      Kestrel__Certificates__Default__Path: /https/gateway.pfx
+      Kestrel__Certificates__Default__Password: ${GATEWAY_CERT_PASSWORD:?add GATEWAY_CERT_PASSWORD to deploy/docker/.env (see .env.example)}
+      Logging__Console__FormatterName: json
+      Logging__Console__FormatterOptions__IncludeScopes: "true"
+    ports:
+      - "127.0.0.1:8443:8443" # HTTPS: the stack's address
+      - "127.0.0.1:8000:8080" # plain HTTP, only redirects to https://localhost:8443
+    volumes:
+      # Your exported, trusted development certificate (git-ignored). GATEWAY_CERT_DIR overrides the folder.
+      - ${GATEWAY_CERT_DIR:-./certs}:/https:ro
+    depends_on:
+      api:
+        condition: service_started
+      web:
+        condition: service_started
+      keycloak:
+        condition: service_started
+
+  web:
+    # The built web app on nginx (ADR-020). Its settings are fixed at build time: the API on the same origin ("/"),
+    # Keycloak behind the gateway.
+    build:
+      context: ../../frontend
+      args:
+        VITE_API_BASE_URL: /
+        VITE_OIDC_AUTHORITY: https://localhost:8443/auth/realms/forgesuite
+    image: forgesuite-web:local
+
   sqlserver:
     # Developer edition: free, for non-production use. Pinned; the same major version as CI's service container.
     image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
@@ -58,6 +96,7 @@ services:
     restart: "no"
 
   api:
+    # Reachable only through the gateway (no published port).
     build:
       context: ../../backend
       dockerfile: src/ForgeSuite.Api/Dockerfile
@@ -68,14 +107,15 @@ services:
       DevGate__KeyPepper: ${DEVGATE_KEY_PEPPER:?add DEVGATE_KEY_PEPPER to deploy/docker/.env (see .env.example)}
       # Tokens carry the issuer the browser sees (KC_HOSTNAME below); the API fetches the signing keys over the
       # container network, because "localhost" inside this container is the container itself (ADR-011 amendment).
-      Authentication__Schemes__Bearer__Authority: http://localhost:8180/realms/forgesuite
-      Authentication__Schemes__Bearer__MetadataAddress: http://keycloak:8080/realms/forgesuite/.well-known/openid-configuration
+      Authentication__Schemes__Bearer__Authority: https://localhost:8443/auth/realms/forgesuite
+      Authentication__Schemes__Bearer__MetadataAddress: http://keycloak:8080/auth/realms/forgesuite/.well-known/openid-configuration
       Authentication__Schemes__Bearer__RequireHttpsMetadata: "false"
       Authentication__Schemes__Bearer__ValidAudiences__0: forgesuite-api
+      # X-Forwarded-* are believed only from this network (the gateway), so Location headers name https://localhost:8443.
+      ForwardedHeaders__KnownNetworks__0: 172.31.250.0/24
+      ForwardedHeaders__AllowedHosts__0: localhost
       Seed__DemoOrganization: "true"
       Seed__DemoCatalog: "true"
-    ports:
-      - "127.0.0.1:5280:8080" # direct access until the gateway (P7-2) fronts it
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -83,19 +123,21 @@ services:
         condition: service_started
 
   keycloak:
-    # Same pinned version and realm as compose.dev.yml (ADR-011), in start-dev mode (Phase 7 decision 8a).
+    # Same pinned version and realm as compose.dev.yml (ADR-011), in start-dev mode (Phase 7 decision 8a), served
+    # under /auth through the gateway: one origin for the app and its sign-in (ADR-020).
     image: quay.io/keycloak/keycloak:26.7.5
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?copy .env.example to .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?copy .env.example to .env}
       KC_HEALTH_ENABLED: "true"
-      # The one public URL: every token's issuer is this, however Keycloak was reached. Backchannel calls from other
-      # containers (http://keycloak:8080/…) get endpoint URLs they can reach.
-      KC_HOSTNAME: http://localhost:8180
+      # The one public URL: every token's issuer and every link is this. Callers on the container network
+      # (http://keycloak:8080/auth/…) get endpoint URLs they can reach.
+      KC_HOSTNAME: https://localhost:8443/auth
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
-    ports:
-      - "127.0.0.1:8180:8080"
+      KC_HTTP_RELATIVE_PATH: /auth
+      # The gateway says the browser used HTTPS (X-Forwarded-Proto), so Keycloak's cookies are marked Secure.
+      KC_PROXY_HEADERS: xforwarded
     volumes:
       - ../keycloak/forgesuite-realm.json:/opt/keycloak/data/import/forgesuite-realm.json:ro
       - keycloak-data:/opt/keycloak/data
@@ -106,6 +148,13 @@ services:
     image: axllent/mailpit:v1.31.4
     ports:
       - "127.0.0.1:8125:8025" # web inbox; SMTP stays inside the network (keycloak → mailpit:1025)
+
+networks:
+  default:
+    # A fixed range, so the API can trust forwarded headers from exactly this network (ForwardedHeaders above).
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
 
 volumes:
   sqlserver-data:

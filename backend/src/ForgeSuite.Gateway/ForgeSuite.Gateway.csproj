@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The Demo stack's one public entry point (ADR-020): a YARP reverse proxy in front of the web app, the API and
+       Keycloak. It references no ForgeSuite project: it knows paths and addresses, not modules. -->
+  <ItemGroup>
+    <PackageReference Include="Yarp.ReverseProxy" />
+  </ItemGroup>
+</Project>

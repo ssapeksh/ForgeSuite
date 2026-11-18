@@ -1,0 +1,11 @@
+# What `docker build` may see of the frontend folder (ADR-020): no local dependencies or build output (the image
+# installs and builds its own), no environment files, no test output.
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+*.md
+Dockerfile
+.dockerignore
