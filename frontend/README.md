@@ -153,6 +153,12 @@ The **Admin** menu (admins only; its badge counts waiting registrations) has _Re
 
 Every change sends the client's version (`If-Match`); if another admin changed it first, you get a warning and the page reloads. The pages are one lazy chunk (about 9 kB gzip). **Actions write to whatever database your API uses.**
 
+## Accessibility (P6-6)
+
+- **Automated:** `src/test/axe.ts` runs axe-core (WCAG 2.0–2.2 A/AA rules) on 45 page and dialog states inside the feature tests (`await expectNoAxeViolations()`); a failure lists the rule, its impact and the element. Colour contrast is off there (jsdom can't render).
+- **Built in:** every page has its own title (`handle.title` on its route in `app/routes.tsx`; detail pages name themselves with `usePageTitle`); after a change of page, focus moves to the page (`main`), so screen readers announce it; tabs and filters don't move focus; _Skip to content_ is the first Tab stop. Menus open on their first item, dialogs take focus and give it back when they close, the department tree is an ARIA tree. Tests: `src/app/accessibility.test.tsx`.
+- **By hand, once per release** (what jsdom can't show): keyboard only through a request and Admin › Organisation with a visible focus ring everywhere; zoom 200 %; a 360 px wide window; Lighthouse › Accessibility for contrast. The list and the last review: [Phase 6 review](../docs/gates/Phase-6-Web-App.md) §4.
+
 ## Layout
 
 ```

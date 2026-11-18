@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -165,6 +166,7 @@ describe('a new request', () => {
       lines: [{ productId: 'p-blt', warehouseId: 'w-pun', quantity: 6 }],
     });
     expect(submitted).toEqual([{ ifMatch: '"c1"', body: null }]); // the version the save returned
+    await expectNoAxeViolations();
   });
 
   it('checks the obvious mistakes before sending anything', async () => {
@@ -185,6 +187,7 @@ describe('a new request', () => {
     expect(within(second).getByText('More than zero.')).toBeInTheDocument();
     expect(within(second).getByText(/already on another line for that warehouse/)).toBeInTheDocument();
     expect(sent).toHaveLength(0);
+    await expectNoAxeViolations();
   });
 
   it("shows the server's line problem on that line", async () => {
@@ -290,6 +293,7 @@ describe('editing a draft', () => {
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Renamed by another tab');
     });
+    await expectNoAxeViolations();
   });
 
   it("a request that isn't a draft (or isn't yours) can't be edited", async () => {

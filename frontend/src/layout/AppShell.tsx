@@ -15,24 +15,58 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
-import { Outlet, Link as RouterLink } from 'react-router';
+import { Outlet, Link as RouterLink, useLocation, useMatches } from 'react-router';
 import { paths } from '../auth/accountRouting';
 import { hasAnyRole, hasRole, incidentSupport, inventoryHistoryReaders, Roles } from '../auth/roles';
 import { useMe } from '../auth/useMe';
 import { useRegistrations } from '../features/admin/registrations/queries';
 import { accountConsoleUrl } from '../auth/oidc';
 import { useSignOut } from '../auth/useSignOut';
+import { documentTitle, PageTitleContext, type RouteHandle } from './pageTitle';
 
-/** The frame around every page: skip link, top bar (sign in / register, or the user menu), and the page itself. */
+/**
+ * The frame around every page: skip link, top bar (sign in / register, or the user menu), and the page itself. It also
+ * names each page (P6-6, WCAG 2.4.2) and moves focus to it after navigation, so a screen reader announces the new page.
+ */
 export function AppShell() {
   const auth = useAuth();
+  const main = useRef<HTMLElement>(null);
+  const location = useLocation();
+  const matches = useMatches();
+  const [pageTitle, setPageTitle] = useState<string | null>(null);
+
+  // The deepest route with a title names the page, unless the page itself says more (usePageTitle).
+  const routeTitle = [...matches]
+    .reverse()
+    .map((m) => (m.handle as RouteHandle | undefined)?.title)
+    .find((t) => t !== undefined);
+  const title = pageTitle ?? routeTitle;
+  useEffect(() => {
+    document.title = documentTitle(title);
+  }, [title]);
+
+  // After a change of page (the path), focus the page: the first load keeps the browser's own focus, and tabs or
+  // filters (the search part) don't move focus away from the control that changed them.
+  const firstPath = useRef(true);
+  useEffect(() => {
+    if (firstPath.current) {
+      firstPath.current = false;
+      return;
+    }
+    main.current?.focus();
+  }, [location.pathname]);
 
   return (
     <>
       <Link
         href="#main"
+        onClick={(event) => {
+          // Browsers differ on moving focus to a #fragment target; do it ourselves (and keep the address unchanged).
+          event.preventDefault();
+          main.current?.focus();
+        }}
         sx={{
           position: 'absolute',
           left: 8,
@@ -62,13 +96,15 @@ export function AppShell() {
           {auth.isAuthenticated ? <UserMenu /> : <SignedOutActions />}
         </Toolbar>
       </AppBar>
-      <Container component="main" id="main" tabIndex={-1} maxWidth="lg" sx={{ py: 4, outline: 'none' }}>
+      <Container component="main" id="main" ref={main} tabIndex={-1} maxWidth="lg" sx={{ py: 4, outline: 'none' }}>
         {auth.error && (
           <Alert severity="error" sx={{ mb: 3 }}>
             Sign-in didn&apos;t work: {auth.error.message}. Check that Keycloak is running, then try again.
           </Alert>
         )}
-        <Outlet />
+        <PageTitleContext.Provider value={setPageTitle}>
+          <Outlet />
+        </PageTitleContext.Provider>
       </Container>
     </>
   );

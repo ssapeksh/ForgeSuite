@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -96,6 +97,7 @@ describe('the list', () => {
     await waitFor(() => {
       expect(gridNames(screen.getByRole('grid', { name: 'Users' }))).toHaveLength(4); // Pending too, only here
     });
+    await expectNoAxeViolations();
   });
 
   it('a row opens the user', async () => {
@@ -126,6 +128,7 @@ describe("a user's page", () => {
     expect(past).toHaveTextContent('Infra Engineer, IT');
     expect(past).toHaveTextContent('ended by System');
     expect(screen.getByText('Roles are managed in Keycloak.')).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('a pending registration points to Registrations and offers no actions', async () => {
@@ -239,6 +242,7 @@ describe('positions', () => {
     const box = within(await screen.findByRole('dialog')).getByRole('checkbox', { name: /Primary position/ });
     expect(box).toBeChecked();
     expect(box).toBeDisabled();
+    await expectNoAxeViolations();
   });
 
   it('make primary promotes it', async () => {

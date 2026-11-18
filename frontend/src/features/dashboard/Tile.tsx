@@ -56,7 +56,10 @@ export function Tile({
         </Stack>
         {summary}
 
-        {query.isPending && <Skeleton variant="rounded" height={96} sx={{ mt: 2 }} aria-label="Loading" />}
+        {/* A plain span may not carry a name (axe aria-prohibited-attr, P6-6); an indeterminate progressbar may. */}
+        {query.isPending && (
+          <Skeleton variant="rounded" height={96} sx={{ mt: 2 }} role="progressbar" aria-label={`Loading ${title}`} />
+        )}
         {query.isError && <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />}
         {!query.isPending && !query.isError && isEmpty && (
           <Typography color="text.secondary" sx={{ mt: 2 }}>

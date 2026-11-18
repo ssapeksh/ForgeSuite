@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -124,6 +125,7 @@ describe('recording stock (inventory operators and admins)', () => {
     await screen.findByRole('grid', { name: 'Stock balances' });
     for (const name of ['Receive', 'Issue', 'Adjust', 'Transfer', 'Reserve'])
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('a receipt sends the product, warehouse and quantity with an Idempotency-Key, then refreshes the stock', async () => {
@@ -208,6 +210,7 @@ describe('recording stock (inventory operators and admins)', () => {
     const quantity = within(dialog).getByRole('textbox', { name: 'Quantity' });
     expect(await within(dialog).findByText('Not enough stock: 6 available, 7 requested.')).toBeInTheDocument();
     expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations();
   });
 
   it('a transfer to the same warehouse is caught before anything is sent', async () => {
@@ -351,5 +354,6 @@ describe('catalog editing (operators and admins)', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Deactivate WH-PUN' }));
 
     expect(await screen.findByText(/still holds stock/)).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });

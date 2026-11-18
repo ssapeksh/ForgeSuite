@@ -10,6 +10,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
 } from '@mui/material';
@@ -118,30 +119,32 @@ export function FilterChip({ label, onClear }: { label: string; onClear: () => v
 /** The ledger lines of one transfer or reservation, oldest first, with the balance right after each. */
 export function MovementLines({ movements, label }: { movements: Movement[]; label: string }) {
   return (
-    <Table size="small" aria-label={label}>
-      <TableHead>
-        <TableRow>
-          <TableCell>When</TableCell>
-          <TableCell>Type</TableCell>
-          <TableCell>Warehouse</TableCell>
-          <TableCell align="right">Quantity</TableCell>
-          <TableCell align="right">On hand after</TableCell>
-          <TableCell align="right">Reserved after</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {movements.map((m) => (
-          <TableRow key={m.id}>
-            <TableCell>{formatDateTime(m.occurredAtUtc)}</TableCell>
-            <TableCell>{movementLabels[m.type]}</TableCell>
-            <TableCell>{m.warehouseCode}</TableCell>
-            <TableCell align="right">{formatQuantity(m.quantity)}</TableCell>
-            <TableCell align="right">{formatQuantity(m.onHandAfter)}</TableCell>
-            <TableCell align="right">{formatQuantity(m.reservedAfter)}</TableCell>
+    <TableContainer>
+      <Table size="small" aria-label={label}>
+        <TableHead>
+          <TableRow>
+            <TableCell>When</TableCell>
+            <TableCell>Type</TableCell>
+            <TableCell>Warehouse</TableCell>
+            <TableCell align="right">Quantity</TableCell>
+            <TableCell align="right">On hand after</TableCell>
+            <TableCell align="right">Reserved after</TableCell>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHead>
+        <TableBody>
+          {movements.map((m) => (
+            <TableRow key={m.id}>
+              <TableCell>{formatDateTime(m.occurredAtUtc)}</TableCell>
+              <TableCell>{movementLabels[m.type]}</TableCell>
+              <TableCell>{m.warehouseCode}</TableCell>
+              <TableCell align="right">{formatQuantity(m.quantity)}</TableCell>
+              <TableCell align="right">{formatQuantity(m.onHandAfter)}</TableCell>
+              <TableCell align="right">{formatQuantity(m.reservedAfter)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 

@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -51,6 +52,7 @@ describe('which tiles each role sees (P6-3)', () => {
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(['Awaiting my approval', 'My requests', 'My open incidents', ...extra, 'Your profile']);
+    await expectNoAxeViolations();
   });
 
   it("a requester's Dashboard sends no query for tiles it doesn't show", async () => {
@@ -228,4 +230,5 @@ it('one failing tile shows its error and a retry, while the others still load', 
 
   expect(await within(stock).findByText('CAB-USB-C · USB-C cable')).toBeInTheDocument();
   expect(within(stock).getByTestId('low-stock-count')).toHaveTextContent('1');
+  await expectNoAxeViolations();
 });

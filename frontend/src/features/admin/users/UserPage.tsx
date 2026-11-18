@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../../layout/pageTitle';
 import Add from '@mui/icons-material/Add';
 import {
   Alert,
@@ -39,6 +40,7 @@ type Open =
 export function UserPage() {
   const { id = '' } = useParams();
   const user = useUser(id);
+  usePageTitle(user.data?.displayName);
   const assignments = useUserAssignments(id);
   const makePrimary = useMakePrimary();
   const { data: me } = useMe();

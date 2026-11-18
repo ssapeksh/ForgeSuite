@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -75,6 +76,7 @@ describe('the incident list', () => {
       expect(calls.at(-1)?.get('assignedToMe')).toBe('true');
     });
     expect(screen.getByRole('tab', { name: 'Assigned to me' })).toHaveAttribute('aria-selected', 'true');
+    await expectNoAxeViolations();
   });
 
   it('opens on the view a link (or a reload) asks for', async () => {
@@ -201,6 +203,7 @@ describe('one incident', () => {
 
     expect(await screen.findByText('The incident is closed.')).toBeInTheDocument();
     expect(sent[0]?.ifMatch).toBe('"v1"');
+    await expectNoAxeViolations();
   });
 
   it('shows "not found" for an incident you may not see (404)', async () => {
@@ -209,6 +212,7 @@ describe('one incident', () => {
     renderApp('/incidents/someone-elses', signedIn());
 
     expect(await screen.findByRole('heading', { name: 'Incident not found' })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });
 

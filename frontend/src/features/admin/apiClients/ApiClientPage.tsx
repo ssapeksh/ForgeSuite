@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../../layout/pageTitle';
 import { Alert, Button, Chip, Link, Snackbar, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -26,6 +27,7 @@ export function ApiClientPage() {
   const tabParam = searchParams.get('tab');
   const tab: TabKey = isTab(tabParam) ? tabParam : 'overview';
   const client = useClient(id);
+  usePageTitle(client.data?.name);
   const [outcome, setOutcome] = useState<Outcome | null>(location.state?.outcome ?? null);
   const [editing, setEditing] = useState(false);
   const [toggling, setToggling] = useState(false);

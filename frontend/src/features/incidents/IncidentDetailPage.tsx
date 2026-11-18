@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../layout/pageTitle';
 import {
   Alert,
   Button,
@@ -43,6 +44,7 @@ const movedOn = (error: unknown) =>
 export function IncidentDetailPage() {
   const { id = '' } = useParams();
   const incident = useIncident(id);
+  usePageTitle(incident.data ? `${incident.data.number} ${incident.data.title}` : undefined);
 
   if (incident.isPending) return <PageLoading label="Loading the incident" />;
   if (incident.isError) {
