@@ -91,3 +91,83 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    name: End-to-end (Docker stack + Playwright)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    timeout-minutes: 45
+    env:
+      # The runner can't trust this run's throwaway certificate; locally Edge checks the real one.
+      E2E_IGNORE_HTTPS_ERRORS: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Secrets and an HTTPS certificate that exist only for this run (never in the repository or the logs).
+      - name: Secrets and certificate for this run
+        working-directory: deploy/docker
+        run: |
+          random() { openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
+          cert_password="$(random 24)"
+          {
+            echo "KC_BOOTSTRAP_ADMIN_USERNAME=kcadmin"
+            echo "KC_BOOTSTRAP_ADMIN_PASSWORD=Ci-$(random 20)"
+            echo "SQL_SA_PASSWORD=Ci#$(random 20)"
+            echo "SQL_APP_PASSWORD=Ci#$(random 20)"
+            echo "DEVGATE_KEY_PEPPER=$(random 48)"
+            echo "GATEWAY_CERT_PASSWORD=${cert_password}"
+          } > .env
+          mkdir -p certs
+          dotnet dev-certs https -ep certs/gateway.pfx -p "${cert_password}"
+          # The gateway runs as a non-root user: it must be able to read the mounted file.
+          chmod 644 certs/gateway.pfx
+
+      - name: Build the images (gateway, web, API, migrator)
+        run: docker compose -f deploy/docker/compose.yml build
+
+      - name: Start the stack
+        run: docker compose -f deploy/docker/compose.yml up -d
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install the tests and Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Type-check the tests
+        working-directory: e2e
+        run: npm run typecheck
+
+      # global-setup waits until the API's databases and Keycloak answer through the gateway.
+      - name: End-to-end tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f deploy/docker/compose.yml logs --no-color > e2e/stack.log
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e/stack.log
+          retention-days: 7
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/docker/compose.yml down -v

@@ -5,8 +5,9 @@ import { paths } from '../../auth/accountRouting';
 
 const modules = [
   { name: 'FlowForge', text: 'Raise requests and route them up your reporting line for approval.' },
-  { name: 'StockPilot', text: 'Inventory and reservations (coming later).' },
-  { name: 'IncidentHub', text: 'Incidents with SLAs and escalation (coming later).' },
+  { name: 'StockPilot', text: 'Products and stock in every warehouse: receipts, issues, transfers and reservations.' },
+  { name: 'IncidentHub', text: 'Report incidents and track them to closure, with SLA deadlines and escalation.' },
+  { name: 'DevGate', text: 'API keys, scopes and usage limits for partners who use the external API.' },
 ];
 
 /** The public front page. Signed-in people go straight on to their Dashboard (the gate sorts out unapproved ones). */

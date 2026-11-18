@@ -10,6 +10,10 @@ coverage/
 # Node
 node_modules/
 dist/
+# Playwright output (e2e/)
+playwright-report/
+test-results/
+blob-report/
 
 # Secrets and environment
 .env

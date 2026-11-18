@@ -30,6 +30,10 @@ export default defineConfig({
     // Page tests drive whole forms (typing, menus, the data grid) in jsdom, with test files running in parallel. Under
     // that load one test can take several seconds; 5 s made the suite flaky (ISSUE-048). A real hang still fails.
     testTimeout: 15_000,
+    // Suites preload their lazy page chunk in beforeAll (ISSUE-039). Right after `npm ci` Vite's transform cache is
+    // cold, and the API-clients chunk (with the data grid) took over the 10 s default under a full parallel run
+    // (ISSUE-111). A real hang still fails.
+    hookTimeout: 30_000,
     restoreMocks: true,
     // Tests never reach a real API or Keycloak: MSW answers http://api.test (src/test/server.ts).
     env: {

@@ -214,6 +214,19 @@ function NavMenu({
   );
 }
 
+/** Read by screen readers, not shown (the usual clip technique). */
+const visuallyHidden = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: '-1px',
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const;
+
 /** Admins only: Registrations (with how many are waiting, also on the menu button), Users (P6-4a), Organisation (P6-4b), Approval flows (P6-5a) and API clients (P4-4). */
 function AdminNav() {
   const { data: me } = useMe();
@@ -221,13 +234,23 @@ function AdminNav() {
   if (!hasRole(me, Roles.Admin)) return null;
 
   const waiting = pending.data?.length ?? 0;
+  // The name comes from the content, "Admin, N registrations waiting": the visible word first, the count for screen
+  // readers in hidden text, and the badge's own number hidden from them. An aria-label that didn't contain the visible
+  // text ("Admin0") broke WCAG 2.5.3 Label in Name (found by axe in a real browser, P7-3).
   return (
     <NavMenu
       id="admin-menu"
-      ariaLabel={`Admin, ${String(waiting)} registrations waiting`}
       label={
-        <Badge badgeContent={waiting} color="secondary" sx={{ '& .MuiBadge-badge': { right: -12 } }}>
+        <Badge
+          badgeContent={waiting}
+          color="secondary"
+          sx={{ '& .MuiBadge-badge': { right: -12 } }}
+          slotProps={{ badge: { 'aria-hidden': true } }}
+        >
           Admin
+          <Box component="span" sx={visuallyHidden}>
+            , {waiting} registrations waiting
+          </Box>
         </Badge>
       }
       items={[

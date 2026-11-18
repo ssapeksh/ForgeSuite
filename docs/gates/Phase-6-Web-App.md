@@ -45,7 +45,7 @@ Run once in a real browser (Keycloak, the API, `npm run dev`; frontend README �
 
 | Gap | Why it's acceptable now | When |
 |---|---|---|
-| No end-to-end browser tests (Playwright) | Component tests cover behaviour with a fake API; integration tests cover the API | Phase 7, with the Docker stack |
-| Tokens in `sessionStorage`, no BFF | ADR-014 decision 2a | Phase 7 (BFF + CSP) before real data |
+| No end-to-end browser tests (Playwright) | **Closed in P7-3** ([ADR-021](../adr/ADR-021-end-to-end-tests.md)): 30 journeys against the Docker stack, in CI | — |
+| Tokens in `sessionStorage`, no BFF | ADR-014 decision 2a; **CSP added at the gateway in P7-2** (ADR-014 amendment 1) | BFF before real data |
 | First download ~306 kB gzip (MUI + vendor) | Cached across visits; every feature page is a lazy chunk (ISSUE-073) | If a public page needs a budget |
-| Colour contrast checked by hand, not in CI | jsdom has no rendering | With browser tests (Phase 7) |
+| Colour contrast checked by hand, not in CI | **Closed in P7-3**: axe in a real browser found and the slice fixed two real problems (warning chips at 3.1:1; the Admin button's name, WCAG 2.5.3) | — |
