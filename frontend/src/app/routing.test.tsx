@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -29,6 +30,7 @@ describe('signed out', () => {
 
     expect(auth.signinRedirect).toHaveBeenNthCalledWith(1);
     expect(auth.signinRedirect).toHaveBeenNthCalledWith(2, { prompt: 'create' });
+    await expectNoAxeViolations();
   });
 
   it('a protected page sends you to Home', async () => {
@@ -72,6 +74,7 @@ describe('signed in', () => {
     await waitFor(() => {
       expect(screen.getByTestId('registrations-count')).toHaveTextContent('1'); // Admins see the registrations card
     });
+    await expectNoAxeViolations();
   });
 
   it.each([
@@ -84,6 +87,7 @@ describe('signed in', () => {
     renderApp('/dashboard', signedIn());
 
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('an approved account that reloads "awaiting approval" lands on the Dashboard', async () => {
@@ -135,6 +139,7 @@ describe('signed in', () => {
 
     expect(await screen.findByText(/Can't reach the ForgeSuite API/, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('Sign out forgets cached data and ends the Keycloak session', async () => {
@@ -155,4 +160,5 @@ it('an unknown address shows Not found', async () => {
   renderApp('/no/such/page');
 
   expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  await expectNoAxeViolations();
 });

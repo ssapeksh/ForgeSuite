@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -63,6 +64,7 @@ describe('who can see it', () => {
       '/admin/registrations',
     );
     expect(screen.getByRole('menuitem', { name: 'API clients' })).toHaveAttribute('href', '/admin/api-clients');
+    await expectNoAxeViolations();
   });
 });
 
@@ -124,6 +126,7 @@ describe('approve', () => {
       await within(dialog).findByText('That position has been deactivated. Choose another one.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });
 
@@ -195,6 +198,7 @@ describe('rejected tab', () => {
     expect(await within(grid).findByText('Contractor')).toBeInTheDocument();
     expect(within(grid).getByRole('button', { name: 'Approve Dan Doe' })).toBeInTheDocument();
     expect(within(grid).queryByRole('button', { name: 'Reject Dan Doe' })).toBeNull();
+    await expectNoAxeViolations();
   });
 
   it('switching tabs puts the status in the address', async () => {

@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { sampleFlows, serveFlows } from '../../../test/flows';
@@ -57,6 +58,7 @@ describe('the rules tab', () => {
     expect(within(rowOf(table, 'Finance purchases')).getAllByRole('cell')[3]).toHaveTextContent('Large purchase');
     expect(within(rowOf(table, 'Retired rule')).getByText('Inactive')).toBeInTheDocument();
     expect(within(rowOf(table, 'Retired rule')).queryByRole('button', { name: /^Edit/ })).toBeNull();
+    await expectNoAxeViolations();
   });
 
   it('the tab lives in the address', async () => {
@@ -162,6 +164,7 @@ describe('deactivate and reactivate', () => {
     expect(sent).toEqual([
       { method: 'POST', path: '/api/approval-flow-rules/4/reactivate', ifMatch: '"r4-1"', body: null },
     ]);
+    await expectNoAxeViolations();
   });
 
   it('deactivating sends the version and the list shows it inactive', async () => {

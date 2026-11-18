@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -48,6 +49,7 @@ describe('the list', () => {
 
     expect(await screen.findByRole('heading', { name: 'Reporting tool' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/api-clients/c2');
+    await expectNoAxeViolations();
   });
 
   it('registers a client with me as the default owner, then opens it', async () => {
@@ -96,6 +98,7 @@ describe('overview', () => {
     expect(await screen.findByText('Scopes saved: stock.read, usage.read.')).toBeInTheDocument();
     expect(sent[0]).toMatchObject({ method: 'PUT', ifMatch: '"5"', body: { scopes: ['stock.read', 'usage.read'] } });
     expect(screen.getByRole('button', { name: 'Save scopes' })).toBeDisabled(); // nothing left to save
+    await expectNoAxeViolations();
   });
 
   it('a stale edit says someone else changed it, and shows the current client', async () => {
@@ -249,6 +252,7 @@ describe('keys: the secret is shown once', () => {
     expect(sent[0]).toMatchObject({ body: { reason: 'Leaked in a build log' } });
     expect(await screen.findByText('Revoked: Leaked in a build log')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revoke fsk_AbCdEfGh1234_…wxyz' })).toBeNull();
+    await expectNoAxeViolations();
   });
 
   it('a deactivated client gets no Issue key button', async () => {
@@ -286,6 +290,7 @@ describe('usage and audit', () => {
     ).toBeInTheDocument();
     const range = (Date.parse(asked?.get('toUtc') ?? '') - Date.parse(asked?.get('fromUtc') ?? '')) / 86_400_000;
     expect(Math.round(range)).toBe(30); // the default period
+    await expectNoAxeViolations();
   });
 
   it('lists the audit trail with names and readable details', async () => {
@@ -314,5 +319,6 @@ describe('usage and audit', () => {
       .getAllByRole('cell')
       .map((c) => c.textContent);
     expect(cells.slice(1)).toEqual(['Scopes changed', 'Ada Admin', 'added: usage.read · removed: none', 'trace-42']);
+    await expectNoAxeViolations();
   });
 });

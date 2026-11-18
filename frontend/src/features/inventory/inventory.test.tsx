@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -82,6 +83,7 @@ describe('Stock', () => {
     expect(await within(grid).findByText('PPR-A4')).toBeInTheDocument();
     expect(calls.at(-1)?.get('page')).toBe('2');
     expect(router.state.location.search).toContain('page=2'); // a reload or a shared link shows the same page
+    await expectNoAxeViolations();
   });
 
   it('filters by warehouse, starting again from page 1', async () => {
@@ -127,6 +129,7 @@ describe('Stock', () => {
       'href',
       '/inventory/stock?productId=p-ppr',
     );
+    await expectNoAxeViolations();
   });
 
   it('shows an error with a way to try again', async () => {
@@ -155,6 +158,7 @@ describe('Products', () => {
     });
     expect(calls.at(-1)?.get('includeInactive')).toBe('true');
     expect(await screen.findByText('No products match “lap”.')).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });
 
@@ -170,6 +174,7 @@ describe('history (operators)', () => {
       'href',
       '/inventory/transfers?open=t-1',
     );
+    await expectNoAxeViolations();
   });
 
   it('Movements: a date range includes the whole "to" day', async () => {
@@ -199,6 +204,7 @@ describe('history (operators)', () => {
     const lines = within(dialog).getByRole('table', { name: 'Ledger lines of this transfer' });
     expect(within(lines).getByText('Transfer out')).toBeInTheDocument();
     expect(within(lines).getByText('Transfer in')).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('Reservations: Active by default, other statuses by tab, each with its lines', async () => {
@@ -234,5 +240,6 @@ describe('history (operators)', () => {
         .slice(1)
         .map((row) => within(row).getAllByRole('cell')[1]?.textContent),
     ).toEqual(['Reserved', 'Released']);
+    await expectNoAxeViolations();
   });
 });

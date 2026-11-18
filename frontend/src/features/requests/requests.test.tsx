@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -149,6 +150,7 @@ describe('the request list', () => {
       expect(calls.at(-1)?.get('status')).toBe('Approved');
     });
     expect(calls.at(-1)?.get('createdByMe')).toBe('true');
+    await expectNoAxeViolations();
   });
 
   it('"Waiting for me" asks the approvals endpoint, without a status filter, also when a link opens it', async () => {
@@ -182,6 +184,7 @@ describe('a request', () => {
     const history = await screen.findByRole('list', { name: 'History' });
     expect(within(history).getByText(/Alice Requester/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('a creator submits their draft, with its version', async () => {
@@ -311,6 +314,7 @@ describe('a request', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+    await expectNoAxeViolations();
   });
 
   it('says so when the shortage could not be reported', async () => {
@@ -337,5 +341,6 @@ describe('a request', () => {
     renderApp('/requests/missing', signedIn());
 
     expect(await screen.findByRole('heading', { name: 'Request not found' })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });

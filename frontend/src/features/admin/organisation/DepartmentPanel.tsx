@@ -9,6 +9,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -160,70 +161,72 @@ export function DepartmentPanel({
             </Typography>
           )}
           {mine.length > 0 && (
-            <Table size="small" aria-label={`Positions in ${d.name}`}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Title</TableCell>
-                  <TableCell>Rank</TableCell>
-                  <TableCell>Reports to</TableCell>
-                  <TableCell>Held by</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell align="right">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {mine.map((p) => {
-                  const held = byPosition.get(p.id) ?? [];
-                  return (
-                    <TableRow key={p.id}>
-                      <TableCell>{p.title}</TableCell>
-                      <TableCell>{p.rank}</TableCell>
-                      <TableCell>
-                        {p.reportsToPositionId === null ? '—' : (titles.get(p.reportsToPositionId) ?? '—')}
-                      </TableCell>
-                      <TableCell>
-                        {held.length === 0 ? (
-                          <Typography component="span" color="text.secondary">
-                            Vacant
-                          </Typography>
-                        ) : (
-                          held.map((a, i) => (
-                            <span key={a.id}>
-                              {i > 0 && ', '}
-                              <Link component={RouterLink} to={userPath(a.userId)}>
-                                {a.userDisplayName}
-                              </Link>
-                            </span>
-                          ))
-                        )}
-                      </TableCell>
-                      <TableCell>{p.isActive ? 'Active' : 'Inactive'}</TableCell>
-                      <TableCell align="right">
-                        <Button
-                          size="small"
-                          aria-label={`Edit ${p.title}`}
-                          onClick={() => {
-                            setOpen({ kind: 'edit-position', position: p });
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="small"
-                          color={p.isActive ? 'error' : 'primary'}
-                          aria-label={`${p.isActive ? 'Deactivate' : 'Reactivate'} ${p.title}`}
-                          onClick={() => {
-                            setOpen({ kind: 'position-active', position: p });
-                          }}
-                        >
-                          {p.isActive ? 'Deactivate' : 'Reactivate'}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <TableContainer>
+              <Table size="small" aria-label={`Positions in ${d.name}`}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Title</TableCell>
+                    <TableCell>Rank</TableCell>
+                    <TableCell>Reports to</TableCell>
+                    <TableCell>Held by</TableCell>
+                    <TableCell>Status</TableCell>
+                    <TableCell align="right">Actions</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {mine.map((p) => {
+                    const held = byPosition.get(p.id) ?? [];
+                    return (
+                      <TableRow key={p.id}>
+                        <TableCell>{p.title}</TableCell>
+                        <TableCell>{p.rank}</TableCell>
+                        <TableCell>
+                          {p.reportsToPositionId === null ? '—' : (titles.get(p.reportsToPositionId) ?? '—')}
+                        </TableCell>
+                        <TableCell>
+                          {held.length === 0 ? (
+                            <Typography component="span" color="text.secondary">
+                              Vacant
+                            </Typography>
+                          ) : (
+                            held.map((a, i) => (
+                              <span key={a.id}>
+                                {i > 0 && ', '}
+                                <Link component={RouterLink} to={userPath(a.userId)}>
+                                  {a.userDisplayName}
+                                </Link>
+                              </span>
+                            ))
+                          )}
+                        </TableCell>
+                        <TableCell>{p.isActive ? 'Active' : 'Inactive'}</TableCell>
+                        <TableCell align="right">
+                          <Button
+                            size="small"
+                            aria-label={`Edit ${p.title}`}
+                            onClick={() => {
+                              setOpen({ kind: 'edit-position', position: p });
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="small"
+                            color={p.isActive ? 'error' : 'primary'}
+                            aria-label={`${p.isActive ? 'Deactivate' : 'Reactivate'} ${p.title}`}
+                            onClick={() => {
+                              setOpen({ kind: 'position-active', position: p });
+                            }}
+                          >
+                            {p.isActive ? 'Deactivate' : 'Reactivate'}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
           )}
         </CardContent>
       </Card>

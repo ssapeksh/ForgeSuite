@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../layout/pageTitle';
 import {
   Button,
   Card,
@@ -12,6 +13,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -46,6 +48,7 @@ const currency = (amount: number, code: string) =>
 export function RequestDetailPage() {
   const { id = '' } = useParams();
   const request = useRequest(id);
+  usePageTitle(request.data?.title);
 
   if (request.isPending) return <PageLoading label="Loading the request" />;
   if (request.isError) {
@@ -245,36 +248,38 @@ function Lines({ requestId }: { requestId: string }) {
         <Typography variant="h6" component="h2" gutterBottom>
           Stock needed
         </Typography>
-        <Table size="small" aria-label="Lines">
-          <TableHead>
-            <TableRow>
-              <TableCell>Line</TableCell>
-              <TableCell>Product</TableCell>
-              <TableCell>Warehouse</TableCell>
-              <TableCell align="right">Quantity</TableCell>
-              <TableCell>Held</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {lines.data.map((line) => (
-              <TableRow key={line.lineNumber}>
-                <TableCell>{line.lineNumber}</TableCell>
-                <TableCell>
-                  {line.sku ?? 'Unknown'} {line.productName ? `· ${line.productName}` : ''}
-                  {line.productIsActive === false && ' (discontinued)'}
-                </TableCell>
-                <TableCell>
-                  {line.warehouseCode ?? 'Unknown'}
-                  {line.warehouseIsActive === false && ' (closed)'}
-                </TableCell>
-                <TableCell align="right">
-                  {formatQuantity(line.quantity)} {line.unitCode ?? ''}
-                </TableCell>
-                <TableCell>{line.reservationId ? 'Reserved' : 'Not yet'}</TableCell>
+        <TableContainer>
+          <Table size="small" aria-label="Lines">
+            <TableHead>
+              <TableRow>
+                <TableCell>Line</TableCell>
+                <TableCell>Product</TableCell>
+                <TableCell>Warehouse</TableCell>
+                <TableCell align="right">Quantity</TableCell>
+                <TableCell>Held</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <TableBody>
+              {lines.data.map((line) => (
+                <TableRow key={line.lineNumber}>
+                  <TableCell>{line.lineNumber}</TableCell>
+                  <TableCell>
+                    {line.sku ?? 'Unknown'} {line.productName ? `· ${line.productName}` : ''}
+                    {line.productIsActive === false && ' (discontinued)'}
+                  </TableCell>
+                  <TableCell>
+                    {line.warehouseCode ?? 'Unknown'}
+                    {line.warehouseIsActive === false && ' (closed)'}
+                  </TableCell>
+                  <TableCell align="right">
+                    {formatQuantity(line.quantity)} {line.unitCode ?? ''}
+                  </TableCell>
+                  <TableCell>{line.reservationId ? 'Reserved' : 'Not yet'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       </CardContent>
     </Card>
   );

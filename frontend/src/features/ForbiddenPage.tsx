@@ -1,8 +1,10 @@
+import { usePageTitle } from '../layout/pageTitle';
 import { Button, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import { paths } from '../auth/accountRouting';
 
 export function ForbiddenPage() {
+  usePageTitle('No access');
   return (
     <Stack spacing={2}>
       <Typography variant="h4" component="h1">

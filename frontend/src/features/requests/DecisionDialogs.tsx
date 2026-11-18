@@ -10,6 +10,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -113,30 +114,32 @@ function StockRefusalPanel({ refusal }: { refusal: StockRefusal }) {
         Not enough stock to approve this request. Nothing was reserved, and it stays pending: approve again once the
         stock has arrived.
       </Alert>
-      <Table size="small" aria-label="Short lines">
-        <TableHead>
-          <TableRow>
-            <TableCell>Line</TableCell>
-            <TableCell>Product</TableCell>
-            <TableCell>Warehouse</TableCell>
-            <TableCell align="right">Requested</TableCell>
-            <TableCell align="right">Available</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {refusal.shortages.map((s) => (
-            <TableRow key={s.lineNumber}>
-              <TableCell>{s.lineNumber}</TableCell>
-              <TableCell>{s.sku ?? 'Unknown product'}</TableCell>
-              <TableCell>{s.warehouseCode ?? 'Unknown warehouse'}</TableCell>
-              <TableCell align="right">{formatQuantity(s.requested)}</TableCell>
-              <TableCell align="right">
-                {s.reason === 'unavailable' ? "Can't be reserved" : formatQuantity(s.available)}
-              </TableCell>
+      <TableContainer>
+        <Table size="small" aria-label="Short lines">
+          <TableHead>
+            <TableRow>
+              <TableCell>Line</TableCell>
+              <TableCell>Product</TableCell>
+              <TableCell>Warehouse</TableCell>
+              <TableCell align="right">Requested</TableCell>
+              <TableCell align="right">Available</TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHead>
+          <TableBody>
+            {refusal.shortages.map((s) => (
+              <TableRow key={s.lineNumber}>
+                <TableCell>{s.lineNumber}</TableCell>
+                <TableCell>{s.sku ?? 'Unknown product'}</TableCell>
+                <TableCell>{s.warehouseCode ?? 'Unknown warehouse'}</TableCell>
+                <TableCell align="right">{formatQuantity(s.requested)}</TableCell>
+                <TableCell align="right">
+                  {s.reason === 'unavailable' ? "Can't be reserved" : formatQuantity(s.available)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
       {refusal.incident ? (
         <Typography>
           {refusal.incident.created ? 'Reported to support as ' : 'Added to the open incident '}

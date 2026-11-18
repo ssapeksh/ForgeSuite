@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../../layout/pageTitle';
 import Add from '@mui/icons-material/Add';
 import {
   Alert,
@@ -20,6 +21,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Tabs,
@@ -96,38 +98,40 @@ export function FlowsPage() {
       {tab === 'flows' && flows.isPending && <PageLoading label="Loading the flows" />}
       {tab === 'flows' && flows.isError && <ErrorPanel error={flows.error} onRetry={() => void flows.refetch()} />}
       {tab === 'flows' && flows.data && (
-        <Table aria-label="Approval flows">
-          <TableHead>
-            <TableRow>
-              <TableCell>Name</TableCell>
-              <TableCell>Key</TableCell>
-              <TableCell>Steps</TableCell>
-              <TableCell>Version</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell>Last saved by</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {flows.data.map((f) => (
-              <TableRow key={f.key}>
-                <TableCell>
-                  <Link component={RouterLink} to={flowPath(f.key)}>
-                    {f.name}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <code>{f.key}</code>
-                </TableCell>
-                <TableCell>{f.steps.length}</TableCell>
-                <TableCell>{f.version}</TableCell>
-                <TableCell>
-                  <FlowChips flow={f} />
-                </TableCell>
-                <TableCell>{who(f.createdByName)}</TableCell>
+        <TableContainer>
+          <Table aria-label="Approval flows">
+            <TableHead>
+              <TableRow>
+                <TableCell>Name</TableCell>
+                <TableCell>Key</TableCell>
+                <TableCell>Steps</TableCell>
+                <TableCell>Version</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Last saved by</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <TableBody>
+              {flows.data.map((f) => (
+                <TableRow key={f.key}>
+                  <TableCell>
+                    <Link component={RouterLink} to={flowPath(f.key)}>
+                      {f.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <code>{f.key}</code>
+                  </TableCell>
+                  <TableCell>{f.steps.length}</TableCell>
+                  <TableCell>{f.version}</TableCell>
+                  <TableCell>
+                    <FlowChips flow={f} />
+                  </TableCell>
+                  <TableCell>{who(f.createdByName)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
       <OutcomeSnackbar
         outcome={outcome}
@@ -225,6 +229,7 @@ export function FlowPage() {
   const location = useLocation() as { state?: { outcome?: Outcome } | null };
   const navigate = useNavigate();
   const flow = useFlow(key);
+  usePageTitle(flow.data?.name);
   const versions = useFlowVersions(key);
   const [toggling, setToggling] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(location.state?.outcome ?? null);

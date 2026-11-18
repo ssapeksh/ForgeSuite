@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -81,6 +82,7 @@ describe('the tree', () => {
     expect(within(head).getByRole('link', { name: 'Dan Finance' })).toHaveAttribute('href', '/admin/users/u-dan');
     expect(within(analyst).getByText('Vacant')).toBeInTheDocument();
     expect(within(analyst).getAllByRole('cell')[2]).toHaveTextContent('Head of Finance'); // reports to
+    await expectNoAxeViolations();
   });
 });
 
@@ -200,6 +202,7 @@ describe('departments', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
 
     expect(await within(dialog).findByText('Deactivate or move its sub-departments first.')).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('reactivates an inactive department, sending its version', async () => {

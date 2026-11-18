@@ -16,6 +16,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -112,76 +113,78 @@ export function RulesTab({ onOutcome }: { onOutcome: (o: Outcome) => void }) {
         <Typography color="text.secondary">No rules yet: every request uses the default flow.</Typography>
       )}
       {rules.data && rules.data.length > 0 && (
-        <Table aria-label="Approval rules">
-          <TableHead>
-            <TableRow>
-              <TableCell>Order</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>When</TableCell>
-              <TableCell>Flow</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell>Last changed by</TableCell>
-              <TableCell align="right">Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rules.data.map((rule) => {
-              const winner = shadowed.get(rule.id);
-              return (
-                <TableRow key={rule.id}>
-                  <TableCell>{rule.evaluationOrder}</TableCell>
-                  <TableCell>
-                    {rule.name}
-                    {winner && (
-                      <Typography
-                        variant="body2"
-                        color="warning.main"
-                        sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
-                      >
-                        <WarningAmber fontSize="small" aria-hidden />
-                        Never used: “{winner.name}” (order {winner.evaluationOrder}) matches every request this one
-                        would, and comes first.
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>{describeConditions(rule, departmentName)}</TableCell>
-                  <TableCell>{flowName(rule.flowKey)}</TableCell>
-                  <TableCell>
-                    {rule.isActive ? (
-                      <Chip size="small" label="Active" color="success" />
-                    ) : (
-                      <Chip size="small" label="Inactive" />
-                    )}
-                  </TableCell>
-                  <TableCell>{who(rule.updatedByName)}</TableCell>
-                  <TableCell align="right">
-                    {rule.isActive && (
+        <TableContainer>
+          <Table aria-label="Approval rules">
+            <TableHead>
+              <TableRow>
+                <TableCell>Order</TableCell>
+                <TableCell>Name</TableCell>
+                <TableCell>When</TableCell>
+                <TableCell>Flow</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Last changed by</TableCell>
+                <TableCell align="right">Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rules.data.map((rule) => {
+                const winner = shadowed.get(rule.id);
+                return (
+                  <TableRow key={rule.id}>
+                    <TableCell>{rule.evaluationOrder}</TableCell>
+                    <TableCell>
+                      {rule.name}
+                      {winner && (
+                        <Typography
+                          variant="body2"
+                          color="warning.main"
+                          sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+                        >
+                          <WarningAmber fontSize="small" aria-hidden />
+                          Never used: “{winner.name}” (order {winner.evaluationOrder}) matches every request this one
+                          would, and comes first.
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>{describeConditions(rule, departmentName)}</TableCell>
+                    <TableCell>{flowName(rule.flowKey)}</TableCell>
+                    <TableCell>
+                      {rule.isActive ? (
+                        <Chip size="small" label="Active" color="success" />
+                      ) : (
+                        <Chip size="small" label="Inactive" />
+                      )}
+                    </TableCell>
+                    <TableCell>{who(rule.updatedByName)}</TableCell>
+                    <TableCell align="right">
+                      {rule.isActive && (
+                        <Button
+                          size="small"
+                          aria-label={`Edit ${rule.name}`}
+                          onClick={() => {
+                            setOpen({ kind: 'edit', rule });
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      )}
                       <Button
                         size="small"
-                        aria-label={`Edit ${rule.name}`}
+                        color={rule.isActive ? 'error' : 'primary'}
+                        aria-label={`${rule.isActive ? 'Deactivate' : 'Reactivate'} ${rule.name}`}
                         onClick={() => {
-                          setOpen({ kind: 'edit', rule });
+                          setOpen({ kind: 'active', rule });
                         }}
                       >
-                        Edit
+                        {rule.isActive ? 'Deactivate' : 'Reactivate'}
                       </Button>
-                    )}
-                    <Button
-                      size="small"
-                      color={rule.isActive ? 'error' : 'primary'}
-                      aria-label={`${rule.isActive ? 'Deactivate' : 'Reactivate'} ${rule.name}`}
-                      onClick={() => {
-                        setOpen({ kind: 'active', rule });
-                      }}
-                    >
-                      {rule.isActive ? 'Deactivate' : 'Reactivate'}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
 
       {(open?.kind === 'new' || open?.kind === 'edit') && (

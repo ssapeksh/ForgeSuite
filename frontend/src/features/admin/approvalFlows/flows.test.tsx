@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '../../../test/axe';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -61,6 +62,7 @@ describe('the list', () => {
       'href',
       '/admin/approval-flows/large-purchase',
     );
+    await expectNoAxeViolations();
   });
 });
 
@@ -85,6 +87,7 @@ describe('a flow', () => {
       /^Version 2 \(current\).*by Bo Admin · Manager → Finance approval → Senior sign-off$/,
     );
     expect(items[1]).toHaveTextContent(/^Version 1.*by Ada Admin · Manager approval$/);
+    await expectNoAxeViolations();
   });
 
   it("the default flow can be edited but not deactivated; an inactive one can't be edited until it's reactivated", async () => {
@@ -116,6 +119,7 @@ describe('a flow', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
 
     expect(await within(dialog).findByText(/Active rules still route requests to this flow/)).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });
 
@@ -209,6 +213,7 @@ describe('the editor', () => {
       expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Large purchase (theirs)');
     });
     expect(screen.getByText(/Saving adds version 4/)).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('a position the server says is inactive is marked on the step that uses it', async () => {
