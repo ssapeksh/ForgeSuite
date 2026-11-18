@@ -100,6 +100,11 @@ P4-1 issued keys; nothing accepted them yet. External applications now need endp
 - **Retention:** a periodic job (ADR-016) deletes rows older than `DevGate:UsageRetentionDays` (90), hourly, in batches of 5,000.
 - **Found while building it (ISSUE-069):** a call refused by **authorization** (403 `scope.missing`) never reaches the rate limiter, so those refusals aren't limited. Like bad keys (decision 6a), each costs one key lookup; it is accepted for now.
 
+### Per-IP limits at the gateway (amendment 2026-11-18, P7-2, [ADR-020](ADR-020-gateway-one-origin-security-headers.md))
+- In the Demo stack the gateway limits `/external/*` **per client IP address**: a fixed window, 120 calls a minute by default (`RateLimits:ExternalPerIp`), 429 with `Retry-After`. It counts every call, including ones with **bad or missing keys** and 403s, which this ADR's per-client limits can't see (decision 6a, ISSUE-069). Those are refused at the gateway, before the API looks up a key.
+- The two layers complement each other: per-IP (gateway, anyone) and per-client plan (API, by key).
+- Behind Docker Desktop's NAT every caller on the host shares one address, so locally the per-IP limit acts as one shared limit. In a real deployment the gateway sees real client addresses.
+
 ## Consequences
 
 - A new endpoint is gated whichever way it's marked, and can't carry both gates or neither (a test fails).

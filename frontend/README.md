@@ -53,6 +53,10 @@ Open http://localhost:5173 and sign in as a demo user (`alice` … `frank`, `adm
 
 The dev server must stay on port **5173**: the API's CORS policy and the Keycloak client both allow exactly that origin.
 
+### In the Docker stack ([ADR-020](../docs/adr/ADR-020-gateway-one-origin-security-headers.md))
+
+`frontend/Dockerfile` builds the app with node and serves it from `nginx-unprivileged` (`nginx.conf`: hashed `/assets/*` cached for a year, every other path gets `index.html` uncached). The stack's gateway puts it at **https://localhost:8443**, beside the API and Keycloak on the same origin, so the image is built with `VITE_API_BASE_URL=/` (relative URLs, no CORS) and `VITE_OIDC_AUTHORITY=https://localhost:8443/auth/realms/forgesuite`. These values are fixed at build time (build args in `deploy/docker/compose.yml`). The gateway adds the Content-Security-Policy: no inline scripts, connections to this origin only. How to run it: `backend/README.md` › The whole stack in Docker.
+
 ## Scripts
 
 Run from `S:\Project\ForgeSuite\frontend`:

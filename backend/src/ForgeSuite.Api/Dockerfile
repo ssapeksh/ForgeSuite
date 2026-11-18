@@ -7,7 +7,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.403-noble AS build
 WORKDIR /src
 
 # Project files first: the restore layer stays cached until a project file or a package version changes,
-# not on every code edit.
+# not on every code edit. When it does change, the shared NuGet cache mount (id=nuget, never part of the image)
+# means only new packages are downloaded, not all of them again.
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/BuildingBlocks/ForgeSuite.BuildingBlocks.csproj src/BuildingBlocks/
 COPY src/Contracts/ForgeSuite.Contracts.csproj src/Contracts/
@@ -17,10 +18,10 @@ COPY src/Modules/StockPilot/ForgeSuite.Modules.StockPilot.csproj src/Modules/Sto
 COPY src/Modules/IncidentHub/ForgeSuite.Modules.IncidentHub.csproj src/Modules/IncidentHub/
 COPY src/Modules/DevGate/ForgeSuite.Modules.DevGate.csproj src/Modules/DevGate/
 COPY src/ForgeSuite.Api/ForgeSuite.Api.csproj src/ForgeSuite.Api/
-RUN dotnet restore src/ForgeSuite.Api/ForgeSuite.Api.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/ForgeSuite.Api/ForgeSuite.Api.csproj
 
 COPY src/ src/
-RUN dotnet publish src/ForgeSuite.Api/ForgeSuite.Api.csproj -c Release --no-restore -o /app -p:UseAppHost=false
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/ForgeSuite.Api/ForgeSuite.Api.csproj -c Release --no-restore -o /app -p:UseAppHost=false
 
 # ---- runtime: the ASP.NET Core runtime only ----
 # "chiseled": no shell, no package manager, a non-root user by default; "extra": keeps ICU and time-zone data.

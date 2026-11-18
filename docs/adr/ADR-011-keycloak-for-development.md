@@ -63,6 +63,12 @@ In the Docker stack the browser reaches Keycloak at `http://localhost:8180`, but
 - Configuration only, in `deploy/docker/compose.yml`; Development (API on the host, Keycloak on `localhost:8080`) is unchanged. Verified by the P7-1 smoke run: a token from `localhost:8180` is accepted by the API in the container.
 - The stack's Keycloak still runs `start-dev` with the demo realm (Phase 7 decision 8a). Production-mode Keycloak (its own database, TLS, no dev client) remains pre-production work.
 
+### Amendment 2 (2026-11-18, P7-2): Keycloak behind the gateway at `/auth` ([ADR-020](ADR-020-gateway-one-origin-security-headers.md))
+- In the stack, Keycloak is served on the app's own origin: `KC_HTTP_RELATIVE_PATH=/auth` and `KC_HOSTNAME=https://localhost:8443/auth`. The issuer becomes `https://localhost:8443/auth/realms/forgesuite`, and the API's `MetadataAddress` becomes `http://keycloak:8080/auth/realms/forgesuite/.well-known/openid-configuration`.
+- `KC_PROXY_HEADERS=xforwarded`: the gateway tells Keycloak the browser used HTTPS, so its session cookies are `Secure`.
+- `forgesuite-web` also allows `https://localhost:8443/*` (redirect and post-logout) and that web origin. Development's `http://localhost:5173` entries are unchanged. An existing development Keycloak volume keeps its imported realm and isn't affected.
+- Keycloak keeps its own CSP and framing headers; the gateway doesn't override them for `/auth`.
+
 ## Consequences
 
 - Developers run `docker compose … up -d` before starting the API in Development (one command, documented in `backend/README.md`).

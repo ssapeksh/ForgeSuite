@@ -350,46 +350,52 @@ Each key is looked up on every call, so a revoke, a deactivation or a scope chan
 
 **Usage** (P4-3, ADR-018 §Usage): every external call with an accepted key is recorded (route template, status, duration; never the URL), including 403 and 429; a 429 counts 0 units. Records are buffered and written in batches every 2 s, so they appear a moment after the call. Admins: `GET /api/clients/{id}/usage?fromUtc=&toUtc=` (by UTC day, top routes, month against the quota; default 30 days, at most 90), and `GET /api/usage` for this UTC month across every client (P6-3, the admin Dashboard: totals, and one row per client with its plan and share of the quota, idle clients included, highest share first and unlimited plans last). Records older than 90 days are deleted hourly (`DevGate:UsageRetentionDays`). **In Development both write to your database**; switch them off with `DevGate:UsageWriter:Enabled=false` (usage then stays in memory and is lost at shutdown) and `DevGate:UsagePurge:Enabled=false`.
 
-## The whole stack in Docker ([ADR-019](../docs/adr/ADR-019-containers-migrations-demo-environment.md))
+## The whole stack in Docker ([ADR-019](../docs/adr/ADR-019-containers-migrations-demo-environment.md), [ADR-020](../docs/adr/ADR-020-gateway-one-origin-security-headers.md))
 
-SQL Server, Keycloak, Mailpit, a migrator and the API in containers, with demo data, in one command. It's separate from your development setup (its own Compose project, volumes and ports), so it runs beside `compose.dev.yml` and your SQL Server Express.
+The web app, the API, Keycloak, SQL Server, Mailpit and a migrator in containers, with demo data, behind one HTTPS address, in one command. It's separate from your development setup (its own Compose project, volumes and ports), so it runs beside `compose.dev.yml` and your SQL Server Express.
 
 ```powershell
-# once: add SQL_SA_PASSWORD, SQL_APP_PASSWORD and DEVGATE_KEY_PEPPER to your git-ignored .env (rules in .env.example)
+# once: add SQL_SA_PASSWORD, SQL_APP_PASSWORD, DEVGATE_KEY_PEPPER and GATEWAY_CERT_PASSWORD to your git-ignored .env
+# (rules in .env.example), then export your trusted development certificate for the gateway with that password
 notepad S:\Project\ForgeSuite\deploy\docker\.env
+dotnet dev-certs https -ep S:\Project\ForgeSuite\deploy\docker\certs\gateway.pfx -p <your GATEWAY_CERT_PASSWORD>
 
-# build the images and start everything (the first build downloads ~3 GB of base images)
+# build the images and start everything (the first build downloads ~3.5 GB of base images and npm packages)
 docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml up -d --build
 
-# is the API ready? (every module's database reachable)
-curl.exe http://localhost:5280/health/ready
+# ready? (every module's database reachable, through the gateway)
+curl.exe https://localhost:8443/health/ready
 ```
 
-| Service | Address (localhost only) | Notes |
-|---|---|---|
-| API | `http://localhost:5280` | `ASPNETCORE_ENVIRONMENT=Demo`: production settings (no OpenAPI pages, JSON logs, a real pepper) plus the demo seeders. The gateway replaces this port in P7-2 |
-| Keycloak | `http://localhost:8180` | Same realm and demo users as in development (password `ForgeSuite-Demo-1`); tokens' issuer is `http://localhost:8180/realms/forgesuite` |
-| Mailpit | `http://localhost:8125` | Account emails from the stack's Keycloak |
-| SQL Server | `localhost,14333` | `sa` / your `SQL_SA_PASSWORD`; the API itself uses the `forgesuite_app` login (data only, no schema changes) |
+Then open **https://localhost:8443** and sign in as alice (`ForgeSuite-Demo-1`).
 
-Start order: `sqlserver` (healthy) → `db-init` (database + app login) → `migrator` (every module's migration bundle) → `api`. If a migration fails, the API doesn't start: `docker compose -f … logs migrator`.
+| Path on `https://localhost:8443` | Is | Notes |
+|---|---|---|
+| `/` | the web app (nginx) | Built with the API on the same origin; client-side routes (`/requests/42`) work as direct links |
+| `/api`, `/external`, `/health` | the API | `ASPNETCORE_ENVIRONMENT=Demo`: production settings (no OpenAPI pages, JSON logs, a real pepper) plus the demo seeders. `/external` is limited to 120 calls a minute per IP at the gateway |
+| `/auth` | Keycloak | Same realm and demo users as in development; issuer `https://localhost:8443/auth/realms/forgesuite`; admin console `/auth/admin` |
+| `/gateway/health` | the gateway itself | |
+
+`http://localhost:8000` redirects to `https://localhost:8443`. Also on localhost: Mailpit `http://localhost:8125` (account emails) and SQL Server `localhost,14333` (`sa` / your `SQL_SA_PASSWORD`; the API itself uses the `forgesuite_app` login, data only). The API and Keycloak have no ports of their own any more.
+
+Start order: `sqlserver` (healthy) → `db-init` (database + app login) → `migrator` (every module's migration bundle) → `api`; `keycloak`, `web`, `mailpit` beside it; `gateway` last. If a migration fails, the API doesn't start: `docker compose -f … logs migrator`.
 
 **Changing `SQL_SA_PASSWORD` later needs a reset** (`down -v`): SQL Server sets the `sa` password only when its data volume is created. `SQL_APP_PASSWORD` can change at any time (`db-init` updates the login on every start).
 
 A token for the stack, e.g. alice (from any folder):
 ```powershell
-$t = (Invoke-RestMethod -Method Post http://localhost:8180/realms/forgesuite/protocol/openid-connect/token -Body @{ grant_type = "password"; client_id = "forgesuite-dev-cli"; username = "alice"; password = "ForgeSuite-Demo-1" }).access_token
-Invoke-RestMethod http://localhost:5280/api/users/me -Headers @{ Authorization = "Bearer $t" }
+$t = (Invoke-RestMethod -Method Post https://localhost:8443/auth/realms/forgesuite/protocol/openid-connect/token -Body @{ grant_type = "password"; client_id = "forgesuite-dev-cli"; username = "alice"; password = "ForgeSuite-Demo-1" }).access_token
+Invoke-RestMethod https://localhost:8443/api/users/me -Headers @{ Authorization = "Bearer $t" }
 ```
 
 | Task | Command (any folder) |
 |---|---|
-| Follow the API's logs (one JSON object per line, with `CorrelationId`) | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml logs -f api` |
+| Follow the logs (one JSON object per line, with `CorrelationId`) | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml logs -f gateway api` |
 | Stop, keeping the data | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml down` |
 | **Start over** (empty database, fresh realm import, demo data again) | `docker compose -f S:\Project\ForgeSuite\deploy\docker\compose.yml down -v` |
 | Rebuild after code changes | `… up -d --build` (only changed layers rebuild) |
 
-The images use .NET 10.0.14 and SQL Server 2022 CU27, pinned in the Dockerfiles and `compose.yml`. `dotnet-ef` is pinned in [`dotnet-tools.json`](dotnet-tools.json) (`dotnet tool restore` in `backend/` gives you the same version).
+The images use .NET 10.0.14, node 24.22.1 (build only), nginx-unprivileged 1.31.7 and SQL Server 2022 CU27, pinned in the Dockerfiles and `compose.yml`. `dotnet-ef` is pinned in [`dotnet-tools.json`](dotnet-tools.json) (`dotnet tool restore` in `backend/` gives you the same version).
 
 ## Tests
 

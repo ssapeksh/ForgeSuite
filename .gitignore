@@ -19,6 +19,9 @@ dist/
 !frontend/.env.development
 secrets.json
 appsettings.*.local.json
+# Exported HTTPS certificates (private keys), e.g. the gateway's (deploy/docker/certs, ADR-020)
+*.pfx
+deploy/docker/certs/
 
 # OS / editor
 .DS_Store
