@@ -85,6 +85,22 @@ public sealed class ApprovalFlowRulesController(FlowForgeDbContext dbContext, IO
         return await ReadAsync(id, cancellationToken);
     }
 
+    /// <summary>
+    /// Deactivated → active again (P6-5b): 409 when its flow or department is inactive now, or another active rule has its
+    /// evaluation order. If-Match checked when sent.
+    /// </summary>
+    [HttpPost("{id:int}/reactivate")]
+    [Authorize(Roles = Roles.Admin)]
+    [ProducesResponseType(typeof(ApprovalFlowRuleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    public async Task<ApprovalFlowRuleDto> Reactivate(int id, [FromServices] ReactivateApprovalFlowRule useCase, CancellationToken cancellationToken)
+    {
+        await useCase.HandleAsync(id, Request.OptionalIfMatch(), cancellationToken);
+        return await ReadAsync(id, cancellationToken);
+    }
+
     private static ApprovalFlowRuleInput ToInput(ApprovalFlowRuleInputDto dto) =>
         new(dto.Name, dto.EvaluationOrder, dto.FlowKey, dto.DepartmentId, dto.RequestTypeCode, dto.MinAmount, dto.MaxAmount, dto.Priority);
 

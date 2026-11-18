@@ -2,12 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ifMatch, unwrap, type Schemas } from '../../../api/client';
 import { useApi } from '../../../api/apiContext';
 import type { Flow } from './flowForm';
+import type { Rule } from './rules';
 
 export const flowKeys = {
   all: ['approval-flows'] as const,
   list: ['approval-flows', 'list'] as const,
   detail: (key: string) => ['approval-flows', 'detail', key] as const,
   versions: (key: string) => ['approval-flows', 'detail', key, 'versions'] as const,
+  rules: ['approval-flows', 'rules'] as const,
+  // The request form's key: one cache for both screens.
+  requestTypes: ['request-types'] as const,
   // Shared with Admin › Organisation's keys, so an org change refreshes the position names here too.
   positions: ['org', 'positions', 'all'] as const,
   departments: ['org', 'departments'] as const,
@@ -52,7 +56,10 @@ export function useOrgNames() {
  * (it offers Reload instead), so it refreshes only on success; refreshing on the 412 would remount the form on the
  * newer version and lose their edits. The (de)activate dialog has nothing to keep, so it refreshes either way.
  */
-function useFlowCommand<TVariables>(send: (variables: TVariables) => Promise<Flow>, keepOnError = false) {
+function useFlowCommand<TVariables, TResult = Flow>(
+  send: (variables: TVariables) => Promise<TResult>,
+  keepOnError = false,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: send,
@@ -94,6 +101,53 @@ export function useSetFlowActive() {
       active
         ? api.POST('/api/approval-flows/{key}/reactivate', options)
         : api.POST('/api/approval-flows/{key}/deactivate', options),
+    );
+  });
+}
+
+/** Every rule, active first in evaluation order (the order the server tries them), then the deactivated ones (P6-5b). */
+export function useRules() {
+  const api = useApi();
+  return useQuery({
+    queryKey: flowKeys.rules,
+    queryFn: () => unwrap(api.GET('/api/approval-flow-rules', { params: { query: { includeInactive: true } } })),
+  });
+}
+
+export function useRequestTypes() {
+  const api = useApi();
+  return useQuery({ queryKey: flowKeys.requestTypes, queryFn: () => unwrap(api.GET('/api/request-types')) });
+}
+
+// Rule dialogs close on a lost race and show the rules as they are now, so they refresh on error too.
+export function useCreateRule() {
+  const api = useApi();
+  return useFlowCommand<Schemas['ApprovalFlowRuleInputDto'], Rule>((body) =>
+    unwrap(api.POST('/api/approval-flow-rules', { body })),
+  );
+}
+
+export function useUpdateRule() {
+  const api = useApi();
+  return useFlowCommand<{ rule: Rule; body: Schemas['ApprovalFlowRuleInputDto'] }, Rule>(({ rule, body }) =>
+    unwrap(
+      api.PUT('/api/approval-flow-rules/{id}', {
+        params: { path: { id: rule.id } },
+        headers: ifMatch(rule.eTag),
+        body,
+      }),
+    ),
+  );
+}
+
+export function useSetRuleActive() {
+  const api = useApi();
+  return useFlowCommand<{ rule: Rule; active: boolean }, Rule>(({ rule, active }) => {
+    const options = { params: { path: { id: rule.id } }, headers: ifMatch(rule.eTag) };
+    return unwrap(
+      active
+        ? api.POST('/api/approval-flow-rules/{id}/reactivate', options)
+        : api.POST('/api/approval-flow-rules/{id}/deactivate', options),
     );
   });
 }

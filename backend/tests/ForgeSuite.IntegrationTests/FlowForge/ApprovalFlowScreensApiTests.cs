@@ -107,7 +107,75 @@ public sealed class ApprovalFlowScreensApiTests(ForgeSuiteApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await _first.PostAsync($"/api/approval-flow-rules/{rule.Id}/deactivate", null)).StatusCode); // frees the order
     }
 
+    [Fact]
+    public async Task ARule_IsReactivatedOnlyIfItsOrderIsFree_AndItsFlowAndDepartmentAreActive() // P6-5b
+    {
+        var key = NewKey();
+        await CreateFlowAsync(_first, key);
+        var order = NextOrder();
+        var rule = await CreateRuleAsync(new { name = "Comes back", evaluationOrder = order, flowKey = key });
+        var deactivated = await DeactivateRuleAsync(rule.Id);
+
+        // Its order was taken while it was off.
+        var taker = await CreateRuleAsync(new { name = "Took the order", evaluationOrder = order, flowKey = key });
+        await AssertProblemAsync(await PostAsync(_first, $"/api/approval-flow-rules/{rule.Id}/reactivate", null), HttpStatusCode.Conflict,
+            "flow_rule.order_taken");
+        await DeactivateRuleAsync(taker.Id);
+
+        await AssertProblemAsync(await PostAsync(_first, $"/api/approval-flow-rules/{rule.Id}/reactivate", rule.ETag), HttpStatusCode.PreconditionFailed,
+            "concurrency.stale"); // the version from before the deactivation
+        var back = await PostAsync(_second, $"/api/approval-flow-rules/{rule.Id}/reactivate", deactivated.ETag);
+        Assert.Equal(HttpStatusCode.OK, back.StatusCode);
+        var active = (await back.Content.ReadFromJsonAsync<ApprovalFlowRuleDto>(Json))!;
+        Assert.Equal((true, FirstAdmin, SecondAdmin), (active.IsActive, active.CreatedByName, active.UpdatedByName));
+        Assert.Equal(active.ETag, back.Headers.ETag?.Tag);
+        await DeactivateRuleAsync(rule.Id); // frees the order
+    }
+
+    [Fact]
+    public async Task ARule_PointingAtAnInactiveFlowOrDepartment_StaysOff()
+    {
+        var key = NewKey();
+        await CreateFlowAsync(_first, key);
+        var department = await _first.PostAsJsonAsync("/api/org/departments", new { code = $"RL-{Guid.NewGuid():N}"[..12].ToUpperInvariant(), name = "Rule unit" });
+        Assert.Equal(HttpStatusCode.Created, department.StatusCode);
+        var departmentId = (await department.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+
+        var byFlow = await CreateRuleAsync(new { name = "Flow goes away", evaluationOrder = NextOrder(), flowKey = key });
+        var byDepartment = await CreateRuleAsync(new { name = "Unit goes away", evaluationOrder = NextOrder(), flowKey = "default", departmentId });
+        await DeactivateRuleAsync(byFlow.Id);
+        await DeactivateRuleAsync(byDepartment.Id);
+        Assert.Equal(HttpStatusCode.OK, (await _first.PostAsync($"/api/approval-flows/{key}/deactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _first.PostAsync($"/api/org/departments/{departmentId}/deactivate", null)).StatusCode);
+
+        await AssertProblemAsync(await PostAsync(_first, $"/api/approval-flow-rules/{byFlow.Id}/reactivate", null), HttpStatusCode.Conflict,
+            "flow_rule.flow_inactive");
+        await AssertProblemAsync(await PostAsync(_first, $"/api/approval-flow-rules/{byDepartment.Id}/reactivate", null), HttpStatusCode.Conflict,
+            "flow_rule.department_inactive");
+
+        Assert.Equal(HttpStatusCode.OK, (await _first.PostAsync($"/api/approval-flows/{key}/reactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(_first, $"/api/approval-flow-rules/{byFlow.Id}/reactivate", null)).StatusCode);
+        await DeactivateRuleAsync(byFlow.Id);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await factory.CreateClientAs("rules-requester", Roles.Requester).PostAsync($"/api/approval-flow-rules/{byFlow.Id}/reactivate", null)).StatusCode);
+    }
+
     // ---------- helpers ----------
+
+    private async Task<ApprovalFlowRuleDto> CreateRuleAsync(object body)
+    {
+        var response = await _first.PostAsJsonAsync("/api/approval-flow-rules", body);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        return (await response.Content.ReadFromJsonAsync<ApprovalFlowRuleDto>(Json))!;
+    }
+
+    private async Task<ApprovalFlowRuleDto> DeactivateRuleAsync(int id)
+    {
+        var response = await _first.PostAsync($"/api/approval-flow-rules/{id}/deactivate", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<ApprovalFlowRuleDto>(Json))!;
+    }
 
     private static object Step(string name, int levelsUp) => new { name, kind = "ReportingLine", levelsUp };
 

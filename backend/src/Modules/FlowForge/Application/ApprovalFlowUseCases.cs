@@ -115,6 +115,29 @@ public sealed class DeactivateApprovalFlowRule(IApprovalFlowStore store)
     }
 }
 
+/// <summary>
+/// Deactivated → active again (P6-5b). Only if it could be created as it is today: its flow is active, its department
+/// (if any) exists and is active, and no other active rule has its evaluation order (409 otherwise).
+/// </summary>
+public sealed class ReactivateApprovalFlowRule(IApprovalFlowStore store, IOrganizationDirectory directory)
+{
+    public async Task<ApprovalFlowRule> HandleAsync(int id, IfMatch? ifMatch, CancellationToken cancellationToken)
+    {
+        var rule = await store.RequireRuleAsync(id, cancellationToken);
+        store.EnsureVersion(rule, ifMatch);
+
+        if (await store.FindCurrentFlowAsync(rule.FlowKey, cancellationToken) is not { IsActive: true })
+            throw new DomainRuleViolationException("flow_rule.flow_inactive", $"Flow '{rule.FlowKey}' is deactivated. Reactivate it first, or point the rule elsewhere.");
+        if (rule.DepartmentId is { } departmentId && await directory.GetDepartmentAsync(departmentId, cancellationToken) is not { IsActive: true })
+            throw new DomainRuleViolationException("flow_rule.department_inactive", $"Department {departmentId} is inactive.");
+        await ApprovalFlowRuleChecks.EnsureOrderFreeAsync(store, rule.EvaluationOrder, rule.Id, cancellationToken);
+
+        rule.Reactivate();
+        await store.SaveChangesAsync(cancellationToken);
+        return rule;
+    }
+}
+
 internal static class ApprovalFlowRuleChecks
 {
     /// <summary>Checks everything the rule refers to (flow, department, request type) and builds its conditions.</summary>

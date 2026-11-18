@@ -66,6 +66,9 @@ public sealed class ApprovalFlowRule : IAuditable
 
     public void Deactivate() => IsActive = false;
 
+    /// <summary>Back in use (P6-5b). The use case checks what it points at (flow, department) and that its order is free.</summary>
+    public void Reactivate() => IsActive = true;
+
     public bool Matches(RoutingFacts facts) =>
         (DepartmentId is not { } department || facts.DepartmentAncestry.Contains(department))
         && (RequestTypeId is not { } type || type == facts.RequestTypeId)
