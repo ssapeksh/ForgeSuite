@@ -11,6 +11,7 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "report": "playwright show-report",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
