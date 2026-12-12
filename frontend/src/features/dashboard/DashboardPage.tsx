@@ -5,6 +5,7 @@ import { catalogEditors, hasAnyRole, hasRole, incidentSupport, Roles } from '../
 import { useMe } from '../../auth/useMe';
 import { useAwaitingMyApproval, useMyRequests } from './queries';
 import { RequestPanel } from './RequestPanel';
+import { ApprovalsIcon, RequestsIcon } from '../../layout/icons';
 import { LowStockTile, MyIncidentsTile, RegistrationsTile, SupportIncidentsTile, UsageTile } from './Tiles';
 
 /** The roles ForgeSuite gives meaning to (ADR-001); a token also carries Keycloak's own. */
@@ -40,6 +41,7 @@ export function DashboardPage() {
         <RequestPanel
           id="awaiting"
           title="Awaiting my approval"
+          icon={<ApprovalsIcon />}
           empty="Nothing is waiting for you."
           query={awaitingMe}
           seeAll={`${paths.requests}?view=awaiting`}
@@ -47,6 +49,7 @@ export function DashboardPage() {
         <RequestPanel
           id="mine"
           title="My requests"
+          icon={<RequestsIcon />}
           empty="You haven't raised any requests yet."
           query={mine}
           seeAll={`${paths.requests}?view=mine`}

@@ -1,4 +1,3 @@
-import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import { Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
 import { DataGrid, GridActionsCellItem, type GridColDef } from '@mui/x-data-grid';
 import { useMemo, useState, type SyntheticEvent } from 'react';
@@ -14,6 +13,7 @@ import { inventoryMessage } from './errors';
 import { useProducts, useWarehouses, type Product, type Warehouse } from './queries';
 import { OutcomeSnackbar, PagedGrid, type Outcome } from './shared';
 import { formatQuantity, useUrlState } from './urlState';
+import { StockIcon } from '../../layout/icons';
 
 const statusColumn = <T extends { isActive: boolean }>(): GridColDef<T> => ({
   field: 'isActive',
@@ -83,7 +83,7 @@ export function ProductsPage() {
         getActions: ({ row }) => [
           <GridActionsCellItem
             key="stock"
-            icon={<Inventory2Outlined />}
+            icon={<StockIcon />}
             label={`Stock of ${row.sku}`}
             onClick={() => void navigate(`${paths.stock}?productId=${row.id}`)}
           />,
@@ -202,7 +202,7 @@ export function WarehousesPage() {
         getActions: ({ row }) => [
           <GridActionsCellItem
             key="stock"
-            icon={<Inventory2Outlined />}
+            icon={<StockIcon />}
             label={`Stock in ${row.code}`}
             onClick={() => void navigate(`${paths.stock}?warehouseId=${row.id}`)}
           />,

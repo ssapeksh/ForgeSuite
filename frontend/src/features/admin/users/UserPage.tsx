@@ -1,5 +1,4 @@
 import { usePageTitle } from '../../../layout/pageTitle';
-import Add from '@mui/icons-material/Add';
 import {
   Alert,
   Button,
@@ -25,6 +24,7 @@ import { AssignDialog, DeactivateDialog, EndAssignmentDialog, ReactivateDialog, 
 import { actorName, lostARace, splitAssignments, staleMessage } from './logic';
 import { useMakePrimary, useUser, useUserAssignments, type Assignment } from './queries';
 import { StatusChip } from './StatusChip';
+import { AddIcon } from '../../../layout/icons';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -148,7 +148,7 @@ export function UserPage() {
             </Typography>
             {decided && (
               <Button
-                startIcon={<Add />}
+                startIcon={<AddIcon />}
                 onClick={() => {
                   setOpen({ kind: 'assign' });
                 }}

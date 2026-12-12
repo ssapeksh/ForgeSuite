@@ -1,6 +1,3 @@
-import Autorenew from '@mui/icons-material/Autorenew';
-import Block from '@mui/icons-material/Block';
-import VpnKey from '@mui/icons-material/VpnKey';
 import {
   Alert,
   Box,
@@ -46,6 +43,7 @@ import {
   type AuditRecord,
   type UsageRange,
 } from './queries';
+import { KeyIcon, RevokeIcon, RotateKeyIcon } from '../../../layout/icons';
 
 // ---------- Overview: details, scopes, plan ----------
 
@@ -219,7 +217,7 @@ export function KeysTab({ client, onOutcome }: { client: ApiClient; onOutcome: (
           <span>
             <Button
               variant="contained"
-              startIcon={<VpnKey />}
+              startIcon={<KeyIcon />}
               disabled={!client.isActive}
               onClick={() => {
                 setAction({ kind: 'issue' });
@@ -277,7 +275,7 @@ export function KeysTab({ client, onOutcome }: { client: ApiClient; onOutcome: (
                             setAction({ kind: 'rotate', key });
                           }}
                         >
-                          <Autorenew />
+                          <RotateKeyIcon />
                         </IconButton>
                       </Tooltip>
                     )}
@@ -290,7 +288,7 @@ export function KeysTab({ client, onOutcome }: { client: ApiClient; onOutcome: (
                             setAction({ kind: 'revoke', key });
                           }}
                         >
-                          <Block />
+                          <RevokeIcon />
                         </IconButton>
                       </Tooltip>
                     )}

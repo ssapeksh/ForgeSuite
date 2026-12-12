@@ -4,20 +4,21 @@ The React + TypeScript client for the ForgeSuite API. Slice U4 delivered the she
 
 ## Stack
 
-All MIT or Apache-2.0, versions pinned exactly in `package.json` (`.npmrc`: `save-exact`, `engine-strict`).
+All MIT, Apache-2.0 or ISC, versions pinned exactly in `package.json` (`.npmrc`: `save-exact`, `engine-strict`).
 
-| Need                 | Choice                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| Build and dev server | Vite                                                                                     |
-| UI                   | React 19, TypeScript (strict), MUI (Material UI core)                                    |
-| Routing              | React Router                                                                             |
-| Server state         | TanStack Query                                                                           |
-| Sign-in              | `oidc-client-ts` + `react-oidc-context` (Authorization Code + PKCE)                      |
-| API client           | `openapi-fetch`, types generated from the API's OpenAPI document by `openapi-typescript` |
-| Forms                | React Hook Form + Zod (schemas mirror the API's limits)                                  |
-| Tables               | MUI X Data Grid (community, MIT), loaded only on the admin page                          |
-| Tests                | Vitest, Testing Library, MSW (mock API)                                                  |
-| Quality              | ESLint (`typescript-eslint` strict, React Hooks), Prettier                               |
+| Need                 | Choice                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Build and dev server | Vite                                                                                                                      |
+| UI                   | React 19, TypeScript (strict), MUI (Material UI core)                                                                     |
+| Routing              | React Router                                                                                                              |
+| Server state         | TanStack Query                                                                                                            |
+| Sign-in              | `oidc-client-ts` + `react-oidc-context` (Authorization Code + PKCE)                                                       |
+| API client           | `openapi-fetch`, types generated from the API's OpenAPI document by `openapi-typescript`                                  |
+| Forms                | React Hook Form + Zod (schemas mirror the API's limits)                                                                   |
+| Tables               | MUI X Data Grid (community, MIT), loaded only on the admin page                                                           |
+| Icons                | Lucide (`lucide-react`, ISC) behind `src/layout/icons.tsx` ([ADR-022](../docs/adr/ADR-022-ui-iconography-and-theming.md)) |
+| Tests                | Vitest, Testing Library, MSW (mock API)                                                                                   |
+| Quality              | ESLint (`typescript-eslint` strict, React Hooks), Prettier                                                                |
 
 ## Run it
 
@@ -70,6 +71,8 @@ Run from `S:\Project\ForgeSuite\frontend`:
 | `npm run gen:api`                                                                   | Save the running API's `/openapi/v1.json` as `openapi.json` (the contract snapshot), then regenerate `src/api/schema.d.ts` from it |
 | `npm run gen:types`                                                                 | Regenerate `src/api/schema.d.ts` from `openapi.json` only (no API needed)                                                          |
 | `npm run check:api`                                                                 | Fail if `schema.d.ts` isn't what `openapi.json` generates                                                                          |
+
+**Run the tests from `S:\Project\ForgeSuite\frontend` with a capital drive letter.** From a shell whose folder reads `s:\…`, Node loads Vitest twice (once per spelling), and every jest-dom matcher fails with "Invalid Chai property" (ISSUE-117).
 
 **After changing an API contract** (a DTO, a route, an enum): run the API, then `npm run gen:api`, and commit `openapi.json` and the regenerated `schema.d.ts` together with the backend change. The compiler then shows every place the web app has to follow. Two checks keep the three in step (ISSUE-041): the backend test `OpenApiDocumentTests.ServedDocument_MatchesTheCommittedSnapshot` fails when the API no longer matches `openapi.json`, and CI's `check:api` fails when `schema.d.ts` no longer matches it.
 
@@ -163,6 +166,13 @@ Every change sends the client's version (`If-Match`); if another admin changed i
 - **Built in:** every page has its own title (`handle.title` on its route in `app/routes.tsx`; detail pages name themselves with `usePageTitle`); after a change of page, focus moves to the page (`main`), so screen readers announce it; tabs and filters don't move focus; _Skip to content_ is the first Tab stop. Menus open on their first item, dialogs take focus and give it back when they close, the department tree is an ARIA tree. Tests: `src/app/accessibility.test.tsx`.
 - **By hand, once per release** (what jsdom can't show): keyboard only through a request and Admin › Organisation with a visible focus ring everywhere; zoom 200 %; a 360 px wide window; Lighthouse › Accessibility for contrast. The list and the last review: [Phase 6 review](../docs/gates/Phase-6-Web-App.md) §4.
 
+## Icons (UI-1, [ADR-022](../docs/adr/ADR-022-ui-iconography-and-theming.md))
+
+- Import icons from `src/layout/icons.tsx`, never from `lucide-react` directly. Add a new glyph there under an app name that says what it means (`RotateKeyIcon`), not what it shows.
+- Icons take Material-style props: `fontSize="small"`, `color="success"` (palette names follow light and dark), `titleAccess`.
+- An icon is decorative (`aria-hidden`) unless it has `titleAccess`. An icon-only button needs an `aria-label`, plus a tooltip for sighted users.
+- MUI's own icons (alerts, grid, tree, select, chip) are set once in `app/theme.tsx`.
+
 ## Layout
 
 ```
@@ -170,7 +180,7 @@ src/
   app/        App (providers), routes, theme, TanStack Query client
   auth/       OIDC settings, useMe (GET /api/users/me), AccountGate, AccountStatusRoute, RequireRole, sign-out
   api/        schema.d.ts (generated), typed client (bearer token, ETag / If-Match), ProblemDetails → messages
-  layout/     AppShell (top bar, user menu, skip link), loading and error panels
+  layout/     AppShell (top bar, user menu, skip link), loading and error panels, icons (the only lucide-react import)
   features/   home/, dashboard/, account/ (awaiting approval, account closed), admin/registrations/, inventory/ (stock,
               catalog and history pages, URL paging), Forbidden and NotFound pages
   test/       MSW server and fixtures, renderApp (real routes with a fake sign-in); setup fails a test on an

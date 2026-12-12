@@ -1,4 +1,3 @@
-import Add from '@mui/icons-material/Add';
 import { Alert, Box, Button, Chip, Snackbar, Stack, Typography } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { useMemo, useState } from 'react';
@@ -8,6 +7,7 @@ import { ErrorPanel } from '../../../layout/ErrorPanel';
 import { ClientDialog } from './ClientDialogs';
 import type { Outcome } from './format';
 import { useClients, type ApiClient } from './queries';
+import { AddIcon } from '../../../layout/icons';
 
 /**
  * Admin › API clients (P4-4): every external application allowed to call /external/v1, with its owner, plan and
@@ -61,7 +61,7 @@ export function ApiClientsPage() {
         </Typography>
         <Button
           variant="contained"
-          startIcon={<Add />}
+          startIcon={<AddIcon />}
           onClick={() => {
             setRegistering(true);
           }}

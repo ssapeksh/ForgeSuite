@@ -1,4 +1,3 @@
-import AccountCircle from '@mui/icons-material/AccountCircle';
 import {
   Alert,
   AppBar,
@@ -9,6 +8,7 @@ import {
   Divider,
   IconButton,
   Link,
+  ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
@@ -25,6 +25,16 @@ import { useRegistrations } from '../features/admin/registrations/queries';
 import { accountConsoleUrl } from '../auth/oidc';
 import { useSignOut } from '../auth/useSignOut';
 import { documentTitle, PageTitleContext, type RouteHandle } from './pageTitle';
+import {
+  AccountIcon,
+  AdminIcon,
+  ChevronDownIcon,
+  IncidentsIcon,
+  InventoryIcon,
+  RequestsIcon,
+  SettingsIcon,
+  SignOutIcon,
+} from './icons';
 
 /**
  * The frame around every page: skip link, top bar (sign in / register, or the user menu), and the page itself. It also
@@ -119,6 +129,7 @@ function RequestsMenu() {
     <NavMenu
       id="requests-menu"
       label="Requests"
+      icon={<RequestsIcon />}
       items={[
         { to: paths.requests, label: 'All requests' },
         { to: `${paths.requests}?view=awaiting`, label: 'Waiting for me' },
@@ -147,7 +158,7 @@ function InventoryMenu() {
         ]
       : []),
   ];
-  return <NavMenu id="inventory-menu" label="Inventory" items={items} />;
+  return <NavMenu id="inventory-menu" label="Inventory" icon={<InventoryIcon />} items={items} />;
 }
 
 /**
@@ -168,18 +179,23 @@ function IncidentsMenu() {
         ]
       : []),
   ];
-  return <NavMenu id="incidents-menu" label="Incidents" items={items} />;
+  return <NavMenu id="incidents-menu" label="Incidents" icon={<IncidentsIcon />} items={items} />;
 }
 
-/** A top-bar button that opens a menu of links. <paramref name="ariaLabel"/> names it when the label isn't plain text. */
+/**
+ * A top-bar button that opens a menu of links. <paramref name="ariaLabel"/> names it when the label isn't plain text. The
+ * icon is decorative (the label names the button) and only shown where the bar has room.
+ */
 function NavMenu({
   id,
   label,
+  icon,
   ariaLabel,
   items,
 }: {
   id: string;
   label: ReactNode;
+  icon: ReactNode;
   ariaLabel?: string;
   items: { to: string; label: string }[];
 }) {
@@ -199,7 +215,9 @@ function NavMenu({
         onClick={(event) => {
           setAnchor(event.currentTarget);
         }}
-        sx={{ mr: 1 }}
+        startIcon={icon}
+        endIcon={<ChevronDownIcon fontSize="small" />}
+        sx={{ mr: 1, '& .MuiButton-startIcon': { display: { xs: 'none', md: 'inherit' } } }}
       >
         {label}
       </Button>
@@ -240,6 +258,7 @@ function AdminNav() {
   return (
     <NavMenu
       id="admin-menu"
+      icon={<AdminIcon />}
       label={
         <Badge
           badgeContent={waiting}
@@ -298,7 +317,7 @@ function UserMenu() {
           setAnchor(event.currentTarget);
         }}
       >
-        <AccountCircle />
+        <AccountIcon />
       </IconButton>
       <Menu
         id="user-menu"
@@ -313,9 +332,17 @@ function UserMenu() {
         </MenuItem>
         <Divider />
         <MenuItem component="a" href={accountConsoleUrl} target="_blank" rel="noopener noreferrer">
+          <ListItemIcon>
+            <SettingsIcon fontSize="small" />
+          </ListItemIcon>
           Account settings
         </MenuItem>
-        <MenuItem onClick={signOut}>Sign out</MenuItem>
+        <MenuItem onClick={signOut}>
+          <ListItemIcon>
+            <SignOutIcon fontSize="small" />
+          </ListItemIcon>
+          Sign out
+        </MenuItem>
       </Menu>
     </>
   );

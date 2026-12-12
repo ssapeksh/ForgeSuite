@@ -1,5 +1,3 @@
-import Add from '@mui/icons-material/Add';
-import WarningAmber from '@mui/icons-material/WarningAmber';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Alert,
@@ -49,6 +47,7 @@ import {
   type Rule,
   type RuleForm,
 } from './rules';
+import { AddIcon, WarningIcon } from '../../../layout/icons';
 
 const staleMessage = 'Another administrator changed the rules at the same time. The list shows them as they are now.';
 const who = (name: string | null) => name ?? 'System';
@@ -99,7 +98,7 @@ export function RulesTab({ onOutcome }: { onOutcome: (o: Outcome) => void }) {
         </Typography>
         <Button
           variant="contained"
-          startIcon={<Add />}
+          startIcon={<AddIcon />}
           onClick={() => {
             setOpen({ kind: 'new' });
           }}
@@ -140,7 +139,7 @@ export function RulesTab({ onOutcome }: { onOutcome: (o: Outcome) => void }) {
                           color="warning.main"
                           sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
                         >
-                          <WarningAmber fontSize="small" aria-hidden />
+                          <WarningIcon fontSize="small" aria-hidden />
                           Never used: “{winner.name}” (order {winner.evaluationOrder}) matches every request this one
                           would, and comes first.
                         </Typography>

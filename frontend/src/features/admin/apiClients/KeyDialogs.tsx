@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import ContentCopy from '@mui/icons-material/ContentCopy';
 import {
   Alert,
   Button,
@@ -26,6 +25,7 @@ import {
   type RevokeKeyForm,
   type RotateKeyForm,
 } from './schemas';
+import { CopyIcon } from '../../../layout/icons';
 
 /** What a key dialog reports to the page when it closes. */
 export interface KeyOutcome {
@@ -75,7 +75,7 @@ function ShownOnce({ issued, onClose }: { issued: IssuedKey; onClose: () => void
             }}
           />
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-            <Button variant="outlined" startIcon={<ContentCopy />} onClick={() => void copy()}>
+            <Button variant="outlined" startIcon={<CopyIcon />} onClick={() => void copy()}>
               Copy
             </Button>
             {copied === 'yes' && <span role="status">Copied to the clipboard.</span>}

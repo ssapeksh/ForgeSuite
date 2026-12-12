@@ -2,12 +2,21 @@ import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material
 import { useAuth } from 'react-oidc-context';
 import { Navigate } from 'react-router';
 import { paths } from '../../auth/accountRouting';
+import { FlowsIcon, IncidentsIcon, InventoryIcon, KeyIcon } from '../../layout/icons';
 
 const modules = [
-  { name: 'FlowForge', text: 'Raise requests and route them up your reporting line for approval.' },
-  { name: 'StockPilot', text: 'Products and stock in every warehouse: receipts, issues, transfers and reservations.' },
-  { name: 'IncidentHub', text: 'Report incidents and track them to closure, with SLA deadlines and escalation.' },
-  { name: 'DevGate', text: 'API keys, scopes and usage limits for partners who use the external API.' },
+  { name: 'FlowForge', Icon: FlowsIcon, text: 'Raise requests and route them up your reporting line for approval.' },
+  {
+    name: 'StockPilot',
+    Icon: InventoryIcon,
+    text: 'Products and stock in every warehouse: receipts, issues, transfers and reservations.',
+  },
+  {
+    name: 'IncidentHub',
+    Icon: IncidentsIcon,
+    text: 'Report incidents and track them to closure, with SLA deadlines and escalation.',
+  },
+  { name: 'DevGate', Icon: KeyIcon, text: 'API keys, scopes and usage limits for partners who use the external API.' },
 ];
 
 /** The public front page. Signed-in people go straight on to their Dashboard (the gate sorts out unapproved ones). */
@@ -50,6 +59,19 @@ export function HomePage() {
         {modules.map((module) => (
           <Card key={module.name} variant="outlined">
             <CardContent>
+              {/* Decorative: the heading below names the module. */}
+              <Box
+                sx={{
+                  display: 'inline-flex',
+                  p: 1,
+                  mb: 1.5,
+                  borderRadius: 2,
+                  color: 'primary.main',
+                  bgcolor: 'action.hover',
+                }}
+              >
+                <module.Icon />
+              </Box>
               <Typography variant="h6" component="h2">
                 {module.name}
               </Typography>

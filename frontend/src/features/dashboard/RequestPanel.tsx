@@ -1,5 +1,6 @@
 import { Chip, Link, List, ListItem, ListItemText } from '@mui/material';
 import type { UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
 import type { Schemas } from '../../api/client';
 import { requestPath } from '../../auth/accountRouting';
@@ -28,12 +29,14 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 export function RequestPanel({
   id,
   title,
+  icon,
   empty,
   query,
   seeAll,
 }: {
   id: string;
   title: string;
+  icon?: ReactNode;
   empty: string;
   query: UseQueryResult<Page>;
   seeAll: string;
@@ -42,6 +45,7 @@ export function RequestPanel({
     <Tile
       id={id}
       title={title}
+      icon={icon}
       count={query.data?.totalCount}
       query={query}
       isEmpty={query.data?.items.length === 0}

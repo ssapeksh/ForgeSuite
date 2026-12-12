@@ -1,4 +1,3 @@
-import Add from '@mui/icons-material/Add';
 import {
   Button,
   Card,
@@ -21,6 +20,7 @@ import { ErrorPanel } from '../../../layout/ErrorPanel';
 import { ActiveDialog, DepartmentDialog, PositionDialog, type Outcome } from './Dialogs';
 import { holdersByPosition, pathTo, type FlatDepartment } from './logic';
 import { useAllPositions, useDepartment, useHolders, type Department, type Position } from './queries';
+import { AddIcon } from '../../../layout/icons';
 
 type Open =
   | { kind: 'edit-department' }
@@ -109,7 +109,7 @@ export function DepartmentPanel({
             </Button>
             {d.isActive && (
               <Button
-                startIcon={<Add />}
+                startIcon={<AddIcon />}
                 onClick={() => {
                   setOpen({ kind: 'new-sub-department' });
                 }}
@@ -137,7 +137,7 @@ export function DepartmentPanel({
             </Typography>
             {d.isActive && (
               <Button
-                startIcon={<Add />}
+                startIcon={<AddIcon />}
                 onClick={() => {
                   setOpen({ kind: 'new-position' });
                 }}
