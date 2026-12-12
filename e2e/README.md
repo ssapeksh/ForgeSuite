@@ -51,7 +51,7 @@ npm run screenshots
 | `organisation-and-users` | A sub-department, a position, an assignment; a deactivated account is locked out and comes back |
 | `approval-flows` | A two-step flow and a rule; a matching purchase needs the manager and then the Head of Finance |
 | `api-clients` | Register, scope, a key shown once, the key on the external API, usage, revoke → 401, audit |
-| `accessibility` | axe (WCAG 2.x A/AA, colour contrast included) on the main pages, signed in |
+| `accessibility` | axe (WCAG 2.x A/AA, colour contrast included) on the main pages, signed in, in both the light and the dark scheme (18 tests) |
 
 ## Writing tests here
 

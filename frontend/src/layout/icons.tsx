@@ -22,6 +22,8 @@ import {
   LayoutDashboard,
   ListFilter,
   LogOut,
+  Monitor,
+  Moon,
   Package,
   Plus,
   RefreshCw,
@@ -29,6 +31,7 @@ import {
   Settings,
   ShieldCheck,
   Siren,
+  Sun,
   Trash2,
   TriangleAlert,
   UserPlus,
@@ -136,3 +139,8 @@ export const AdminIcon = appIcon(ShieldCheck, 'AdminIcon');
 export const AccountIcon = appIcon(CircleUserRound, 'AccountIcon');
 export const SettingsIcon = appIcon(Settings, 'SettingsIcon');
 export const SignOutIcon = appIcon(LogOut, 'SignOutIcon');
+
+// Colour scheme
+export const LightModeIcon = appIcon(Sun, 'LightModeIcon');
+export const DarkModeIcon = appIcon(Moon, 'DarkModeIcon');
+export const SystemModeIcon = appIcon(Monitor, 'SystemModeIcon');
