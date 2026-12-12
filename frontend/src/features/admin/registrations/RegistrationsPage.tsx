@@ -1,5 +1,3 @@
-import CheckCircleOutlineOutlined from '@mui/icons-material/CheckCircleOutlineOutlined';
-import HighlightOff from '@mui/icons-material/HighlightOff';
 import { Alert, Box, Snackbar, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { DataGrid, GridActionsCellItem, type GridColDef } from '@mui/x-data-grid';
 import { useMemo, useState } from 'react';
@@ -9,6 +7,7 @@ import { ApproveDialog } from './ApproveDialog';
 import type { Outcome } from './outcome';
 import { useRegistrations, type RegistrationStatus, type User } from './queries';
 import { RejectDialog } from './RejectDialog';
+import { ApproveIcon, RejectIcon } from '../../../layout/icons';
 
 const tabs: Record<RegistrationStatus, { label: string; empty: string }> = {
   Pending: { label: 'Pending', empty: 'No registrations are waiting.' },
@@ -68,7 +67,7 @@ export function RegistrationsPage() {
         getActions: ({ row }) => [
           <GridActionsCellItem
             key="approve"
-            icon={<CheckCircleOutlineOutlined color="success" />}
+            icon={<ApproveIcon color="success" />}
             label={`Approve ${row.displayName}`}
             onClick={() => {
               setApproving(row);
@@ -78,7 +77,7 @@ export function RegistrationsPage() {
             ? [
                 <GridActionsCellItem
                   key="reject"
-                  icon={<HighlightOff color="error" />}
+                  icon={<RejectIcon color="error" />}
                   label={`Reject ${row.displayName}`}
                   onClick={() => {
                     setRejecting(row);

@@ -1,5 +1,4 @@
 import { usePageTitle } from '../../../layout/pageTitle';
-import Add from '@mui/icons-material/Add';
 import {
   Alert,
   Button,
@@ -37,6 +36,7 @@ import { describeStep, type Flow } from './flowForm';
 import { usePositionName } from './names';
 import { useFlow, useFlows, useFlowVersions, useSetFlowActive } from './queries';
 import { RulesTab } from './RulesTab';
+import { AddIcon } from '../../../layout/icons';
 
 export interface Outcome {
   severity: 'success' | 'warning';
@@ -72,7 +72,7 @@ export function FlowsPage() {
           Approval flows
         </Typography>
         {tab === 'flows' && (
-          <Button component={RouterLink} to={newFlowPath} variant="contained" startIcon={<Add />}>
+          <Button component={RouterLink} to={newFlowPath} variant="contained" startIcon={<AddIcon />}>
             New flow
           </Button>
         )}

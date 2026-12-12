@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import {
   Alert,
   Button,
@@ -38,6 +37,7 @@ import {
   type RequestPriority,
 } from './queries';
 import { emptyLine, linePath, maxLines, placeErrors, requestSchema, toBody, type RequestForm } from './requestForm';
+import { DeleteIcon } from '../../layout/icons';
 
 /** A new request (P6-2): starts as a draft; "Save and submit" sends it for approval straight away. */
 export function NewRequestPage() {
@@ -352,7 +352,7 @@ function RequestFormView({
                       lines.remove(index);
                     }}
                   >
-                    <DeleteOutlineIcon />
+                    <DeleteIcon />
                   </IconButton>
                 </Stack>
               ))}

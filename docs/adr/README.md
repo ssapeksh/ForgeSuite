@@ -23,5 +23,6 @@
 | [019](ADR-019-containers-migrations-demo-environment.md) | Containers, migrations and the Demo environment: multi-stage chiseled API image, EF Core migration bundles in a one-shot migrator, least-privilege app login, `Demo` = production settings + demo seeders, JSON logs | Accepted (Phase 7, P7-1) |
 | [020](ADR-020-gateway-one-origin-security-headers.md) | The gateway: YARP as the one HTTPS origin for the web app, the API and Keycloak (`/auth`); CSP and security headers; HSTS (not for localhost); per-IP limits on `/external`; forwarded headers trusted from the stack network only; the web app on nginx | Accepted (Phase 7, P7-2) |
 | [021](ADR-021-end-to-end-tests.md) | End-to-end tests: Playwright against the Docker stack through the gateway, one browser context per person, re-runnable with per-run ids, axe in a real browser, a CI job that builds and runs the stack | Accepted (Phase 7, P7-3) |
+| [022](ADR-022-ui-iconography-and-theming.md) | UI iconography and theming: Lucide icons behind one module with Material-compatible props, MUI's own icons swapped in the theme | Accepted (UI-1); theming added in UI-2 |
 
 Template: Context → Decision → Consequences → Alternatives considered.

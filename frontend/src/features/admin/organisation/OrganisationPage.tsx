@@ -1,4 +1,3 @@
-import Add from '@mui/icons-material/Add';
 import { Alert, Box, Button, Card, CardContent, Chip, Snackbar, Stack, Typography } from '@mui/material';
 import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
 import { TreeItem } from '@mui/x-tree-view/TreeItem';
@@ -10,6 +9,7 @@ import { DepartmentPanel } from './DepartmentPanel';
 import { DepartmentDialog, type Outcome } from './Dialogs';
 import { flatten } from './logic';
 import { useDepartmentTree, type DepartmentNode } from './queries';
+import { AddIcon } from '../../../layout/icons';
 
 function Branch({ node }: { node: DepartmentNode }) {
   return (
@@ -69,7 +69,7 @@ export function OrganisationPage() {
               </Typography>
               <Button
                 size="small"
-                startIcon={<Add />}
+                startIcon={<AddIcon />}
                 onClick={() => {
                   setCreating(true);
                 }}

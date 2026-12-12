@@ -1,7 +1,3 @@
-import Add from '@mui/icons-material/Add';
-import ArrowDownward from '@mui/icons-material/ArrowDownward';
-import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Alert,
@@ -39,6 +35,7 @@ import {
 import type { Outcome } from './FlowPages';
 import { usePositionChoices, type PositionChoice } from './names';
 import { useCreateFlow, useFlow, useUpdateFlow } from './queries';
+import { AddIcon, DeleteIcon, MoveDownIcon, MoveUpIcon } from '../../../layout/icons';
 
 /** New flow (P6-5a): key, name, steps. */
 export function NewFlowPage() {
@@ -201,7 +198,7 @@ function FlowEditor({ flow, onReload }: { flow?: Flow; onReload?: () => void }) 
                           steps.move(index, index - 1);
                         }}
                       >
-                        <ArrowUpward />
+                        <MoveUpIcon />
                       </IconButton>
                     </span>
                   </Tooltip>
@@ -214,7 +211,7 @@ function FlowEditor({ flow, onReload }: { flow?: Flow; onReload?: () => void }) 
                           steps.move(index, index + 1);
                         }}
                       >
-                        <ArrowDownward />
+                        <MoveDownIcon />
                       </IconButton>
                     </span>
                   </Tooltip>
@@ -227,7 +224,7 @@ function FlowEditor({ flow, onReload }: { flow?: Flow; onReload?: () => void }) 
                           steps.remove(index);
                         }}
                       >
-                        <DeleteOutlined />
+                        <DeleteIcon />
                       </IconButton>
                     </span>
                   </Tooltip>
@@ -236,7 +233,7 @@ function FlowEditor({ flow, onReload }: { flow?: Flow; onReload?: () => void }) 
             ))}
             <div>
               <Button
-                startIcon={<Add />}
+                startIcon={<AddIcon />}
                 disabled={steps.fields.length >= maxSteps}
                 onClick={() => {
                   steps.append(emptyStep());

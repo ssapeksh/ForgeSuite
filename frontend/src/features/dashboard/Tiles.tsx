@@ -13,6 +13,7 @@ import {
 } from './queries';
 import { missedDeadline, numberFormat, priorityShort } from './format';
 import { Tile, TileLink } from './Tile';
+import { IncidentsIcon, InventoryIcon, KeyIcon, RegistrationsIcon } from '../../layout/icons';
 
 type Incident = Schemas['IncidentDto'];
 
@@ -54,6 +55,7 @@ export function MyIncidentsTile() {
     <Tile
       id="my-incidents"
       title="My open incidents"
+      icon={<IncidentsIcon />}
       count={query.data?.totalCount}
       query={query}
       isEmpty={query.data?.items.length === 0}
@@ -79,6 +81,7 @@ export function SupportIncidentsTile() {
     <Tile
       id="open-incidents"
       title="Open incidents"
+      icon={<IncidentsIcon />}
       count={open.data}
       summary={
         overdueCount !== undefined && (
@@ -113,6 +116,7 @@ export function LowStockTile() {
     <Tile
       id="low-stock"
       title="Low stock"
+      icon={<InventoryIcon />}
       count={query.data?.totalCount}
       query={query}
       isEmpty={query.data?.items.length === 0}
@@ -142,6 +146,7 @@ export function UsageTile() {
     <Tile
       id="usage"
       title="API usage this month"
+      icon={<KeyIcon />}
       count={totals?.units}
       countLabel="units"
       summary={
@@ -199,6 +204,7 @@ export function RegistrationsTile() {
     <Tile
       id="registrations"
       title="Registrations waiting"
+      icon={<RegistrationsIcon />}
       count={query.data?.length}
       query={query}
       isEmpty={query.data?.length === 0}

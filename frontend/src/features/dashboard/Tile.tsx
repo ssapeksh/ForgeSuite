@@ -1,4 +1,4 @@
-import { Card, CardContent, Link, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, Card, CardContent, Link, Skeleton, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { ErrorPanel } from '../../layout/ErrorPanel';
@@ -19,6 +19,7 @@ interface TileQuery {
 export function Tile({
   id,
   title,
+  icon,
   count,
   countLabel = 'total',
   summary,
@@ -30,6 +31,8 @@ export function Tile({
 }: {
   id: string;
   title: string;
+  /** A decorative icon before the heading (the heading names the tile). */
+  icon?: ReactNode;
   /** The tile's number; a dash until it has loaded (or when it couldn't). */
   count: number | undefined;
   countLabel?: string;
@@ -47,9 +50,12 @@ export function Tile({
     <Card component="section" aria-labelledby={headingId} variant="outlined" sx={{ height: '100%' }}>
       <CardContent>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
-          <Typography id={headingId} variant="h6" component="h2">
-            {title}
-          </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            {icon && <Box sx={{ display: 'flex', color: 'primary.main' }}>{icon}</Box>}
+            <Typography id={headingId} variant="h6" component="h2">
+              {title}
+            </Typography>
+          </Stack>
           <Typography variant="h4" component="p" aria-label={`${title}: ${countLabel}`} data-testid={`${id}-count`}>
             {count === undefined ? '–' : numberFormat.format(count)}
           </Typography>
