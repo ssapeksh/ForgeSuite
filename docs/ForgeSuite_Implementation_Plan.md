@@ -350,6 +350,9 @@ gantt
 | Gateway adds little to a monolith | Phase 7 | Optional, documented purpose |
 | Frontend stack unspecified | UI phase (U4), pulled forward | Vite, React + TS, MUI core, TanStack Query, React Hook Form + Zod, OpenAPI types (all free/open source) |
 | No login, registration or password reset for humans | UI phase (U1) | ADR-011: Keycloak (dev), Mailpit, self-registration with approval |
+| Escalations are recorded but nobody is notified; no notifications at all | Phase 8 (P8-2…P8-5) | Notifications module, outbox, ADR-023 (planned); see §10 |
+| A request can't be cancelled, withdrawn or resubmitted | Phase 8 (P8-6) | Request lifecycle extension |
+| No metrics or tracing (scope §12) | Phase 8 (P8-7) | OpenTelemetry |
 
 ---
 
@@ -367,3 +370,101 @@ Gate reports: [Gate 2 · StockPilot](gates/Gate-2-StockPilot.md) (2026-11-03), [
 - [ ] Logs are structured and contain no secrets
 - [ ] OpenAPI docs and README updated
 - [ ] CI is green
+
+---
+
+## 10. Phase 8 — Improvements and notifications to the responsible people
+
+Planned 2026-11-19, after Phase 7 completed every planned phase; updated 2026-12-12 (notifications ADR renumbered to 023, since ADR-022 went to the UI enhancement; quick win A6; order after UI-3/UI-4). Built from a review of the whole project: the scope's "future" items, the gap register, the Phase 7 review's known gaps, and a scan of the code and CI.
+
+### 10.1 What the review found
+
+**Quick wins** (one slice, P8-1):
+
+| # | Change | Why |
+|---|---|---|
+| A1 | One Node version source: `.nvmrc` (24), `node-version-file` in CI, `engines` `>=24` | Today three places disagree: `engines` `>=22.22.0`, CI `24.x`, web Dockerfile `24.22.1` |
+| A2 | Dependabot (npm, NuGet, Actions, Docker), CodeQL, `concurrency` with cancel-in-progress | No automated dependency or code scanning |
+| A3 | `errorElement` on the root route, reusing `ErrorPanel` | A render error shows React Router's developer page |
+| A4 | A named loading overlay in `PagedGrid` | Every refetch shows an unnamed progressbar inside `role="grid"` (ISSUE-114) |
+| A5 | Optional reply delay in the `recording()` test helper, run once in CI | Finds "sent, not answered" races before CI does (ISSUE-114) |
+| A6 | Clear the `npm audit` advisories: `react-router` 8.4.0 → 8.5.4, and the eslint toolchain | One high (SSR and turbo-stream paths this SPA doesn't use) and one critical in dev-only tooling (ISSUE-118, found 2026-12-12); A2's Dependabot keeps it clear afterwards |
+
+**Features:** notifications (§10.2); cancel, withdraw and resubmit a request (`RequestStatus` has four states; scope §4 "future features"); re-routing a step whose position fell vacant, and delegation; disabling the Keycloak login on deactivation (ADR-012); enforced monthly quotas; a wider external API (it is read-only today: `whoami`, `usage`, `stock/balances`).
+
+**Observability:** OpenTelemetry traces and metrics (none today; correlation ids and health checks exist) and business metrics.
+
+**Before real data or an internet-facing deployment**, in order (Phase 7 review §4): a BFF with cookie sessions and shared Data Protection keys; a secret store, real certificates, encrypted SQL; production Keycloak; signed images with a vulnerability scan and SBOM; backups and expand/contract migrations; Redis for shared rate limits.
+
+**Later, for learning:** extract one module as a service (scope §3 Stage 2); temporal tables for history. **Code health:** split the largest files when next touched (`apiClients/Tabs.tsx`, `RequestFormPage.tsx`, `RulesTab.tsx`, `IncidentsController.cs`); coverage reports in CI as information.
+
+### 10.2 Notifications: only the people responsible
+
+Decisions (2026-11-19): **in-app and email**, with email switchable off per kind; **management** is the **reporting-line manager**; **warehouses get responsible positions**.
+
+The rule: a notification goes to the people responsible for **that record**, never to a role or to everyone. If A raised order D and B approves it, C hears nothing about it, in the app or by email.
+
+```mermaid
+flowchart LR
+    CHG[Change in a module<br/>e.g. request submitted] -->|same transaction| OUT[(Outbox row<br/>in the module's schema)]
+    OUT --> DSP[Dispatcher job<br/>PeriodicJobs]
+    DSP --> RES{Recipient resolver}
+    RES -->|users named| U[Creator, reporter,<br/>assignee, owner]
+    RES -->|positions named| H[Active holders<br/>GetActiveHoldersAsync]
+    RES -->|manager of a position| M[Nearest staffed position above<br/>GetReportingChainAsync]
+    U & H & M --> F[Minus the actor,<br/>each person once]
+    F --> INB[(In-app notification<br/>per recipient)]
+    F --> MAIL[Email queue<br/>unless muted] --> SMTP[SMTP · Mailpit]
+```
+
+**Recipient rules**, applied to every event:
+1. Users named by the record (creator, reporter, assignee, client owner).
+2. Positions named by the record, resolved to their active holders.
+3. The manager of a position: the nearest position above it that has holders, one level only, skipping vacant ones (as approval routing does).
+4. Never the person who acted.
+5. Each person once per event.
+
+A notification is readable only by its recipient; anyone else gets 404 (the ADR-013 pattern).
+
+| Module | Event | Recipients |
+|---|---|---|
+| FlowForge | Request reaches a step (submitted, or the previous step approved) | Holders of that step's position |
+| FlowForge | Request approved or rejected | Creator |
+| FlowForge | Request withdrawn or cancelled (P8-6) | Holders of the current step's position |
+| FlowForge | Waiting too long at a step (configurable, e.g. 48 h; once per step) | Manager of the step's position; recorded on the request so they can open it (ADR-013 amendment, as incident escalations in P3-2) |
+| IncidentHub | Assigned | New assignee, unless they assigned themselves |
+| IncidentHub | Comment, resolved, reopened | Reporter and assignee, minus the actor |
+| IncidentHub | SLA breached or escalated | Assignee and holders of the escalated-to position (P3-2 routing) |
+| StockPilot | Low stock: the balance crosses below the reorder level | Holders of that warehouse's responsible positions |
+| Core | Registration waiting | Admins (approving registrations is their job) |
+| Core | Registration approved; position assigned | That user |
+| DevGate | Quota passes 80 % or 100 %; a rotated key's grace period ends soon | The client's owner |
+
+**Building blocks:** a Notifications module in its own schema (ADR-003) with a contract in `Contracts/Notifications`; a transactional outbox in BuildingBlocks, so a rolled-back change sends nothing and a committed one is never lost (scope §14: the first concrete reliability need); dispatch and email sending on `PeriodicJobs`, idempotent on (event, user); SMTP to Mailpit; in the web app, a bell with the unread count (refreshed every 60 s), a Notifications page, mark read, and email preferences on the profile; a "Responsible positions" picker on warehouses.
+
+### 10.3 Slices
+
+**Order:** the UI enhancement approved on 2026-12-12 finishes first, then P8-1. That enhancement is four slices, each merged before the next ([ADR-022](adr/ADR-022-ui-iconography-and-theming.md)):
+- UI-1 Lucide icons ✅
+- UI-2 Light / Dark / Match system themes ✅
+- UI-3 a welcome screen after every sign-in
+- UI-4 "please wait" feedback for slow saves
+
+Phase 8 builds on it:
+- A4's named grid overlay sits beside UI-4's global activity bar.
+- P8-2's bell takes its icon from `layout/icons.tsx`.
+- Every new screen is checked in both colour schemes by the e2e accessibility suite.
+
+| Slice | Content |
+|---|---|
+| P8-1 | Quick wins A1–A6 |
+| P8-2 | Notifications foundation: module, outbox, dispatcher, recipient resolver, in-app API, bell and page; FlowForge events first. ADR-023 |
+| P8-3 | Email channel and preferences; Core events (registrations, positions) |
+| P8-4 | IncidentHub events; "waiting too long" escalation for requests through the reporting line (ADR-013 amendment) |
+| P8-5 | Warehouse responsible positions and low-stock alerts; DevGate owner alerts |
+| P8-6 | Cancel, withdraw and resubmit a request, with its notifications |
+| P8-7 | OpenTelemetry and business metrics, including outbox lag and email failures |
+
+Later, as needed: re-routing and delegation, Keycloak sync on deactivation, quota enforcement, a wider external API, the production track, module extraction.
+
+**How "C hears nothing" is proved:** an integration test where A raises order D, B's position approves it, and C is an approver elsewhere and an inventory operator. On submit only B is notified; on approval only A; C's list stays empty and C's request for A's notification gets 404. The outbox is tested for rollback (nothing sent) and double dispatch (nothing duplicated). Playwright checks the bells (B 1, C 0) and Mailpit (an email to B, none to C).
