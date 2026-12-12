@@ -173,6 +173,13 @@ Every change sends the client's version (`If-Match`); if another admin changed i
 - An icon is decorative (`aria-hidden`) unless it has `titleAccess`. An icon-only button needs an `aria-label`, plus a tooltip for sighted users.
 - MUI's own icons (alerts, grid, tree, select, chip) are set once in `app/theme.tsx`.
 
+## Themes (UI-2, [ADR-022](../docs/adr/ADR-022-ui-iconography-and-theming.md))
+
+- **Light, Dark or Match system** from the top bar's theme button. The choice is kept in this browser (`localStorage['mui-mode']`); until someone chooses, the app follows the operating system, live.
+- The active scheme is the `data-mui-color-scheme` attribute on `<html>`. `public/color-scheme-init.js` sets it before the first paint (no white flash in dark mode). It is a file, not an inline script, because the CSP allows only `script-src 'self'`. If you rename the attribute or the storage key in `app/theme.tsx`, change the script too; `layout/themeMode.test.tsx` fails until you do.
+- Colours: use palette tokens (`primary.main`, `text.secondary`, `background.paper`, `divider`), never hex values in components, so both schemes work. New colours go in `app/theme.tsx` with their contrast noted (4.5:1 for text). The end-to-end accessibility suite checks every page in both schemes, contrast included.
+- Style that differs only in dark mode: `theme.applyStyles('dark', { … })` (see `MuiAppBar` in the theme), not `palette.mode` checks.
+
 ## Layout
 
 ```
@@ -180,7 +187,8 @@ src/
   app/        App (providers), routes, theme, TanStack Query client
   auth/       OIDC settings, useMe (GET /api/users/me), AccountGate, AccountStatusRoute, RequireRole, sign-out
   api/        schema.d.ts (generated), typed client (bearer token, ETag / If-Match), ProblemDetails → messages
-  layout/     AppShell (top bar, user menu, skip link), loading and error panels, icons (the only lucide-react import)
+  layout/     AppShell (top bar, user menu, skip link), loading and error panels, icons (the only lucide-react import),
+              ThemeModeToggle
   features/   home/, dashboard/, account/ (awaiting approval, account closed), admin/registrations/, inventory/ (stock,
               catalog and history pages, URL paging), Forbidden and NotFound pages
   test/       MSW server and fixtures, renderApp (real routes with a fake sign-in); setup fails a test on an

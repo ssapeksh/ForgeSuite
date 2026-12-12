@@ -35,6 +35,7 @@ import {
   SettingsIcon,
   SignOutIcon,
 } from './icons';
+import { ThemeModeToggle } from './ThemeModeToggle';
 
 /**
  * The frame around every page: skip link, top bar (sign in / register, or the user menu), and the page itself. It also
@@ -89,7 +90,7 @@ export function AppShell() {
       >
         Skip to content
       </Link>
-      <AppBar position="static" color="primary" enableColorOnDark>
+      <AppBar position="static" color="primary">
         <Toolbar>
           <Typography
             variant="h6"
@@ -103,6 +104,7 @@ export function AppShell() {
           {auth.isAuthenticated && <InventoryMenu />}
           {auth.isAuthenticated && <IncidentsMenu />}
           {auth.isAuthenticated && <AdminNav />}
+          <ThemeModeToggle />
           {auth.isAuthenticated ? <UserMenu /> : <SignedOutActions />}
         </Toolbar>
       </AppBar>
